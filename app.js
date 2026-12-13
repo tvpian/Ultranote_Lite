@@ -544,37 +544,18 @@ const LECTURE_AGENT_PROMPT = [
 // Theme definitions. Each theme defines CSS variable values for our design tokens.
 const THEMES = {
   dark: {
-    '--bg': '#0b0f14',
-    '--fg': '#e8eef7',
-    '--muted': '#a9b6c6',
-    '--card': '#161122',
-    '--acc': '#8b6dff'
-    ,
-    '--border': '#281f3e',
-    '--btn-bg': '#1c1430',
-    '--btn-border': '#3a2a5a',
-    '--pill-border': '#3a2e55',
-    '--header-bg': '#110d1c',
-    '--input-bg': '#14101f',
-    '--input-border': '#2a2245'
-    , '--btn-active-bg': '#181225'
-    , '--kbd-border': '#4a3e6e'
+    '--bg': '#10141e', '--fg': '#edf1fc', '--muted': '#aab5cc',
+    '--card': '#191f2d', '--header-bg': '#151b28', '--border': '#2c3549',
+    '--btn-bg': '#222b3d', '--btn-border': '#37425b', '--btn-active-bg': '#2c3456',
+    '--input-bg': '#131a27', '--input-border': '#37425b',
+    '--pill-border': '#414e78', '--kbd-border': '#414e78', '--acc': '#a9b7ff'
   },
   light: {
-    '--bg': '#f6f3fc',
-    '--fg': '#0f172a',
-    '--muted': '#64748b',
-    '--card': '#ffffff',
-    '--acc': '#2563eb',
-    '--border': '#e2dafd',
-    '--btn-bg': '#ffffff',
-    '--btn-border': '#d8d0f0',
-    '--pill-border': '#ccc4e2',
-    '--header-bg': 'rgba(243,246,251,0.88)',
-    '--input-bg': '#ffffff',
-    '--input-border': '#d8d0f0'
-    , '--btn-active-bg': '#f3f0fd'
-    , '--kbd-border': '#ccc4e2'
+    '--bg': '#f3f5fa', '--fg': '#19243b', '--muted': '#586681',
+    '--card': '#ffffff', '--header-bg': '#ffffff', '--border': '#dee4ef',
+    '--btn-bg': '#ffffff', '--btn-border': '#cdd6e5', '--btn-active-bg': '#e9edff',
+    '--input-bg': '#f8f9fd', '--input-border': '#cdd6e5',
+    '--pill-border': '#cbd3fc', '--kbd-border': '#cbd3fc', '--acc': '#4354bd'
   }
 };
 
@@ -585,6 +566,7 @@ function applyTheme(){
   const root = document.documentElement;
   Object.entries(vars).forEach(([key,val])=> root.style.setProperty(key, val));
   root.setAttribute('data-theme', theme);
+  document.querySelector('meta[name="theme-color"]').content = vars['--header-bg'];
 }
 
 // --- Restored runtime glue (was missing) ---
@@ -2411,18 +2393,18 @@ const nav = $("#nav");
 const projectList = $("#projectList");
 
 const sections = [
-  {id:"today", label:"📅 Today"},
-  {id:"projects", label:"📁 Projects"},
-  {id:"ideas", label:"💡 Ideas"},
-  {id:"links", label:"🔗 Links"}, // NEW
-  {id:"map", label:"🗺️ Map"},
-  {id:"people", label:"👥 People"},
-  {id:"notebooks", label:"📓 Notebooks"},
-  {id:"research", label:"🔬 Research"},
-  {id:"vault", label:"🔍 Vault"},
-  {id:"monthly", label:"🗓️ Monthly"},
-  {id:"review", label:"📊 Review"},
-  {id:"journal", label:"📖 Journal"},
+  {id:"today", label:"Today"},
+  {id:"projects", label:"Projects"},
+  {id:"ideas", label:"Ideas"},
+  {id:"links", label:"Links"},
+  {id:"map", label:"Map"},
+  {id:"people", label:"People"},
+  {id:"notebooks", label:"Notebooks"},
+  {id:"research", label:"Research"},
+  {id:"vault", label:"Vault"},
+  {id:"monthly", label:"Monthly"},
+  {id:"review", label:"Review"},
+  {id:"journal", label:"Journal"},
 ];
 let route = "today";
 // Mirror to window so deferred modules (e.g. research-mode.js) can read the
@@ -2557,8 +2539,24 @@ function _navRestoreSession() {
 window._navSaveSession    = _navSaveSession;
 window._navRestoreSession = _navRestoreSession;
 
+const navIcons = {
+  today: 'M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
+  projects: 'M2 5h8l2 3h10v12H2z M2 11h20',
+  ideas: 'M9 17c0-4-4-4-4-8a7 7 0 1 1 14 0c0 4-4 4-4 8z M10 21h4',
+  links: 'M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2',
+  map: 'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3z M9 3v15m6-12v15',
+  people: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21a7 7 0 0 1 14 0 M17 5a4 4 0 0 1 0 7m1 3q4 1 4 6',
+  notebooks: 'M5 3h15v18H5z M9 3v18M3 8h4m-4 8h4m5-8h5',
+  research: 'M8 3h8m-6 0v7L3 21h18l-7-11V3 M7 15h10',
+  vault: 'M19 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M17 16l5 5',
+  monthly: 'M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-12 0v11m6-11v11M3 15h18',
+  review: 'M4 3v18h17M9 16v-5m5 5V5m5 11V8',
+  journal: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'
+};
+
 function renderNav(){
-  nav.innerHTML = sections.map(s => `<button data-route="${s.id}" class="${route===s.id?'active':''}">${s.label}</button>`).join("");
+  nav.innerHTML = sections.map(({id, label}) => `<button data-route="${id}" ${route===id?'class="active" aria-current="page"':''}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${navIcons[id]}"/></svg>${label}</button>`).join('');
   nav.querySelectorAll("button").forEach(b=> b.onclick = ()=>{ _navPush(); route=b.dataset.route; if(route==='today') selectedDailyDate = todayKey(); render(); });
   // Due/overdue count badge — shown on both the desktop sidebar nav AND the mobile bottom bar
   const _tStr = todayKey();
@@ -3972,7 +3970,7 @@ function renderToday(){
         <div class='row' style='margin-top:8px;gap:8px;flex-wrap:wrap;'>
           <button id='createDailyBtn' class='btn acc'>Create & Save</button>
         </div>
-        <div class='muted' style='margin-top:6px;font-size:11px;'>Rollover / auto-carry will occur only after creation (today only).</div>
+        <div class='muted' style='margin-top:6px;font-size:11px;'>Unfinished tasks stay on their original day.</div>
       </div>`;
     document.getElementById('createDailyBtn').onclick = ()=>{
       const contentVal = document.getElementById('dailyNewContent').value;
@@ -3997,8 +3995,15 @@ function renderToday(){
   }
   content.innerHTML = `
     <div class="card">
-      <div class="row" style="gap:8px;flex-wrap:wrap;">
-        <input id="dailyTitle" type="text" value="${htmlesc(daily.title)}"/>
+      <div class="daily-heading">
+        <label for="dailyTitle">${key === todayKey() ? 'Today' : 'Daily note'} · ${new Date(key+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</label>
+        <input id="dailyTitle" type="text" aria-label="Daily note title" value="${htmlesc(daily.title)}"/>
+        <svg viewBox="0 0 300 80" aria-hidden="true">
+          <circle cx="211" cy="30" r="22" fill="#ffb665"/>
+          <path fill="currentColor" opacity=".23" d="M0 80 110 31 148 46 187 21 300 70V80Z"/>
+          <path fill="currentColor" opacity=".5" d="M65 80 160 42 200 56 264 18 300 34V80Z"/>
+          <path fill="currentColor" opacity=".8" d="M129 80 225 60 274 37 300 49V80Z"/>
+        </svg>
       </div>
       <div style="margin-top:8px;">
         <div id="dailyToolbarRow" style="display:none;">
@@ -4006,7 +4011,7 @@ function renderToday(){
         </div>
         <div class="row" style="margin-bottom:6px;gap:8px;align-items:center;">
           <button id="dailyModeToggle" class="btn" style="font-size:12px;" title="Switch between Edit and Preview">✏️ Edit</button>
-          <span class="muted" style="font-size:11px;">Click the note to edit — it returns to Preview (with checkable tasks) once you click away</span>
+          <span class="muted daily-hint">Click to edit · Click outside to preview · Ctrl+S to save</span>
         </div>
         <div id="dailyPaneWrap" class="editor-pane-wrap" data-mode="preview">
           <textarea id="dailyContent" class="pane-editor" style="min-height:300px;">${htmlesc(daily.content)}</textarea>
@@ -4021,7 +4026,6 @@ function renderToday(){
         </select>
         <span id="dailySaveStatus" class="muted" style="font-size:11px;"></span>
       </div>
-      <div class="muted" style="margin-top:6px;font-size:11px;">${key===todayKey()? 'Current day' : 'Viewing: '+ new Date(key+"T00:00:00").toDateString()}</div>
     </div>
     <div class="grid-2">
       <div class="card">
@@ -10023,6 +10027,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
   const importFile = document.getElementById('importFile');
+  const tools = document.getElementById('workspaceTools');
+  document.getElementById('desktopCapture').onclick = () => openQuickCapture();
+  document.getElementById('importBackup').onclick = () => importFile.click();
+  document.addEventListener('click', event => {
+    if (tools.open && (!tools.contains(event.target) || event.target.closest('button'))) tools.open = false;
+  });
+  tools.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      tools.open = false;
+      tools.querySelector('summary').focus();
+    }
+  });
   if(importFile){
     importFile.addEventListener('change', (e)=>{
       const file = e.target.files[0]; if(!file) return;

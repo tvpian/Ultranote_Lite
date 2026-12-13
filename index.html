@@ -72,6 +72,7 @@
     }
   </style>
   -->
+  <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- highlight.js theme (GitHub Dark) for fenced code-block syntax colors -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css" />
@@ -82,19 +83,31 @@
   <header>
     <button id="menuToggle" class="btn" aria-label="Open menu">☰</button>
     <button id="sidebarToggle" class="btn hide-mobile" aria-label="Toggle sidebar" title="Collapse / expand sidebar (Ctrl+\\)">◀</button>
-    <div class="title">UltraNote Lite</div>
-    <div class="search"><input id="q" type="text" placeholder="Search · Ctrl+K palette · Alt+N quick capture" /></div>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--action)"/><path d="M8 8v10a7 7 0 0 0 14 0V8M13 8v10a2 2 0 0 0 4 0V8" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span>UltraNote <small>Lite</small></span>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="q" type="text" aria-label="Search workspace" placeholder="Search workspace" />
+      <kbd title="Command palette">Ctrl K</kbd>
+    </div>
     <div class="row hide-mobile" id="desktopActions">
-      <button id="newNoteBtn" class="btn">New Note</button>
-      <label class="btn" for="importFile">Import</label>
-      <input id="importFile" type="file" accept="application/json" class="hidden" />
-      <button id="exportBtn" class="btn acc">Export</button>
-      <label class="muted" style="margin-left:8px;"><input id="dailyRollover" type="checkbox"> Rollover incomplete tasks daily</label>
-      <!-- Auto reload toggle to allow disabling periodic sync -->
-  <label class="muted" style="margin-left:8px;"><input id="autoReload" type="checkbox"> Auto-sync</label>
-  <button id="syncNowBtn" class="btn" title="Manually sync now" aria-label="Sync now" style="font-size:12px;">Sync Now</button>
-  <button id="themeToggle" class="btn" title="Toggle light/dark mode" aria-label="Toggle light or dark theme" style="margin-left:8px;">🌓</button>
-      <button id="logoutBtn" class="btn danger">Logout</button>
+      <button id="newNoteBtn" class="btn acc"><span aria-hidden="true">＋</span> New Note</button>
+      <button id="syncNowBtn" class="btn" title="Manually sync now" aria-label="Sync now">Sync Now</button>
+      <button id="themeToggle" class="btn" title="Toggle light/dark mode" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
+      <details id="workspaceTools">
+        <summary class="btn">Tools ▾</summary>
+        <div class="tools-panel">
+          <button class="btn" id="desktopCapture">Quick capture · Alt+N</button>
+          <label><input id="autoReload" type="checkbox"> Auto-sync</label>
+          <label><input id="dailyRollover" type="checkbox"> Daily rollover (legacy)</label>
+          <button class="btn" id="importBackup">Import backup</button>
+          <input id="importFile" type="file" accept="application/json" class="hidden" />
+          <button id="exportBtn" class="btn">Export backup</button>
+          <button id="logoutBtn" class="btn danger">Logout</button>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -138,7 +151,7 @@
         </div>
         <div class="muted" style="margin-top:12px;">Settings</div>
         <label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-          <input type="checkbox" data-mirror="#dailyRollover"> Rollover incomplete tasks daily
+          <input type="checkbox" data-mirror="#dailyRollover"> Daily rollover (legacy)
         </label>
         <label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
           <input type="checkbox" data-mirror="#autoReload"> Auto-sync
@@ -183,7 +196,7 @@
     </div>
   </div>
 
-  <footer>Private, local-first. Data stored in your browser. <a href="#" id="resetApp">Reset</a></footer>
+  <footer>Private workspace · Stored on your server. <a href="#" id="resetApp">Reset</a></footer>
 
   <!-- Mobile bottom bar -->
   <div id="mobileBar">
@@ -194,7 +207,7 @@
     <button data-nav="people" class="btn" style="flex:1;" title="People">👥</button>
     <button data-nav="monthly" class="btn" style="flex:1;">Monthly</button>
     <button data-nav="review" class="btn" style="flex:1;">Review</button>
-    <button data-nav="assistant" class="btn" style="flex:1;">Assistant</button>
+    <button data-nav="journal" class="btn" style="flex:1;">Journal</button>
     <!-- <button id="mbNew" class="btn acc" style="flex:1;">New</button> -->
   </div>
 
