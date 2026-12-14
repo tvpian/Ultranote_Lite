@@ -132,13 +132,27 @@ Incomplete tasks roll over automatically when you cross midnight (toggleable). P
   <em>Below the active task list: <strong>📋 Unfinished from previous days</strong> (with FROM-date chips and overdue badges) and a per-day <strong>Backlog</strong> parking lot — nothing slips through the crack between days.</em>
 </p>
 
+### Save a lesson or quote from Today
+
+1. Next to a recurring task such as **TEDx**, tap **Insight** or the pencil icon on a phone.
+2. Choose **Insight**, **Quote** or **Reflection**. Write the entry and optionally add the speaker, title or URL.
+3. Check **Save to**, then press **Save** or `Ctrl/Cmd+S`. You stay on Today. Tick the task separately when you finish it.
+
+UltraNote adds the selected day, task and entry type. By default, TEDx insights go to **Commonplace Book → TEDx Lessons** and quotes go to **Quotes worth remembering**. The first save creates the notebook and page if needed. Expand **Save to** to pick a personal notebook and an existing page or name a new page. The choice follows that task name and entry type into the next month. Renaming a task gives it a separate preference.
+
+For a standalone quote, tap **+ → Quote** on your phone or use **Quick Capture → Quote** on desktop. Quick Capture remembers its own destinations. If a save is unconfirmed, leave the panel open and retry the same entry. Saving requires a connection to your UltraNote server.
+
+Expand **Recent writing on this page** to check the end of the selected page. For a longer review, use **Notebooks** or search **Notes** in **Ask UltraNote** for a distinctive phrase, source or task name.
+
+[Desktop preview](docs/screenshots/today-insight.png) · [Phone preview](docs/screenshots/quick-quote-phone.png)
+
 ### Quick capture (the killer feature)
 
 <p align="center">
   <img src="docs/screenshots/04-quick-capture.png" width="640" alt="Alt+N quick capture with prefix legend">
 </p>
 
-Hit `Alt+N` on desktop or tap the purple `+` FAB on mobile. A focused input pops up with a tiny legend below it:
+Hit `Alt+N` on desktop or tap the `+` button on mobile. A focused input pops up with a tiny legend below it:
 
 | Prefix | Goes to |
 |---|---|

@@ -26,6 +26,11 @@
         out.set(r.id,{...newer, deletedAt: l.deletedAt || r.deletedAt || new Date().toISOString()});
         return;
       }
+      // An unseen capture revision must never be attached to stale local text.
+      if(l.insightRev||r.insightRev){
+        out.set(r.id,_isNewer(l,r)?{...l,...r}:l);
+        return;
+      }
       // Prefer the version with more content when the other is template-only,
       // regardless of timestamp — prevents auto-created stubs from overwriting real data.
       const rl = _contentLen(r), ll = _contentLen(l);
@@ -65,6 +70,7 @@
     if(prevAuto !== undefined) {
       db.settings.autoReload = prevAuto; // force preserve local preference
     }
+    if(Array.isArray(remote.insightRoutes)) db.insightRoutes=remote.insightRoutes;
     Object.keys(remote).forEach(k=>{ if(!(k in db)) db[k]=remote[k]; });
     if(!changed) _dbg('✅ Auto-sync: No changes to merge');
     return changed;
@@ -75,6 +81,7 @@
       _dbg('🔄 Auto-sync: Checking for remote changes...');
       const remote = await (typeof fetchDB==='function'? fetchDB(): null);
       if(!remote){ _dbg('📭 Auto-sync: No remote data received'); return; }
+      if(window.document?.getElementById("insightCapture")?.open) return;
       if(!bypassTyping){
         const active = document.activeElement;
         const typing = (window.__typingUntil && Date.now() < window.__typingUntil) || (active && (active.tagName==='TEXTAREA' || (active.tagName==='INPUT' && /text|search|date|number|email|url|password/.test(active.type)) || active.isContentEditable)) || window._isTypingInForm;

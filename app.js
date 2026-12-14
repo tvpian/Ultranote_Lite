@@ -132,6 +132,7 @@ async function fetchDB(){
 }
 async function persistDB(){
   try {
+    const receiveAppend=Insights.beforeSync();
     // Persist the current local DB to the server. We rely on the server to merge
     // concurrent updates from other devices. Do not merge remote changes into the
     // outgoing snapshot here, as that would reintroduce items that the user
@@ -157,6 +158,11 @@ async function persistDB(){
     {
       const result = await resp.json();
       if (!result.ok && !result.db) throw Error('Unexpected save response');
+      for(const id of result.rebasedPages||[]){
+        const page=result.db?.notes?.find(p=>p.id===id);
+        if(page) receiveAppend?.(page);
+      }
+      if(result.insightConflicts?.length) showQuickToast('Both edits kept. Check the notebook for a conflict copy.');
       if (result && result.db && typeof result.db === 'object') {
         const notEditing = !window._editorDirty && !window._isTypingInForm &&
                            !(window.__typingUntil && Date.now() < window.__typingUntil);
@@ -3890,7 +3896,8 @@ function renderToday(){
         <div id="backlogList" class="list" style="margin-top:8px;display:none;border-top:1px solid var(--border);padding-top:8px;"></div>
       </div>
       <div class="card">
-        <div class="muted">Quick Capture (today only)</div>
+        <div class="insight-quick"><span class="muted">Quick Capture</span>
+          ${key===todayKey()?'<button class="btn" id="todayInsight">+ Insight</button><button class="btn" id="todayQuote">Quote</button>':''}</div>
         <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px;">
           <input id="quickCapture" type="text" placeholder="Alt+T for quick task" style="flex:1;min-width:0;" ${key!==todayKey()? 'disabled':''}/>
           <button id="captureBtn" class="btn" ${key!==todayKey()? 'disabled':''}>Add</button>
@@ -4207,6 +4214,10 @@ function renderToday(){
     };
   }
   const handleQuickCapture = ()=>{ if(!quickCapture) return; const text = quickCapture.value.trim(); if(!text) return; if(text.startsWith('!')){ createTask({title:text.slice(1), noteId:daily.id, priority:'high'}); } else if(text.includes('#')) { const tags = extractTags(text); createNote({title:text, type:'idea', tags}); } else { createTask({title:text, noteId:daily.id, priority:'medium'}); } quickCapture.value=''; window._tasksCollapsed = false; drawTasks(); };
+  for(const kind of ['Insight','Quote']){
+    const button=document.getElementById('today'+kind);
+    if(button) button.onclick=()=>Insights.open({kind,day:key,text:quickCapture.value,onSaved:()=>{quickCapture.value='';}});
+  }
   if(quickCapture){
     ['keydown','keypress','keyup'].forEach(evt=>{
       quickCapture.addEventListener(evt, e=>{
@@ -4272,11 +4283,12 @@ function renderToday(){
           <span>🔁 Recurring (${recurring.filter(r=>!r.completed).length} open of ${recurring.length})</span>
         </div>
         ${recCollapsed ? '' : recurring.map(r => `
-          <div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:2px 0;'>
+          <div class='row insight-task'>
             <label class='row' style='gap:8px;cursor:pointer;flex:1;min-width:0;'>
               <input type='checkbox' ${r.completed?'checked':''} data-rec-id='${r.m.id}' style='flex-shrink:0;margin-top:2px;'/>
               <span class='${r.completed?'muted':''}' style='border-left:3px solid var(--acc);padding-left:8px;font-size:13px;word-break:break-word;flex:1;min-width:0;'>${htmlesc(r.m.title)}</span>
             </label>
+            ${Insights.button(r.m)}
           </div>`).join('')}
       </div>` : '';
     list.innerHTML = recurringHtml + (tasks.length ? `
@@ -4322,6 +4334,9 @@ function renderToday(){
     list.querySelector('#tasksHeader')?.addEventListener('click', () => {
       window._tasksCollapsed = !window._tasksCollapsed;
       drawTasks();
+    });
+    list.querySelectorAll('[data-insight-task]').forEach(btn=>{
+      btn.onclick=()=>Insights.open({task:recurring.find(r=>r.m.id===btn.dataset.insightTask).m,day:key});
     });
     list.querySelectorAll("input[data-rec-id]").forEach(cb => cb.onchange = () => {
       setRecurringCompletion(cb.dataset.recId, key, cb.checked);
@@ -7802,6 +7817,7 @@ function openPageInNotebook(pageId, nbId){
     document.removeEventListener('keydown', window._pgKeyHandler, true);
     document.removeEventListener('keydown', window._pgKeyHandler);
   }
+  const pageRevision=Insights.trackEditor(contentEl,p,renderPgPreview);
   const doSavePage = (fromAutosave=false) => {
     if(_autosaveTimer){ clearTimeout(_autosaveTimer); _autosaveTimer=null; }
     const tags=(tagsEl.value||'')
@@ -7809,6 +7825,7 @@ function openPageInNotebook(pageId, nbId){
     const nextTitle = titleEl.value.trim()||'Untitled';
     updateNote(p.id,{
       title: nextTitle,
+      ...pageRevision(),
       content: contentEl.value,
       tags
     });
@@ -8379,12 +8396,14 @@ function openNote(id){
     }
   }
   const saveBtn = document.getElementById('save');
+  const pageRevision=n.type==='page'?Insights.trackEditor(document.getElementById('contentBox'),n,renderPreview):()=>({});
   const doSaveNote = () => {
     const tagText = document.getElementById('tags').value;
     const tags = tagText ? tagText.split(/\s+/).map(t => t.startsWith('#') ? t.slice(1) : t).filter(Boolean) : [];
     const selectedProjectId = document.getElementById('noteProject')?.value || null;
     const selectedStatus = document.getElementById('noteStatus')?.value || '';
     updateNote(n.id, {
+      ...pageRevision(),
       title: document.getElementById('title').value,
       content: document.getElementById('contentBox').value,
       tags,
@@ -9504,6 +9523,7 @@ function openQuickCapture(prefill=''){
       <div class="qc-panel" role="dialog" aria-label="Quick capture">
         <input id="qcInput" type="text" autocomplete="off" spellcheck="false"
           placeholder="Capture anything…" />
+        <div class="insight-quick">${Insights.shortcuts}</div>
         <div class="qc-legend" aria-hidden="true">
           <span><kbd>!</kbd> high-priority task</span>
           <span><kbd>.</kbd> task</span>
@@ -9516,6 +9536,11 @@ function openQuickCapture(prefill=''){
       </div>`;
     document.body.appendChild(panel);
     panel.querySelector('.qc-backdrop').onclick = closeQuickCapture;
+    panel.querySelectorAll('[data-insight]').forEach(button=>button.onclick=()=>{
+      const text=panel.querySelector('#qcInput').value;
+      closeQuickCapture();
+      Insights.open({kind:button.dataset.insight,text,onCancel:()=>openQuickCapture(text)});
+    });
   }
   panel.classList.add('show');
   const input = panel.querySelector('#qcInput');

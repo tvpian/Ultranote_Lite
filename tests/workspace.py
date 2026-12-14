@@ -988,6 +988,102 @@ def check_notebooks(page,go):
 
 
 
+def check_insights(page,go,save):
+    go('today')
+    page.evaluate("""()=>{
+      db.monthly.push({id:'habit-ted',title:'TEDx',month:todayKey().slice(0,7),days:[],createdAt:nowISO(),updatedAt:nowISO()});
+      window._recurringCollapsed=false;
+      render();
+    }""")
+    save()
+    button='[data-insight-task=habit-ted]'
+    dialog=page.locator('#insightCapture')
+    page.fill('#scratch','Draft stays on Today')
+    page.click(button)
+    assert 'TEDx Lessons' in dialog.locator('summary strong').inner_text()
+    dialog.locator('textarea').fill('Test the smallest version of an idea first.')
+    dialog.locator('[name=source]').fill('TEDx · Notes on experimentation')
+    if os.getenv('ULTRA_SHOTS'):
+        page.screenshot(path='/tmp/insight-wide.png')
+    page.keyboard.press('Control+s')
+    dialog.wait_for(state='detached')
+    assert not page.is_checked('[data-rec-id=habit-ted]')
+    assert page.input_value('#scratch')=='Draft stays on Today'
+    page.click(button)
+    dialog.locator('.insight-recent summary').click()
+    assert 'smallest version' in dialog.locator('.insight-recent').inner_text()
+    dialog.locator('[data-insight=Reflection]').click()
+    dialog.locator('.insight-target summary').click()
+    dialog.locator('[name=page]').select_option('')
+    dialog.locator('[name=pageTitle]').fill('Experiments')
+    dialog.locator('textarea').fill('Test the camera with fewer samples.')
+    dialog.locator('[type=submit]').click()
+    dialog.wait_for(state='detached')
+    page.reload()
+    page.wait_for_selector('.agenda')
+    page.click(button)
+    dialog.locator('[data-insight=Reflection]').click()
+    assert 'Experiments' in dialog.locator('summary strong').inner_text()
+    page.keyboard.press('Escape')
+    dialog.wait_for(state='detached')
+    page.set_viewport_size({'width':360,'height':740})
+    page.click('#mbCaptureFab')
+    page.fill('#qcInput','Practice makes progress.')
+    page.click('#quickCapturePanel [data-insight=Quote]')
+    assert dialog.locator('textarea').input_value()=='Practice makes progress.'
+    assert 'Quotes worth remembering' in dialog.locator('summary strong').inner_text()
+    assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth')
+    if os.getenv('ULTRA_SHOTS'):
+        page.screenshot(path='/tmp/insight-phone.png')
+    def drop_reply(route):
+        assert route.fetch().ok
+        route.abort()
+    page.route('**/api/insights',drop_reply,times=1)
+    dialog.locator('[type=submit]').click()
+    dialog.locator('[role=alert]').wait_for()
+    assert dialog.locator('textarea').input_value()=='Practice makes progress.'
+    dialog.locator('[type=submit]').click()
+    dialog.wait_for(state='detached')
+    page.reload()
+    page.wait_for_selector('.agenda')
+    assert page.evaluate("""()=>db.notes.find(p=>p.title==='Quotes worth remembering').content.split('> Practice makes progress.').length===2""")
+    page.click(button)
+    assert dialog.is_visible()
+    assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth')
+    page.keyboard.press('Escape')
+    page.set_viewport_size({'width':1360,'height':900})
+    # An open laptop editor saves after a phone appends to the same page.
+    page.evaluate("""()=>{
+      db.settings.noteViewMode='edit';
+      Notebooks.visit(db.notes.find(p=>p.title==='TEDx Lessons'));
+    }""")
+    page.wait_for_selector('#pgContent')
+    page_id=page.evaluate('currentPageId')
+    payload={'requestId':'f'*32,'taskId':'habit-ted','kind':'Insight','day':page.evaluate('todayKey()'),
+             'pageId':page_id,'text':'Entry from the phone'}
+    assert page.request.post(page.evaluate('location.origin')+'/api/insights',data=payload).status==403
+    response=page.evaluate("""async payload=>(await fetch('/api/insights',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify(payload)})).json()""",payload)
+    assert response['ok']
+    page.fill('#pgContent',page.input_value('#pgContent')+'\n\nEdited on laptop')
+    page.evaluate('window._pgFlush()')
+    save()
+    assert 'Entry from the phone' in page.input_value('#pgContent')
+    # Quick Capture can also target the currently open page with pending edits.
+    page.fill('#pgContent',page.input_value('#pgContent')+'\n\nOne more edit')
+    page.evaluate("openQuickCapture('In the editor')")
+    page.click('#quickCapturePanel [data-insight=Insight]')
+    dialog.locator('.insight-target summary').click()
+    dialog.locator('[name=page]').select_option(page_id)
+    dialog.locator('[type=submit]').click()
+    dialog.wait_for(state='detached')
+    final=page.input_value('#pgContent')
+    for fragment in ['Edited on laptop','Entry from the phone','One more edit','In the editor']:
+        assert final.count(fragment)==1, final
+    assert page.evaluate("""async id=>(await fetch('/api/db').then(r=>r.json())).notes.find(p=>p.id===id).content""",page_id)==final
+    print('Today insight captures passed')
+
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -1117,6 +1213,7 @@ def exercise(browser, url):
     check_lab(page,go)
     check_upgrades(page,go)
     check_notebooks(page,go)
+    check_insights(page,go,save)
     assert not errors, errors
     print('Workspace passed')
     context.close()

@@ -532,11 +532,14 @@ require('./lab-service').install(app,readData,writeData,attachmentPath);
 const readingJobs=require('./reading-metadata').install(app,readData,writeData);
 
 phoneCapture.install(app,readData,writeData,readingJobs);
+const insights=require('./insight-service');
+insights.install(app,readData,writeData);
 
 app.get('/api/db', (req, res) => {
   res.set('Cache-Control','no-store');
   const data = readData();
   if (!data) return res.status(200).json({});
+  delete data.insightReceipts;
   res.json(data);
 });
 
@@ -607,6 +610,8 @@ app.post('/api/db', (req, res) => {
   // below for just these ids, on just this request.
   const forceShrinkIds = new Set(Array.isArray(incoming.__forceShrinkIds) ? incoming.__forceShrinkIds : []);
   const refusedShrinks = [];
+  const insightConflicts = [];
+  const rebasedPages = [];
 
   function mergeById(serverArr = [], clientArr = [], collection = '') {
     const ts = r => Date.parse(r.updatedAt || r.createdAt || 0);
@@ -667,12 +672,24 @@ app.post('/api/db', (req, res) => {
       if (s.deletedAt && !r.deletedAt && ts(r) <= ts(s)) {
         return; // server deleted and client copy is same-age or older — keep deletion
       }
+      const unseenCapture=collection==='notes' && s.type==='page' && !r.deletedAt && (r.insightRev||0)<s.insightRev;
+      if(unseenCapture){
+        if(!(ts(r)>ts(s))) return;
+        if(!insights.preserveAppends(s,r,current.insightReceipts)){
+          const copy=insights.conflictCopy(r);
+          if(!map.has(copy.id)) map.set(copy.id,copy);
+          insightConflicts.push(copy.id);
+          return;
+        }
+        r.updatedAt=new Date(Math.max(Date.now(),ts(r)+1)).toISOString();
+      }
       if (isDangerousNoteShrink(s, r)) {
         console.warn(`[merge-guard] refused content shrink on note ${r.id} ("${(s.title||'').slice(0,40)}"): ${(s.content||'').length} → ${(r.content||'').length} bytes; keeping server copy`);
         refusedShrinks.push({ id: r.id, title: s.title || r.title || '', serverLen: (s.content||'').length, clientLen: (r.content||'').length });
         return;
       }
       if (ts(r) > ts(s)) {
+        if(unseenCapture) rebasedPages.push(r.id);
         map.set(r.id, r); // client's non-conflicting version is strictly newer
       }
       // else keep server copy
@@ -697,10 +714,14 @@ app.post('/api/db', (req, res) => {
   // records other clients added since its last sync. With a multi-MB db that
   // doubles every save's payload. Clients can opt out via ?noEcho=1 and rely
   // on the autosync layer for cross-device pickup instead.
-  if (req.query.noEcho === '1') {
-    return res.json(refusedShrinks.length ? { ok: true, refusedShrinks } : { ok: true });
-  }
-  res.json(refusedShrinks.length ? { ok: true, db: merged, refusedShrinks } : { ok: true, db: merged });
+  const result={ok:true};
+  if(refusedShrinks.length) result.refusedShrinks=refusedShrinks;
+  if(insightConflicts.length) result.insightConflicts=insightConflicts;
+  if(rebasedPages.length) result.rebasedPages=rebasedPages;
+  // Retry receipts belong on disk only. Keep them out of every sync round trip.
+  delete merged.insightReceipts;
+  if(req.query.noEcho!=='1') result.db=merged;
+  res.json(result);
 });
 
 // ── Agent-friendly query endpoints ─────────────────────────────────────────
@@ -1181,7 +1202,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);
