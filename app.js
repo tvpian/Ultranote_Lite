@@ -2263,6 +2263,7 @@ const sections = [
   {id:"notebooks", label:"Notebooks"},
   {id:"research", label:"Research"},
   {id:"library", label:"Library"},
+  {id:"lab", label:"Research Lab"},
   {id:"vault", label:"Vault"},
   {id:"monthly", label:"Monthly"},
   {id:"review", label:"Review"},
@@ -2404,6 +2405,7 @@ window._navRestoreSession = _navRestoreSession;
 const navIcons = {
   ask: 'M4 4h16v13H9l-5 4z M8 9h8 M8 13h4',
   planner: 'M3 4h18v16H3z M9 4v16 M15 4v16 M5 8h2 M11 11h2 M17 8h2',
+  lab: 'M9 3h6 M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3 M8 14h8',
   library: 'M3 4h4v16H3z M10 4h3v16h-3z M15 5l3-1 4 15-3 1z',
   today: 'M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
   projects: 'M2 5h8l2 3h10v12H2z M2 11h20',
@@ -9454,6 +9456,7 @@ function render(){
   if(route==='today') renderToday();
   else if(route==='planner') Planner.draw();
   else if(route==='library') Library.draw();
+  else if(route==='lab') ResearchLab.draw();
   else if(route==='ask') { Ask.draw(window.askSources); window.askSources=undefined; }
   else if(route==='projects') renderProjects();
   else if(route==='ideas') renderIdeas();

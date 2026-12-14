@@ -199,6 +199,12 @@ Open **Research → Research Radar → Daily research briefing**. Today also has
 
 [Desktop example](docs/screenshots/daily-brief.png) · [Phone example](docs/screenshots/daily-brief-phone.png) · Both use sample discoveries and simulated local model responses.
 
+### Research Lab
+
+[Update Linux and try the research workflow](docs/research-lab.md). Select Library papers or saved Reading links to compare evidence, check gaps, track hypotheses and log experiments. Turn results into a manuscript draft and review your week in Coach. Local AI can propose page-backed findings and a plan for review. PDF text extraction requires Poppler on the server.
+
+[Comparison matrix](docs/screenshots/lab-matrix.png) · [Coach on a phone](docs/screenshots/lab-coach.png)
+
 ### 🔬 Research mode
 
 <p align="center">

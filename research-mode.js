@@ -1079,6 +1079,7 @@ Things outside UltraNote that compound. Adopt one at a time.
             <p>Discover, read and connect your findings.</p>
           </div>
           <div class="research-actions">
+            <button data-action="lab">Research Lab</button>
             <button data-action="capture">📥 Capture <span class="kbd">Alt+I</span></button>
             <button data-action="paper">📄 New paper <span class="kbd">Alt+P</span></button>
             <button data-action="topic">🗺️ New topic map <span class="kbd">Alt+M</span></button>
@@ -1170,7 +1171,8 @@ Things outside UltraNote that compound. Adopt one at a time.
     content.querySelectorAll('[data-action]').forEach(btn => {
       btn.onclick = () => {
         const a = btn.dataset.action;
-        if (a === 'capture') openInboxCapture();
+        if (a === 'lab') ResearchLab.open();
+        else if (a === 'capture') openInboxCapture();
         else if (a === 'paper') newPaperNote();
         else if (a === 'topic') newOrOpenTopicMap();
         else if (a === 'synth') newOrOpenSynthesis();

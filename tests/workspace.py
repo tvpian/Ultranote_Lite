@@ -429,6 +429,134 @@ def check_radar(page,go):
     page.set_viewport_size({'width':1360,'height':900})
 
 
+def check_lab(page,go):
+    import io
+    from reportlab.pdfgen import canvas
+    pdf=io.BytesIO()
+    c=canvas.Canvas(pdf)
+    for line in ['We mapped wetlands using satellite imagery.', 'We evaluated 40 river basins.']:
+        c.drawString(40,700,line)
+        c.showPage()
+    c.save()
+    go('library')
+    page.click('[id=clearPicked]')
+    page.set_input_files('#importPaper',{'name':'Coastal wetland mapping.pdf','mimeType':'application/pdf','buffer':pdf.getvalue()})
+    page.fill('dialog[open] [name=author]','A. Chen')
+    page.click('dialog[open] form button')
+    page.check('[aria-label="Select Coastal wetland mapping"]')
+    page.check('[aria-label="Select Orbit"]')
+    page.click('#comparePapers')
+    page.click('[data-a=clear]')
+    assert page.locator('[data-pick]').count()==2
+    page.click('[data-record] button:has-text("Read PDF")')
+    d=page.locator('dialog.lab[open]')
+    def field(name):
+        return d.locator('[name='+name+']')
+    def save():
+        d.locator('footer button').click()
+        d.wait_for(state='detached')
+    d.locator('[data-text]').click()
+    d.locator('[data-search]').fill('basins')
+    assert '40 river' in d.locator('[data-body]').input_value()
+    d.locator('[data-ai]').click()
+    page.wait_for_selector('text=Review the draft against the quotes')
+    assert 'p. 2' in field('evidence').input_value()
+    assert 'p. 1' in field('method').input_value()
+    field('metrics').fill('Intersection over union')
+    field('findings').fill('Seasonal variation affects mapped area.')
+    field('stage').select_option('Verified')
+    save()
+    page.click('[data-record] button:has-text("Orbit")')
+    field('title').fill('Orbit · floodplain survey')
+    field('method').fill('Field surveys')
+    field('dataset').fill('12 floodplains')
+    field('metrics').fill('Boundary distance')
+    field('findings').fill('Boundary estimates vary across seasons.')
+    save()
+    for i in range(2):
+        page.locator('[data-pick]').nth(i).check()
+    assert page.locator('.lab-matrix th').count()>=8
+    if os.getenv('ULTRA_SHOTS'):
+        page.evaluate('window.scrollTo(0,0);content.scrollTop=0')
+        page.wait_for_timeout(350)
+        page.screenshot(path='/tmp/lab-matrix.png')
+    with page.expect_download() as exported:
+        page.click('[data-a=export]')
+    assert 'Boundary distance' in Path(exported.value.path()).read_text()
+    page.click('[data-a=gap]')
+    assert 'Check differences' in field('rationale').input_value()
+    d.locator('[data-close]').click()
+    page.click('[data-a=compare]')
+    assert 'seasonal' in field('title').input_value()
+    assert d.locator('[name=refs]:checked').count()==2
+    save()
+    page.click('[data-a=promote]')
+    field('title').fill('Does timing affect the mapped shoreline?')
+    field('hypothesis').fill('Timing drives boundary error')
+    field('prediction').fill('Larger error during flooding')
+    save()
+    page.click('[data-a=promote]')
+    assert field('hypothesis').input_value()=='Timing drives boundary error'
+    field('title').fill('Compare seasonal boundaries')
+    field('stage').select_option('Running')
+    field('entry').fill('Pilot completed')
+    field('results').fill('Two matched sites')
+    save()
+    page.click('[data-a=promote]')
+    assert field('outline').input_value()=='Two matched sites'
+    field('title').fill('Seasonal mapping')
+    field('stage').select_option('Drafting')
+    save()
+    page.click('[data-a=draft]')
+    page.wait_for_function("db.notes.some(n=>n.labPublicationId&&n.id===window._openNoteId&&n.content.includes('Two matched sites'))")
+    assert page.evaluate('async()=>await persistDB()')
+    page.reload()
+    go('lab')
+    page.click('#labRoot [data-tab=publication]')
+    assert page.inner_text('[data-a=draft]')=='Open draft note'
+    page.click('#labRoot [data-tab=review]')
+    page.fill('#labGoal','Validate shoreline estimates')
+    page.click('[data-a=coach]:not([data-manual])')
+    assert field('next').input_value()=='Check pilot data'
+    save()
+    page.click('[data-a=task]')
+    page.click('[data-a=task]')
+    assert page.evaluate("db.tasks.filter(t=>t.title==='Check pilot data').length")==1
+    assert page.evaluate('async()=>await persistDB()')
+    page.reload()
+    go('lab')
+    page.click('#labRoot [data-tab=experiment]')
+    page.click('[data-record] [data-id]')
+    assert 'Pilot completed' in d.text_content()
+    d.locator('[data-archive]').click()
+    page.wait_for_selector('text=Create an experiment')
+    page.click('#labArchive')
+    page.click('[data-a=restore]')
+    page.wait_for_selector('text=Archive is empty')
+    page.click('#labRoot [data-tab=review]')
+    page.set_viewport_size({'width':375,'height':812})
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if os.getenv('ULTRA_SHOTS'):
+        page.evaluate('window.scrollTo(0,0);content.scrollTop=0')
+        page.wait_for_timeout(350)
+        page.screenshot(path='/tmp/lab-coach.png')
+    page.click('[data-manual]')
+    assert d.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    d.locator('[data-close]').click()
+    page.click('#labRoot [data-tab=paper]')
+    for i in range(2):
+        page.locator('[data-pick]').nth(i).check()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.click('#labImport')
+    d.locator('[data-filter]').fill('Coastal wetland')
+    d.locator('[name=refs]:visible').first.check()
+    save()
+    assert page.locator('[data-pick]').count()==2
+    assert page.locator('[data-pick]:checked').count()==1
+    print('Lab passed')
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -549,6 +677,8 @@ def exercise(browser, url):
     assert len([n for n in notes if n.get('content')=='Offline edit'])==1
     assert next(n for n in notes if n['id']=='orbit')['content']=='A new version'
     check_phone(context,url)
+    page.goto(url)
+    check_lab(page,go)
     assert not errors, errors
     print('Workspace passed')
     context.close()
@@ -587,6 +717,13 @@ with tempfile.TemporaryDirectory() as directory:
 
         if (url!=='http://127.0.0.1:1234/v1/chat/completions') throw Error('unexpected URL');
         const data=JSON.parse(opts.body);
+        const prompt=data.messages[0].content;
+        const reply=value=>Response.json({choices:[{message:{content:JSON.stringify(value)}}]});
+        if(prompt.includes('literature matrix')) return reply({facts:[
+          {field:'method',quote:'using satellite imagery',value:'Satellite mapping'},
+          {field:'dataset',quote:'40 river basins',value:'40 river basins'}]});
+        if(prompt.includes('Compare the supplied')) return reply({title:'Do seasonal effects transfer?',comparison:'Methods differ',rationale:'The data cover different sites.',next:'Check sampling dates',sources:[1,2]});
+        if(prompt.includes('Coach the researcher')) return reply({progress:'Pilot completed',obstacle:'Small sample',plan:'Check seasonal alignment and validate the site pairs.',next:'Check pilot data',sources:[1]});
         if(data.messages[0].content.includes('research briefing')){
           const list=JSON.parse(data.messages[1].content);
           const source=part=>list.find(i=>i.title.includes(part)).source;

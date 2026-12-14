@@ -78,7 +78,7 @@ const Library = (() => {
       <select id="libraryKind" aria-label="Source type"><option value="papers">Papers</option><option value="all" ${papersOnly?'':'selected'}>All notes</option></select>
       <select id="libraryTag" aria-label="Tag"><option value="">All tags</option>${allTags.map(t=>`<option ${t===tag?'selected':''} value="${e(t)}">#${e(t)}</option>`).join('')}</select></div>
       <div class="work-row"><strong id="picked"></strong><button class="btn" id="clearPicked">Clear</button>
-      <button class="btn" id="bib">Export BibTeX</button><button class="btn" id="synthesis">Create synthesis</button>
+      <button class="btn" id="bib">Export BibTeX</button><button class="btn" id="comparePapers">Compare papers</button><button class="btn" id="synthesis">Create synthesis</button>
       <button class="btn" id="askLocal">Ask UltraNote</button></div>
       <p id="libraryStatus" role="status"></p><div id="sources"></div><button class="btn" id="more">Show more</button></section>`;
     const get=id=>document.getElementById(id);
@@ -129,6 +129,12 @@ const Library = (() => {
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([list.map(bibtex).join('\n\n')],{type:'text/plain'}));
       a.download='references.bib';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    };
+    get('comparePapers').onclick=async()=>{
+      const keys=chosen().filter(paper).map(n=>'note:'+n.id);
+      if(!keys.length) return status('Select papers to compare.');
+      if(await persistDB()) ResearchLab.open(keys);
+      else status('Save failed. Reconnect and try again.');
     };
     get('synthesis').onclick=()=>{
       if (!picked.size) return status('Select sources for your synthesis.');
