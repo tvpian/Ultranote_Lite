@@ -350,7 +350,7 @@ const Planner = (() => {
     one('#remind').onclick = async ()=>{
       if(localStorage.ultraRemind==='on') localStorage.ultraRemind='off';
       else if(window.Notification && await Notification.requestPermission()==='granted') localStorage.ultraRemind='on';
-      else return alert('Enable browser notifications on localhost or HTTPS to get due-date reminders.');
+      else return showQuickToast('Enable browser notifications on localhost or HTTPS to get due-date reminders.');
       if(route==='planner') draw();
     };
     function move(id,status) {

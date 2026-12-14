@@ -7057,3 +7057,30 @@ dialog.book-dialog { width:min(450px,94vw); margin:auto; padding:22px; }
 :root[data-black] body :is(.btn.acc,#mbCaptureFab,.research-actions button,.triage-capture,.rm-primary):hover:not(:disabled) {
   background:color-mix(in srgb,var(--primary-fill) 90%,black) !important;
 }
+
+/* Local link copying, including non-secure HTTP workspaces. */
+.web-ref button.copy-ref.copied svg { display:none; }
+.web-ref button.copy-ref.copied::after { content:'✓'; color:var(--acc); font-size:17px; font-weight:700; }
+#manualLinkCopy {
+  position:fixed; inset:auto 12px calc(18px + env(safe-area-inset-bottom));
+  margin-inline:auto; width:min(440px,calc(100vw - 24px)); box-sizing:border-box;
+  z-index:12500; border:1px solid var(--pill-border); background:var(--card); color:var(--fg);
+  box-shadow:0 12px 48px #0006; padding:16px; border-radius:16px;
+  display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center;
+}
+#manualLinkCopy label { font-size:15px; font-weight:650; }
+#manualLinkCopy input,#manualLinkCopy small { grid-column:1/-1; min-width:0; }
+#manualLinkCopy input { font-size:16px; width:100%; }
+#manualLinkCopy small { color:var(--muted); line-height:1.5; }
+#qcToast { max-width:calc(100vw - 32px); text-align:center; z-index:12501; }
+@media(max-width:900px){
+  #manualLinkCopy,#qcToast { bottom:calc(80px + env(safe-area-inset-bottom)); }
+}
+dialog.app-question {
+  width:min(420px,92vw); padding:22px; margin:auto; color:var(--fg);
+  background:var(--card); border:1px solid var(--btn-border); border-radius:16px;
+  box-shadow:0 20px 70px #0006;
+}
+.app-question p { margin:0 0 22px; line-height:1.55; overflow-wrap:anywhere; white-space:pre-wrap; }
+.app-question form > div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+.app-question .btn { min-height:40px; min-width:82px; }

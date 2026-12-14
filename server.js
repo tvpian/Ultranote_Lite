@@ -196,6 +196,7 @@ app.use((req, res, next) => {
 });
 
 // === Login page (GET) with browser-local colors and sign-in errors ===
+const loginScenery = fs.readFileSync(path.join(__dirname,'landscapes.js'),'utf8');
 const standaloneTheme = fs.readFileSync(path.join(__dirname,'theme-cache.js'),'utf8');
 app.get('/login', (req, res) => {
   const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
@@ -206,83 +207,105 @@ app.get('/login', (req, res) => {
 
   let errHtml = '';
   if (errType === 'bad') {
-    errHtml = `<div class="err">Incorrect password${left ? ` — ${left} attempt${left===1?'':'s'} left` : ''}.</div>`;
+    errHtml = `<div class="err" role="alert">Incorrect password${left ? ` — ${left} attempt${left===1?'':'s'} left` : ''}.</div>`;
   } else if (errType === 'locked') {
-    errHtml = `<div class="err">Too many attempts. Try again in ${Math.ceil(msRemaining/1000)}s.</div>`;
+    errHtml = `<div class="err" role="alert">Too many attempts. Try again in ${Math.ceil(msRemaining/1000)}s.</div>`;
   }
 
+  res.set('Cache-Control','no-store');
   res.send(`<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-palette="black" data-theme="dark" data-black>
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>UltraNote – Login</title>
-<link rel="icon" type="image/png" sizes="32x32" href="/ultranote-32.png" />
-  <link rel="icon" type="image/svg+xml" sizes="any" href="/ultranote.svg" />
-  <link rel="apple-touch-icon" href="/ultranote-180.png" />
-<script>${standaloneTheme}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Sign in · UltraNote Lite</title>
+<link rel="icon" type="image/svg+xml" href="/ultranote.svg">
+<link rel="apple-touch-icon" href="/ultranote-180.png">
+<script data-login>${standaloneTheme}</script>
 <style>
 :root {
-  color-scheme:dark; --bg:#0d1220; --card:#181f34; --fg:#f0f4ff; --muted:#adb9d4;
-  --acc:#abbaff; --action:#495aca; --border:color-mix(in srgb,var(--muted) 42%,var(--card));
+  color-scheme:dark; --bg:#000; --card:#000; --fg:#f5f5f5; --muted:#c2c2c2; --acc:#fff;
+  --action:#686868; --sun:#fff; --horizon:#444; --header-bg:#000; --ridge:var(--bg);
+  --border:color-mix(in srgb,var(--muted) 36%,var(--card));
 }
-*{ box-sizing:border-box; font-family:"Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-body{ margin:0; min-height:100svh; color:var(--fg); display:grid; place-items:center; padding:2rem; background:var(--bg); }
-.card{ background:var(--card); border:1px solid var(--border); border-radius:20px; padding:2.5rem 2rem; max-width:420px; width:100%; }
-h1{ margin:0 0 .5rem; font-size:1.9rem; font-weight:600; text-align:center; color:var(--fg); }
-.subtitle{ text-align:center; color:var(--muted); font-size:.95rem; margin:0 0 1.75rem; }
-form{ display:flex; flex-direction:column; gap:1.1rem; }
-label{ font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; font-weight:600; color:var(--muted); }
-input,button{ width:100%; padding:.85rem 1rem; border-radius:10px; font-size:1rem; }
-input{ border:1px solid var(--muted); background:var(--bg); color:var(--fg); }
-button{ border:0; background:var(--action); color:white; font-weight:600; cursor:pointer; }
-[data-black] button{ background:var(--acc); color:black; }
-button:hover{ filter:brightness(.9); }
-:focus-visible{ outline:2px solid var(--acc); outline-offset:3px; }
-.err{ color:#ff989e; font-size:.9rem; text-align:center; margin-top:.25rem; font-weight:600; }
-[data-theme=light] .err{ color:#ac3724; }
-.note{ font-size:.82rem; color:var(--muted); text-align:center; margin-top:.75rem; font-style:italic; line-height:1.6;
-  border-top:1px solid var(--border); padding-top:.75rem; }
-footer{ margin-top:1.2rem; text-align:center; color:var(--muted); font-size:.75rem; }
-.badge{ display:inline-block; background:rgba(255,255,255,.08); border:1px solid var(--border);
-  padding:.35rem .75rem; border-radius:999px; font-size:.75rem; }
-.icon{ text-align:center; margin-bottom:.75rem; }
-.icon svg{ opacity:.7; }
-.date-line{ text-align:center; color:var(--muted); font-size:.78rem; letter-spacing:.06em; text-transform:uppercase; margin:0 0 1.5rem; }
-@keyframes card-in{ from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
-.card{ animation:card-in .38s cubic-bezier(.22,.68,0,1.2) both; }
-@media (max-width:520px){ body{padding:1rem;} .card{padding:2rem 1.25rem;} }
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100svh; display:grid; place-items:center;
+  font:15px/1.5 system-ui,sans-serif; color:var(--fg); background:var(--bg); padding:24px;
+}
+main{width:min(100%,434px); min-width:0}
+.brand{display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:24px; font-size:22px; font-weight:750; letter-spacing:-.8px}
+.brand small{font-size:15px; color:var(--muted); font-weight:500}
+.mark{width:36px; height:36px; background:var(--workspace-icon) center/cover}
+.card{overflow:hidden; background:var(--card); border:1px solid var(--border); border-radius:22px; box-shadow:0 14px 70px #0001}
+.scene{background:linear-gradient(155deg,var(--header-bg),var(--horizon)); overflow:hidden; position:relative; aspect-ratio:3.35}
+.vista{display:block; height:100%; width:100%}
+[data-scenery=false] .scene,.coast,:is([data-palette=tide],[data-palette=light]) .peaks,[data-theme=light] .stars{display:none}
+:is([data-palette=tide],[data-palette=light]) .coast{display:inline}
+[data-theme=light]{--ridge:var(--action)}
+form{padding:26px 32px 32px}
+h1{font-size:25px; letter-spacing:-.85px; line-height:1.3; margin:0 0 4px}
+.date{color:var(--muted); font-size:13px; margin:0 0 24px}
+label{display:block; font-size:14px; font-weight:600; margin-bottom:8px}
+.field{position:relative}
+button,input{font:inherit; border:0; border-radius:10px; min-height:46px; width:100%}
+input{font-size:16px; padding:12px 52px 12px 14px; background:var(--bg); color:var(--fg); border:1px solid var(--muted)}
+input::placeholder{color:var(--muted); opacity:.85}
+button{cursor:pointer; color:white; background:var(--action); font-weight:650; margin-top:20px}
+[data-black] button[type=submit]{background:var(--acc); color:black}
+button:hover{filter:brightness(.92)}
+#reveal{position:absolute; right:2px; top:50%; transform:translateY(-50%); margin:0; display:grid; place-items:center; width:44px; min-height:42px; background:none; color:var(--muted)}
+#reveal[aria-pressed=false] path:last-child{display:none}
+#reveal:hover{color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc); outline-offset:3px}
+.err{color:#ff989e; margin-top:12px; font-size:14px}
+[data-theme=light] .err{color:#ac3724}
+.note{color:var(--muted); font-size:13px; text-align:center; margin:22px auto 0; max-width:38ch; overflow-wrap:anywhere}
+@media(max-width:500px){body{padding:16px}form{padding:22px}h1{font-size:clamp(19px,5.7vw,25px)}.brand{margin-bottom:18px}}
+@media(max-height:530px){.scene,.note{display:none}}
 </style>
 </head>
 <body>
-  <div class="card"${errHtml ? ' aria-live="polite"' : ''}>
-    <div class="icon">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-      </svg>
-    </div>
-    <h1>UltraNote</h1>
-    <p class="date-line" id="dateline"></p>
-    <form method="POST" action="/login" autocomplete="off">
-      <div>
-        <label for="pw">Password</label>
-        <input id="pw" type="password" name="password" placeholder="Enter password" autofocus required />
+<main>
+  <div class="brand"><span class="mark" aria-hidden="true"></span><span>UltraNote <small>Lite</small></span></div>
+  <div class="card">
+    <div class="scene" aria-hidden="true"></div>
+    <form method="POST" action="/login">
+      <h1>Sign in to your workspace</h1>
+      <p id="dateline" class="date"></p>
+      <label for="pw">Password</label>
+      <div class="field">
+        <input id="pw" type="password" name="password" placeholder="Enter password" autocomplete="current-password" autofocus required>
+        <button id="reveal" type="button" aria-label="Show password" aria-pressed="false">
+          <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/>
+          </svg>
+        </button>
       </div>
-      <button type="submit">Enter Workspace</button>
       ${errHtml}
-      <div class="note">"${q}"</div>
+      <button type="submit">Sign in</button>
     </form>
-    <footer><span class="badge">Private</span></footer>
   </div>
-  <script>
-    if(location.hash.startsWith('#capture=')){
-      document.querySelector('form').action='/login?dest=ask'+location.hash;
-    }
-    const d = new Date();
-    document.getElementById('dateline').textContent =
-      d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-  </script>
+  <p class="note">“${q.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}”</p>
+</main>
+<script>
+  ${loginScenery}
+  const drawScene=()=>document.querySelector('.scene').innerHTML=workspaceScenery();
+  drawScene();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawScene);
+  if(location.hash.startsWith('#capture=')){
+    document.querySelector('form').action='/login?dest=ask'+location.hash;
+  }
+  const input=document.getElementById('pw');
+  document.getElementById('reveal').onclick=function(){
+    const visible=input.type==='password';
+    input.type=visible?'text':'password';
+    this.setAttribute('aria-pressed',String(visible));
+    this.setAttribute('aria-label',visible?'Hide password':'Show password');
+  };
+  document.getElementById('dateline').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+</script>
 </body>
 </html>`);
 });
@@ -1158,11 +1181,16 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);
-const serveBrowserFile = express.static(__dirname);
+const serveBrowserFile = express.static(__dirname,{
+  setHeaders(res,file){
+    // Revalidate assets on refresh. Do not reuse an old HTML shell after an update.
+    res.setHeader('Cache-Control',file.endsWith('.html')?'no-store':'private, no-cache');
+  }
+});
 app.use('/fonts', express.static(path.join(__dirname, 'fonts')));
 app.use((req, res, next) => {
   if (browserFiles.has(req.path) || /^\/[A-Za-z0-9_-]+\.md$/.test(req.path)) {

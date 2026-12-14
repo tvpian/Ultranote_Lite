@@ -128,18 +128,6 @@ const LinkLabels = (() => {
     return result+print(value.slice(from));
   }
 
-  if (typeof document!=='undefined') {
-    document.addEventListener('click', async event=>{
-      const button=event.target.closest('.web-ref .copy-ref');
-      if(!button) return;
-      event.preventDefault();
-      const href=button.closest('.web-ref').querySelector('a').getAttribute('href');
-      try {
-        await navigator.clipboard.writeText(href);
-        showQuickToast('Link copied');
-      } catch { window.prompt('Copy link',href); }
-    });
-  }
   return {bookmark,describe,readingItem,readingCapture,insertCaptures,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
 })();
 if (typeof module!=='undefined') module.exports=LinkLabels;

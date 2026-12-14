@@ -3325,47 +3325,6 @@ function _processMermaid(root){
 
 // ------------------------------------------------------------------
 // Custom modal helpers
-// Implement simple promise-based confirmation and prompt dialogs
-// to replace native browser confirm() and prompt(). These dialogs
-// integrate with the app theme via CSS classes defined in styles.css.
-
-/**
- * Show a confirmation dialog and resolve with true if user confirms.
- * @param {string} message The message to display.
- * @param {string} okText Text for the confirmation button.
- * @param {string} cancelText Text for the cancel button.
- * @returns {Promise<boolean>} Resolves to true if confirmed, else false.
- */
-function showConfirm(message, okText = 'OK', cancelText = 'Cancel'){
-  return new Promise(resolve => {
-    const overlay = document.createElement('div');
-    overlay.className = 'modal-overlay';
-    const modal = document.createElement('div');
-    modal.className = 'modal';
-    // Escape message using htmlesc to avoid injection
-    modal.innerHTML = `
-      <div class="modal-body">${htmlesc(message)}</div>
-      <div class="modal-footer">
-        <button class="btn" id="modalCancel">${htmlesc(cancelText)}</button>
-        <button class="btn acc" id="modalOk">${htmlesc(okText)}</button>
-      </div>`;
-    overlay.appendChild(modal);
-    document.body.appendChild(overlay);
-    // Focus first button for accessibility
-    setTimeout(()=>{
-      modal.querySelector('#modalOk').focus();
-    }, 0);
-    modal.querySelector('#modalOk').onclick = ()=>{
-      document.body.removeChild(overlay);
-      resolve(true);
-    };
-    modal.querySelector('#modalCancel').onclick = ()=>{
-      document.body.removeChild(overlay);
-      resolve(false);
-    };
-  });
-}
-
 /**
  * Show a prompt dialog and resolve with the entered string. If the
  * user cancels, resolves to null.
@@ -7028,40 +6987,91 @@ async function getPromptContent(p){
   return '';
 }
 
-// Wire up the View/Copy/Edit buttons rendered by renderReferencePromptsCard()
-// within the given root element (defaults to the global #content).
-// Copy `text` to the clipboard, robust to environments where the async
-// Clipboard API silently fails (e.g. "NotAllowedError: Document is not
-// focused", which can fire even from a genuine click depending on focus
-// timing) — falls back to the classic hidden-textarea + execCommand('copy')
-// approach, which doesn't have the same focus requirement. Returns true only
-// if a copy method actually reported success, so callers can show accurate
-// success/failure feedback instead of silently leaving the old clipboard
-// contents in place (which looked like "it copied the wrong thing").
+// Copy during the click itself, including on plain HTTP LAN origins where
+// navigator.clipboard is unavailable. Never read the clipboard or request access.
 async function copyTextToClipboard(text){
-  try{
-    await navigator.clipboard.writeText(text);
-    return true;
-  }catch(_){
-    try{
-      const ta=document.createElement('textarea');
-      ta.value=text;
-      ta.setAttribute('readonly','');
-      ta.style.position='fixed';
-      ta.style.top='0';
-      ta.style.left='-9999px';
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      ta.setSelectionRange(0, text.length);
-      const ok=document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
-    }catch(_e){
-      return false;
+  const active=document.activeElement;
+  const selection=window.getSelection();
+  const ranges=selection ? Array.from({length:selection.rangeCount},(_,i)=>selection.getRangeAt(i).cloneRange()) : [];
+  const field=document.createElement('textarea');
+  field.readOnly=true;
+  field.value=text;
+  field.tabIndex=-1;
+  field.style.cssText='position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px';
+  try {
+    // Keep the temporary control inside the active dialog when the rest
+    // of the document is inert.
+    (active?.closest('dialog[open]')||document.body).append(field);
+    field.focus({preventScroll:true});
+    field.select();
+    field.setSelectionRange(0,text.length);
+    if(document.execCommand('copy')) return true;
+  } catch { /* Try the modern API below. */ }
+  finally {
+    field.remove();
+    if(active?.isConnected) active.focus({preventScroll:true});
+    if(selection && ranges.length && !active?.matches('input,textarea')){
+      selection.removeAllRanges();
+      for(const range of ranges) selection.addRange(range);
     }
   }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { return false; }
 }
+
+// Nonblocking fallback. Keep the actual address selectable even on browsers
+// that disallow both programmatic writes and clipboard permissions.
+function offerLinkCopy(button,href){
+  const box=document.createElement('section');
+  box.id='manualLinkCopy';
+  box.setAttribute('aria-label','Copy link');
+  box.innerHTML='<label for="copyAddress">Copy the selected link</label>'+
+    '<button type="button" class="btn">Done</button>'+
+    '<input id="copyAddress" aria-label="Link address" type="text" readonly>'+
+    '<small>Press Ctrl+C or ⌘C, or touch and hold the address and choose Copy.</small>';
+  const field=box.querySelector('input');
+  field.value=href;
+  const close=()=>{
+    box.remove();
+    if(button.isConnected) button.focus({preventScroll:true});
+  };
+  box.querySelector('button').onclick=close;
+  box.onkeydown=ev=>{
+    ev.stopPropagation();
+    if(ev.key==='Escape'){ ev.preventDefault();close(); }
+  };
+  field.onclick=()=>field.select();
+  field.oncopy=()=>setTimeout(close,0);
+  (button.closest('dialog[open]')||document.body).append(box);
+  field.focus({preventScroll:true});
+  field.select();
+}
+
+let copyAttempt=0;
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('.web-ref .copy-ref');
+  if(!button) return;
+  // Some chips are inside task labels or rows with their own click handler.
+  event.preventDefault();
+  event.stopPropagation();
+  const href=button.closest('.web-ref').querySelector('a').getAttribute('href');
+  const attempt=++copyAttempt;
+  document.getElementById('manualLinkCopy')?.remove();
+  const copied=await copyTextToClipboard(href);
+  if(attempt!==copyAttempt || !button.isConnected) return;
+  clearTimeout(button.copyReset);
+  if(!copied){
+    button.classList.remove('copied');
+    const toast=document.getElementById('qcToast');
+    if(toast?.textContent==='Link copied') toast.classList.remove('show');
+    return offerLinkCopy(button,href);
+  }
+  showQuickToast('Link copied');
+  button.classList.add('copied');
+  button.copyReset=setTimeout(()=>button.classList.remove('copied'),1500);
+},true);
 
 function wireReferencePromptsCard(root){
   const scope = root || content;
@@ -8946,6 +8956,7 @@ function openSketchModal(noteId) {
 
 // --- Global app logic ---
 function render(){
+  document.getElementById('manualLinkCopy')?.remove();
   leavePageEditor();
   // Always scroll to top when switching views — prevents the new page from
   // inheriting the scroll position of the previous one.
@@ -9185,7 +9196,7 @@ function openVoiceModal(noteId) {
         if (fallbackInput) {
           fallbackInput.click();
         } else {
-          alert('Recording is not supported in this browser.');
+          showQuickToast('Recording is not supported in this browser.');
         }
         return;
       }
@@ -9224,7 +9235,7 @@ function openVoiceModal(noteId) {
         const msg = !isSecure
           ? 'Microphone recording requires accessing the app via localhost or HTTPS.\nYou can instead pick an audio file from your device.'
           : 'Could not access microphone: ' + err.message + '\nYou can instead pick an audio file.';
-        alert(msg);
+        showQuickToast(msg);
         if (fallbackInput) fallbackInput.click();
       }
     };
@@ -9601,6 +9612,7 @@ function showQuickToast(text){
   if(!t){
     t = document.createElement('div');
     t.id = 'qcToast';
+    t.setAttribute('role','status');
     document.body.appendChild(t);
   }
   t.textContent = text;
@@ -9643,7 +9655,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           const data = JSON.parse(reader.result);
           if(!data.notes || !data.tasks) throw new Error('Invalid backup file');
           db = data; await persistDB(); location.reload();
-        }catch(err){ alert('Import failed: '+err.message); }
+        }catch(err){ showQuickToast('Import failed: '+err.message); }
       }; reader.readAsText(file);
     });
   }
@@ -9710,7 +9722,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
   // Await initialization to avoid race conditions on first user actions.
-  await initApp();
+  try {
+    await initApp();
+  } catch(error) {
+    console.error('Workspace startup failed',error);
+    const startup=document.getElementById('startup');
+    if(startup){
+      startup.querySelector('[role=status]').textContent='Unable to open workspace';
+      startup.querySelector('nav').hidden=false;
+      startup.querySelector('.start-track').hidden=true;
+    }
+    return;
+  }
+  document.documentElement.removeAttribute('data-starting');
+  document.getElementById('startup')?.remove();
+  content?.setAttribute('aria-busy','false');
   if (!window.db) return;
   Planner.startReminders();
   if (navigator.serviceWorker) navigator.serviceWorker.register('/sw.js').catch(console.warn);

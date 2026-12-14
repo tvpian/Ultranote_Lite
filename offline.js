@@ -28,8 +28,8 @@
   };
   get('list').onchange=ev=>load(ev.target.value);
   get('new').onclick=()=>load();
-  get('remove').onclick=()=>{
-    if(!confirm('Delete this local draft?')) return;
+  get('remove').onclick=async ()=>{
+    if(!await showConfirm('Delete this local draft?','Delete')) return;
     localStorage.removeItem(key);load(keys()[0]);
   };
   get('publish').onclick=async ()=>{
@@ -42,7 +42,7 @@
       const db=await r.json();
       const original=db.notes?.find(n=>n.id===current.source && !n.deletedAt);
       if (current.source && (!original || original.updatedAt!==current.base) &&
-        !confirm('The original changed or was removed. Keep both by publishing this draft as a separate note?')) return;
+        !await showConfirm('The original changed or was removed. Keep both by publishing this draft as a separate note?','Publish copy')) return;
       const id=current.copy||key.slice('ultraDraft:'.length);
       if (!db.notes?.some(n=>n.id===id)) {
         const now=new Date().toISOString();

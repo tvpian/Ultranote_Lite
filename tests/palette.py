@@ -24,15 +24,49 @@ def serve(route):
     return route.fulfill(status=404)
 
 
+def check_http_copy(page, mobile):
+    # Real non-secure origin like a LAN server. Verify the clipboard by pasting
+    # into the editor, without granting the app permission to read it.
+    address = 'https://example.org/studies/robot-learning?set=train&fold=2#overview'
+    assert page.evaluate("!isSecureContext && !navigator.clipboard")
+    page.fill('#taskTitle',address)
+    page.press('#taskTitle','Enter')
+    button=page.locator('#taskList .copy-ref')
+    button.tap() if mobile else button.click()
+    page.wait_for_selector('#taskList .copy-ref.copied')
+    page.focus('#taskTitle')
+    page.keyboard.press('Control+v')
+    assert page.input_value('#taskTitle') == address
+    assert not page.is_checked('#taskList [data-id]')
+    assert len(page.context.pages)==1
+
+    # If both methods are blocked, keep the address selected within the UI.
+    page.evaluate("() => {document.execCommand=()=>false}")
+    button.tap() if mobile else button.click()
+    field=page.locator('#copyAddress')
+    assert field.input_value()==address
+    assert not page.locator('.copy-ref.copied, #qcToast.show').count()
+    assert field.evaluate("el=>el.selectionStart===0 && el.selectionEnd===el.value.length")
+    assert page.locator('#manualLinkCopy').evaluate("el=>el.getBoundingClientRect().right<=innerWidth")
+    assert not page.is_checked('#taskList [data-id]')
+    page.keyboard.press('Escape')
+    assert not field.count()
+    assert len(page.context.pages)==1
+    page.reload()
+    page.wait_for_selector('#nav button')
+
+
 def check(browser, mobile):
     page = browser.new_page(viewport={"width": 375 if mobile else 1280, "height": 800},
                             has_touch=mobile, service_workers="block")
     page.set_default_timeout(4000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("dialog", lambda d:(errors.append(d.type),d.dismiss()))
     page.route("**/*", serve)
     page.goto("http://ultranote.test/")
     page.wait_for_selector("#nav button")
+    check_http_copy(page,mobile)
     if not mobile:
         reads = []
         page.on("request", lambda r: reads.append(r.url) if r.method == "GET" and r.url.endswith("/api/db") else None)

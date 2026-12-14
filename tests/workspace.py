@@ -11,6 +11,38 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 
 
+def check_entry(page):
+    # A slow database response must never show a partial, default-colored UI.
+    base=page.url.split('?')[0].split('#')[0].rstrip('/')
+    view=page.context.new_page()
+    view.set_default_timeout(7000)
+    view.route('https://**',lambda r:r.abort())
+    view.set_viewport_size({'width':375,'height':812})
+    response=view.goto(base+'/login')
+    assert 'no-store' in response.headers['cache-control']
+    assert view.is_visible('.scene svg')
+    assert view.get_attribute('html','data-palette')=='black'
+    assert view.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    view.click('#reveal')
+    assert view.get_attribute('#pw','type')=='text'
+    view.click('#reveal')
+    assert view.get_attribute('#pw','type')=='password'
+    pending=[]
+    view.route('**/api/db',lambda route:pending.append(route),times=1)
+    response=view.goto(base+'/',wait_until='domcontentloaded')
+    assert 'no-store' in response.headers['cache-control']
+    view.wait_for_selector('#startup')
+    assert view.is_hidden('body > header') and view.is_hidden('main')
+    assert view.evaluate("""()=>getComputedStyle(document.getElementById('startup')).backgroundColor==='rgb(0, 0, 0)' &&
+      getComputedStyle(document.querySelector('.start-mark')).backgroundImage.startsWith('url(')""")
+    assert pending
+    pending[0].continue_()
+    view.wait_for_selector('.agenda')
+    assert not view.locator('#startup').count()
+    assert view.get_attribute('#content','aria-busy')=='false'
+    view.close()
+
+
 def check_appearance(page):
     page.emulate_media(color_scheme='dark')
     palette = lambda: page.get_attribute('html', 'data-palette')
@@ -92,6 +124,7 @@ def check_appearance(page):
         assert standalone.evaluate("""()=>document.documentElement.hasAttribute('data-black') &&
           getComputedStyle(document.body).backgroundColor==='rgb(0, 0, 0)'"""),path
     standalone.close()
+    check_entry(page)
     page.click('#themeToggle')
     page.click('[data-choice=tide]')
     page.click('#followSystem')
@@ -166,6 +199,13 @@ def check_links(page, go):
     go('links')
     assert page.locator('#linksList .reading-item').count()==1
     assert 'Read later' in page.inner_text('#linksList')
+    # Modern API path for browsers without the synchronous copy command.
+    page.evaluate("navigator.clipboard.writeText('')")
+    page.evaluate("() => {document.execCommand=()=>false}")
+    page.click('#linksList .copy-ref')
+    page.wait_for_function("async url => (await navigator.clipboard.readText()) === url", arg=address)
+    page.evaluate("delete document.execCommand")
+    assert not page.locator('#manualLinkCopy').count()
     page.fill('#linkTitle','My reading list')
     page.fill('#linkUrl','https://example.org/new?utm_source=paper')
     page.click('#addLink')
@@ -955,6 +995,7 @@ def exercise(browser, url):
     page.set_default_timeout(6500)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on('dialog',lambda d:(errors.append(d.type),d.dismiss()))
     page.on("console", lambda m: print(m.text[:150]) if m.type == 'error' and 'net::ERR_' not in m.text else None)
     page.route("https://**", lambda r: r.abort())
     assert context.request.get(url + '/api/db').status == 401
@@ -1053,8 +1094,11 @@ def exercise(browser, url):
     assert page.evaluate("window._openNoteId!=='orbit'")
     save()
     page.evaluate("openNote('orbit')")
-    page.on("dialog", lambda dialog: dialog.accept())
     page.click('#keepOffline')
+    page.click('.app-question #modalCancel')
+    assert page.evaluate("!Object.keys(localStorage).some(k=>k.startsWith('ultraDraft:'))")
+    page.click('#keepOffline')
+    page.click('.app-question #modalOk')
     page.wait_for_function("Object.keys(localStorage).some(k=>k.startsWith('ultraDraft:'))")
     page.wait_for_function("navigator.serviceWorker.controller!==null")
     context.set_offline(True)

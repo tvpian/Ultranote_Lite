@@ -114,9 +114,11 @@ const Ask=(()=>{
         if(!ask||!panel.isConnected) return;
         const excerpts=checked();
         if(!excerpts.length) return;
-        if(cloud()&&!confirm('Send your question and '+excerpts.length+' selected excerpts to OpenAI? API charges may apply.')) return;
+        const question=field.value.trim(), providerId=provider.value, consent=cloud();
+        if(consent&&!await showConfirm('Send your question and '+excerpts.length+' selected excerpts to OpenAI? API charges may apply.','Send to OpenAI')) return;
+        if(!panel.isConnected || controller.signal.aborted) return;
         status('Reading selected excerpts…');
-        const data=await post('ask',{question:field.value.trim(),provider:provider.value,excerpts,consent:cloud()},controller.signal);
+        const data=await post('ask',{question,provider:providerId,excerpts,consent},controller.signal);
         const answer=get('answer');
         const pre=document.createElement('pre');pre.textContent=data.answer;answer.append(pre);
         excerpts.forEach((s,i)=>{

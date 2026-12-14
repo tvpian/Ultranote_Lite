@@ -604,10 +604,11 @@
       _undoableReplaceRange(ta,at,at+query.value.length,replace.value);
       ta.dispatchEvent(new Event('input',{bubbles:true}));
     };
-    get('[data-all]').onclick=()=>{
+    get('[data-all]').onclick=async ()=>{
       if(!query.value||!ta.value.includes(query.value)) return;
       const parts=ta.value.split(query.value);
-      if(!confirm('Replace all '+(parts.length-1)+' matches?')) return;
+      if(!await showConfirm('Replace all '+(parts.length-1)+' matches?','Replace all')) return;
+      if(!ta.isConnected || ta.value!==parts.join(query.value)) return;
       _undoableReplaceRange(ta,0,ta.value.length,parts.join(replace.value));
       ta.dispatchEvent(new Event('input',{bubbles:true}));
     };

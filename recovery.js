@@ -13,7 +13,7 @@ const Recovery = (() => {
         const r=await fetch('/api/history/'+encodeURIComponent(n.id));
         if(!r.ok) throw Error('Cannot load history. Check your connection.');
         const versions=await r.json();
-        if(!versions.length) return alert('No previous snapshots yet.');
+        if(!versions.length) return showQuickToast('No previous snapshots yet.');
         const d=document.createElement('dialog');
         d.className='studio reader';
         d.innerHTML=`<div class="work-row"><h2>Version history</h2><button class="btn" data-close>Close</button></div>
@@ -30,19 +30,19 @@ const Recovery = (() => {
         };
         d.onclose=()=>d.remove();
         document.body.append(d);d.showModal();
-      } catch(err) {alert(err.message);}
+      } catch(err) {showQuickToast(err.message);}
       finally {history.disabled=false;}
     };
     document.getElementById('keepOffline').onclick=async ()=>{
-      if(!navigator.serviceWorker) return alert('Offline editing requires localhost or HTTPS.');
-      if(!confirm('Keep a plain-text copy in this browser after logout? Use only on a private device. Open Offline drafts to edit or delete it.')) return;
+      if(!navigator.serviceWorker) return showQuickToast('Offline editing requires localhost or HTTPS.');
+      if(!await showConfirm('Keep a plain-text copy in this browser after logout? Use only on a private device. Open Offline drafts to edit or delete it.','Keep offline')) return;
       try {
         await navigator.serviceWorker.register('/sw.js');
         await navigator.serviceWorker.ready;
         const id=crypto.randomUUID();
         localStorage.setItem('ultraDraft:'+id,JSON.stringify({source:n.id,base:n.updatedAt,title:document.getElementById('title').value,text:document.getElementById('contentBox').value}));
-        alert('Saved to Offline drafts. Open it from the sidebar to edit the copy.');
-      } catch {alert('Draft unavailable. Check storage space and browser permissions.');}
+        showQuickToast('Saved to Offline drafts. Open it from the sidebar to edit the copy.');
+      } catch {showQuickToast('Draft unavailable. Check storage space and browser permissions.');}
     };
   }
   return {editor,warning};

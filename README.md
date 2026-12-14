@@ -287,7 +287,7 @@ A capture-first inbox for things you stumble on while reading.
 - **Links** opens your reading list. Paste a URL, DOI such as `10.1000/182`, or arXiv ID such as `1706.03762` and press **Enter**. You can also click the bookmark icon on a task or Research link without changing the original entry.
 - Use **To read**, **Reading** and **Finished** to track progress. Existing bookmarks without a reading status appear under **To read**. Choose **Add note** to record why you saved something or where you paused. Search by title, address, note or #tag.
 - **Papers** shows DOI links, recognized arXiv papers and direct PDF URLs. **Open PDF** on an arXiv entry opens the paper online. Saving a reference stores the address locally. The optional preview service does not store a copy of the PDF.
-- Pasted URLs in tasks and Research show a short label and domain. Open the label or copy the full address with the adjacent button. For a URL-only task, choose **Name link** in the task editor to set your own title. UltraNote derives labels locally without fetching pages. [See Planner examples](docs/screenshots/link-labels.png)
+- Pasted URLs in tasks and Research show a short label and domain. Open the label to visit the site. Tap **Copy link** to copy the full address and stay in UltraNote, including on plain HTTP. A checkmark confirms success. If your browser blocks automatic copying, [UltraNote selects the address](docs/screenshots/copy-link-phone.png) so you can press Ctrl+C or hold and choose **Copy**. For a URL-only task, choose **Name link** in the task editor to set your own title. UltraNote derives labels locally without fetching pages. [See Planner examples](docs/screenshots/link-labels.png)
 
 <p align="center">
   <img src="docs/screenshots/reading-list.png" width="780" alt="Reading list with an arXiv paper and saved articles"><br/>
@@ -332,9 +332,9 @@ Open **Themes** in the header or tap the circle on a phone. Choose a palette and
 
 Turn off **Follow system** to keep one palette all day. For automatic switching, enable it and choose a light and a dark palette. The accent controls affect the currently visible palette. Deadline warnings, high priorities and custom covers retain their colors. Choose **Edit → Cover color → Theme accent** to make a notebook follow the workspace.
 
-Sign-in, phone capture and offline drafts reuse colors from the last workspace opened in that browser. If your Android shortcut uses a separate browser, open UltraNote there once after updating. The capture chooser reads colors locally and makes no extra request for them.
+[Sign-in](docs/screenshots/sign-in.png), [startup](docs/screenshots/opening-phone.png), phone capture and offline drafts reuse colors from the last workspace opened in that browser. Sign-in and startup use True black on a new browser. The workspace stays hidden until your settings and data load. If opening takes more than eight seconds, you can retry or open Offline drafts. If your Android shortcut uses a separate browser, open UltraNote there once after updating. The capture chooser reads colors locally and makes no extra request for them.
 
-[Phone picker](docs/screenshots/appearance-phone.png) · [Today on a phone](docs/screenshots/black-today-phone.png)
+[Phone sign-in](docs/screenshots/sign-in-phone.png) · [Phone picker](docs/screenshots/appearance-phone.png) · [Today on a phone](docs/screenshots/black-today-phone.png)
 
 ![UltraNote Appearance panel with twelve themes](docs/screenshots/appearance.png)
 

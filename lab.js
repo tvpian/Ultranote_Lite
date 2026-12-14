@@ -215,8 +215,8 @@ const ResearchLab=(()=>{
     document.body.append(d);
     const form=d.querySelector('form');
     const status=form.querySelector('footer span');
-    const close=()=>{
-      if(!form.dataset.busy&&(!form.dataset.changed||confirm('Discard unsaved changes to this record?'))) d.close();
+    const close=async ()=>{
+      if(!form.dataset.busy&&(!form.dataset.changed||await showConfirm('Discard unsaved changes to this record?','Discard'))) d.close();
     };
     d.querySelector('[data-close]').onclick=close;
     d.oncancel=ev=>{ev.preventDefault();close();};
@@ -287,8 +287,8 @@ const ResearchLab=(()=>{
     const links=form.querySelector('.lab-choices');
     links.onchange=()=>links.closest('details').querySelector('summary').textContent='Linked evidence and records ('+links.querySelectorAll(':checked').length+')';
     const identity={id:r.id,revision:r.revision};
-    if(r.id) form.querySelector('[data-archive]').onclick=()=>{
-      if(!form.dataset.changed||confirm('Archive without saving these edits?')) commit({action:'archive',...identity});
+    if(r.id) form.querySelector('[data-archive]').onclick=async ()=>{
+      if(!form.dataset.changed||await showConfirm('Archive without saving these edits?','Archive')) commit({action:'archive',...identity});
     };
     form.onsubmit=ev=>{
       ev.preventDefault();

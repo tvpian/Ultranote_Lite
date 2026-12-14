@@ -1467,9 +1467,7 @@ Things outside UltraNote that compound. Adopt one at a time.
               renderTriage();
             }
           } else if (act === 'purge') {
-            const ok = await (typeof window.showConfirm === 'function'
-              ? window.showConfirm(`Permanently delete "${item.text.slice(0, 60)}…"? Cannot be undone.`, 'Delete Forever', 'Cancel')
-              : Promise.resolve(confirm('Permanently delete? Cannot be undone.')));
+            const ok = await showConfirm(`Permanently delete "${item.text.slice(0, 60)}…"? Cannot be undone.`, 'Delete Forever');
             if (ok && hardRemoveTrashedInboxLine(item.raw)) {
               toast('Deleted forever');
               renderTriage();
@@ -1587,12 +1585,12 @@ Things outside UltraNote that compound. Adopt one at a time.
       const note = items.find(p => p.id === id);
       if (!note) return;
       row.querySelectorAll('.triage-actions button').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
           const act = btn.dataset.act;
           if (act === 'open') {
             if (typeof window.openNote === 'function') window.openNote(id);
           } else if (act === 'delete') {
-            if (!confirm(`Delete "${stripPrefix(note.title)}"? You can recover it from the trash.`)) return;
+            if (!await showConfirm(`Delete "${stripPrefix(note.title)}"? You can recover it from the trash.`, "Delete")) return;
             note.deletedAt = nowISO();
             if (typeof window.save === 'function') window.save();
             renderManage(kind);
