@@ -1,0 +1,101 @@
+// Display only. Never fetch pasted URLs or rewrite a saved title.
+const LinkLabels = (() => {
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const clip = text => text.length > 62 ? text.slice(0,59).trimEnd()+'…' : text;
+
+  function describe(raw, title='') {
+    let href=raw.trim();
+    if (/^[\w.-]+\.[a-z]{2,}(?:[/?#]|$)/i.test(href)) href='https://'+href;
+    if (!/^https?:\/\//i.test(href)) return null;
+    let url;
+    try { url=new URL(href); } catch { return null; }
+    if (url.username || url.password) return null;
+    const host=url.host.replace(/^www\./,'');
+    const parts=url.pathname.split('/').filter(Boolean);
+    let label=title.trim();
+    if (!label || label===raw || label===href) {
+      let tail=parts.at(-1)||'';
+      try {tail=decodeURIComponent(tail);} catch { /* Keep malformed escapes literal. */ }
+      if (['youtube.com','m.youtube.com','youtu.be'].includes(host)) {
+        const video=host==='youtu.be'?parts[0]:url.searchParams.get('v')||(['shorts','live','embed'].includes(parts[0])?parts[1]:null);
+        label=video?'Video · '+video:'YouTube';
+      } else if (host==='github.com' && parts.length>=2) {
+        label=parts.slice(0,2).join(' / ');
+        if (['issues','pull'].includes(parts[2]) && parts[3]) label+=' #'+parts[3];
+        else if (parts.length>2) label+=' · '+tail;
+      } else if (host==='arxiv.org' && ['abs','pdf'].includes(parts[0])) {
+        label='arXiv '+parts.slice(1).join('/').replace(/\.pdf$/i,'');
+      } else if (host==='doi.org') {
+        label='DOI '+parts.join('/');
+      } else if (/^[a-z0-9_-]{24,}$/i.test(tail) && !tail.includes('-')) {
+        label='Link · '+tail.slice(-7);
+      } else {
+        label=tail.replace(/\.html?$/i,'').replace(/[-_]+/g,' ').trim();
+        label=label.charAt(0).toUpperCase()+label.slice(1);
+      }
+    }
+    return {href,host,label:clip(label || host)};
+  }
+
+  function chip({href,host,label}) {
+    const domain=label===host?'':`<small>${escape(host)}</small>`;
+    return `<span class="web-ref"><a href="${escape(href)}" title="${escape(href)}" target="_blank" rel="noopener noreferrer">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 9 15M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg>
+      <span><bdi>${escape(label)}</bdi>${domain}</span></a>
+      <button type="button" class="copy-ref" aria-label="Copy link to ${escape(host)}" title="Copy link">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg></button></span>`;
+  }
+
+  function bookmark(link) {
+    const info=describe(link.url||'',link.title||'');
+    return info?chip(info):escape(link.title||link.url);
+  }
+
+  // Keep punctuation outside prose links while retaining balanced parentheses
+  // in article URLs. A standalone address is already delimited by the field.
+  function format(text, plain=false, renderText=escape) {
+    const value=String(text??'');
+    const pattern=/\b(?:https?:\/\/|www\.)[^\s<>"`]+/gi;
+    const print=plain?s=>s:renderText;
+    let result='', from=0;
+    for(const match of value.matchAll(pattern)) {
+      let raw=match[0], before=value.slice(from,match.index);
+      const markdown=before.match(/\[([^\]\n]+)\]\($/);
+      let label='', skip=0;
+      if(markdown && raw.includes(')')) {
+        raw=raw.slice(0,raw.lastIndexOf(')'));
+        label=markdown[1];
+        before=before.slice(0,-markdown[0].length);
+        skip=1;
+      } else if(raw!==value.trim()) {
+        raw=raw.replace(/[.,;:!?'"’”]+$/u,'');
+        for (const [left,right] of [['(',')'],['[',']']]) {
+          let excess=raw.split(right).length-raw.split(left).length;
+          while(excess-->0 && raw.endsWith(right)) raw=raw.slice(0,-1);
+        }
+      }
+      const info=describe(raw,label);
+      if(!info) continue;
+      const compact=info.label===info.host?info.host:info.label+' · '+info.host;
+      result+=print(before)+(plain?compact:chip(info));
+      from=match.index+raw.length+skip;
+    }
+    return result+print(value.slice(from));
+  }
+
+  if (typeof document!=='undefined') {
+    document.addEventListener('click', async event=>{
+      const button=event.target.closest('.web-ref .copy-ref');
+      if(!button) return;
+      event.preventDefault();
+      const href=button.closest('.web-ref').querySelector('a').getAttribute('href');
+      try {
+        await navigator.clipboard.writeText(href);
+        showQuickToast('Link copied');
+      } catch { window.prompt('Copy link',href); }
+    });
+  }
+  return {bookmark,describe,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
+})();
+if (typeof module!=='undefined') module.exports=LinkLabels;

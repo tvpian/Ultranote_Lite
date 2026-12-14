@@ -1066,7 +1066,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         .research-scrollbox{max-height:220px;overflow-y:auto;border:1px solid var(--border,transparent);border-radius:8px;padding:6px 10px;background:rgba(127,127,127,0.04);}
         /* Inbox preview: strict one-line-per-item, capped at 5 rows. */
         .research-inbox-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;}
-        .research-inbox-list li{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:rgba(127,127,127,0.10);color:var(--text,inherit);padding:4px 8px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+        .research-inbox-list li{font-size:13px;background:rgba(127,127,127,0.10);color:var(--text,inherit);padding:4px 8px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
         .research-pill-scroll{max-height:140px;overflow-y:auto;padding:2px;}
         .research-pill-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;}
         .research-bookmarklet{display:inline-block;background:rgba(127,127,127,0.14);border:1px dashed var(--border,#888);color:var(--text,inherit);padding:6px 12px;border-radius:8px;text-decoration:none;font-size:12px;font-weight:600;cursor:grab;}
@@ -1089,7 +1089,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         <div class="research-grid">
           ${card(`📥 Inbox<span class="research-count">${totalInbox}</span>`,
             totalInbox
-              ? `<ul class="research-inbox-list">${previewLines.map(l => `<li title="${esc(l.raw)}">${esc((l.stamp ? `[${l.stamp}] ` : '') + l.text)}</li>`).join('')}</ul>
+              ? `<ul class="research-inbox-list">${previewLines.map(l => `<li title="${esc(l.raw)}">${l.stamp ? `<span class="research-meta">${esc(l.stamp)}</span> ` : ''}${LinkLabels.html(l.text)}</li>`).join('')}</ul>
                  ${totalInbox > previewLines.length ? `<div style="margin-top:6px;"><button class="research-chip" data-action="triage">+ ${totalInbox - previewLines.length} more → triage</button></div>` : ''}`
               : `<div class="research-empty">Nothing captured yet. Press <strong>Alt+I</strong> from anywhere to drop a paper/link/idea here.</div>`,
             `${inbox ? linkBtn(inbox, 'Edit raw note') : ''}`
@@ -1123,7 +1123,7 @@ Things outside UltraNote that compound. Adopt one at a time.
                     const col = colors[t.priority || 'medium'];
                     return `<label class="row" style="gap:8px;align-items:flex-start;padding:3px 0 3px 14px;cursor:pointer;border-left:3px solid ${col};margin-left:4px;">
                       <input type="checkbox" data-followup-toggle="${esc(t.id)}">
-                      <span style="flex:1;font-size:12px;">${esc(t.title)}${t.due ? ` <span class="research-meta">· due ${esc(t.due)}</span>` : ''}</span>
+                      <span style="flex:1;font-size:12px;">${LinkLabels.html(t.title)}${t.due ? ` <span class="research-meta">· due ${esc(t.due)}</span>` : ''}</span>
                     </label>`;
                   }).join('');
                   return `<div style="padding:6px 0;border-bottom:1px dashed var(--border,#444);">${head}<div>${rows}</div></div>`;
@@ -1246,6 +1246,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         .triage-empty{padding:40px 20px;text-align:center;color:var(--muted);background:rgba(127,127,127,0.06);border-radius:12px;}
         .triage-list{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 180px);overflow-y:auto;border:1px solid var(--border,#333);border-radius:12px;padding:8px;background:rgba(127,127,127,0.04);}
         .triage-row{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;padding:8px 10px;background:var(--card,transparent);border:1px solid var(--border,transparent);border-radius:8px;min-width:0;}
+        @media(max-width:700px){.triage-list .triage-row{grid-template-columns:minmax(0,1fr)}.triage-actions{justify-content:flex-end}}
         .triage-row:hover{border-color:var(--accent,#4a90e2);}
         .triage-row-filed{opacity:0.72;border-left:3px solid var(--accent,#4a90e2);}
         .triage-row-filed:hover{opacity:1;}
@@ -1309,7 +1310,7 @@ Things outside UltraNote that compound. Adopt one at a time.
     if (toggleBtn) toggleBtn.onclick = () => { triageShowFiled = !triageShowFiled; renderTriage(); };
 
     // Row buttons + inline edits
-    content.querySelectorAll('.triage-row').forEach(row => {
+    content.querySelectorAll('.triage-row[data-idx]').forEach(row => {
       const idx = +row.dataset.idx;
       row.querySelectorAll('.triage-actions button').forEach(btn => {
         btn.onclick = async () => {
@@ -1401,6 +1402,27 @@ Things outside UltraNote that compound. Adopt one at a time.
         };
       });
       const textEl = row.querySelector('.triage-text');
+      // Keep the actual editor separate so generated titles never enter the inbox.
+      const preview = document.createElement('div');
+      preview.className = 'triage-preview';
+      textEl.before(preview);
+      function showPreview() {
+        preview.innerHTML = LinkLabels.html(textEl.textContent);
+        const linked = !!preview.querySelector('.web-ref');
+        textEl.hidden = linked;
+        preview.hidden = !linked;
+        if (!linked) return;
+        const edit = document.createElement('button');
+        edit.className = 'btn';
+        edit.textContent = 'Edit';
+        edit.onclick = () => {
+          preview.hidden = true;
+          textEl.hidden = false;
+          textEl.focus();
+        };
+        preview.append(edit);
+      }
+      showPreview();
       textEl.addEventListener('blur', () => {
         const newBody = textEl.textContent.trim();
         if (!newBody) { removeInboxLineByIdx(idx); renderTriage(); return; }
@@ -1410,7 +1432,9 @@ Things outside UltraNote that compound. Adopt one at a time.
         const newText = topic ? `🗺️ ${topic} · ${newBody}` : newBody;
         if (newText !== original) {
           updateInboxLineText(idx, newText);
+          allLines[idx].text = newText;
         }
+        showPreview();
       });
       textEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); textEl.blur(); }
@@ -1690,7 +1714,7 @@ Things outside UltraNote that compound. Adopt one at a time.
   function updateInboxLineText(target, newText){
     _withInboxLines((raw, i) => {
       if (i !== target) return raw;
-      return raw.replace(/^(\s*-\s*\[[^\]]*\]\s*(?:\[[^\]]+\]\s*)?).*$/, `$1${newText}`);
+      return raw.replace(/^(\s*-\s*\[[^\]]*\]\s*(?:\[[^\]]+\]\s*)?).*$/, (_,prefix)=>prefix+newText);
     });
   }
 

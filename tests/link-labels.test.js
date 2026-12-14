@@ -1,0 +1,22 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const links=require('../link-labels');
+
+test('summaries keep query strings and fragments only in the destination',()=>{
+  const url='https://www.example.org/articles/a-better-way.html?utm_source=private&k=1#read';
+  assert.equal(links.plain(url),'A better way · example.org');
+  assert.ok(links.html(url).includes('href="'+url.replace('&','&amp;')+'"'));
+  assert.equal(links.plain('Read [paper]('+url+').'),'Read paper · example.org.');
+  assert.equal(links.plain('Two (https://en.wikipedia.org/wiki/Java_(language)), https://arxiv.org/pdf/2301.00001.pdf.'),
+    'Two (Java (language) · en.wikipedia.org), arXiv 2301.00001 · arxiv.org.');
+  assert.equal(links.plain('https://github.com/user/repo/issues/23?q=a'),'user / repo #23 · github.com');
+  assert.equal(links.plain('https://youtu.be/ABC123?list=unrelated'),'Video · ABC123 · youtu.be');
+});
+test('escaped text, named bookmarks and restricted protocols',()=>{
+  assert.equal(links.html('<b>Fish & chips</b>'),'&lt;b&gt;Fish &amp; chips&lt;/b&gt;');
+  assert.equal(links.bookmark({url:'javascript:alert(1)',title:'no'}),'no');
+  assert.ok(links.bookmark({url:'example.org',title:'My list'}).includes('My list'));
+  assert.ok(!links.html('https://example.org/%3Cimg%3E').includes('<img>'));
+  assert.ok(!links.html('https://login:secret@example.org').includes('<a '));
+  assert.equal(links.plain('https://example.com/'),'example.com');
+});

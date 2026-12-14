@@ -258,7 +258,7 @@
     paletteList.innerHTML = paletteItems.map((it, i) => `
       <li class="cmdk-item${i === paletteActive ? ' is-active' : ''}" id="palette-${i}" role="option" data-i="${i}" aria-selected="${i === paletteActive}">
         <span class="cmdk-type cmdk-type-${esc(it.type.toLowerCase())}">${esc(it.type)}</span>
-        <span class="cmdk-label">${esc(it.label)}</span>
+        <span class="cmdk-label">${esc(it.type==='Task'?LinkLabels.plain(it.label):it.label)}</span>
         <span class="cmdk-hint-text">${esc(it.hint || '')}</span>
       </li>
     `).join('');

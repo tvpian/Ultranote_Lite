@@ -212,6 +212,7 @@ A capture-first inbox for things you stumble on while reading.
 
 - **Vault**: a single search box that ranks across all notes, tasks, projects, and links. Tag-aware (`#research`).
 - **Links**: bookmarks with tags, pinning, and notes. A lightweight "everything I saved" catalog separate from Research Inbox.
+- Pasted URLs in tasks and Research show a short label and domain. Open the label or copy the full address with the adjacent button. For a URL-only task, choose **Name link** in the task editor to set your own title. UltraNote derives labels locally without fetching pages. [See Planner examples](docs/screenshots/link-labels.png)
 
 <p align="center">
   <img src="docs/screenshots/13-links.png" width="780" alt="Links page with tags, pinned items, and per-link notes"><br/>

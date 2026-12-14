@@ -117,7 +117,7 @@
           return `
             <label class="ptb-item${overdue ? ' is-overdue' : ''}" title="${esc(t.title)}">
               <input type="checkbox" data-ptb-id="${esc(t.id)}">
-              <span class="ptb-title" data-ptb-open="${esc(t.id)}">${esc(t.title)}</span>
+              <span class="ptb-title" data-ptb-open="${esc(t.id)}">${esc(LinkLabels.plain(t.title))}</span>
               ${t.priority === 'high' ? '<span class="ptb-pri">!</span>' : ''}
               ${overdue ? `<span class="ptb-due">${esc(t.due)}</span>` : ''}
             </label>`;
@@ -340,7 +340,7 @@
           <label class="row" style="gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid var(--btn-border);cursor:pointer;">
             <input type="checkbox" data-ntp-id="${esc(t.id)}" ${t.status === 'DONE' ? 'checked' : ''}>
             <span style="flex:1;font-size:13px;${t.status === 'DONE' ? 'opacity:0.55;text-decoration:line-through;' : ''}">
-              ${esc(t.title)}
+              ${LinkLabels.html(t.title)}
               ${t.due ? ` <span class="muted" style="font-size:11px;">· due ${esc(t.due)}</span>` : ''}
               ${t.priority === 'high' ? ' <span class="pill" style="font-size:10px;">!</span>' : ''}
             </span>
@@ -524,7 +524,7 @@
       <div class="drb-list">
         ${openTasks.slice(0, 5).map(t => `
           <div class="drb-item">
-            • ${esc(t.title)}${t.priority === 'high' ? ' <span class="pill" style="font-size:10px;">!</span>' : ''}
+            • ${LinkLabels.html(t.title)}${t.priority === 'high' ? ' <span class="pill" style="font-size:10px;">!</span>' : ''}
           </div>`).join('')}
         ${openTasks.length > 5 ? `<div class="muted" style="font-size:11px;">…and ${openTasks.length - 5} more</div>` : ''}
       </div>

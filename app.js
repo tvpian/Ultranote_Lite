@@ -624,7 +624,7 @@ function refreshDueBanner(){
     return `<div style='margin-top:3px;display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;'>
       <input type='checkbox' data-due-done='${t.id}' style='cursor:pointer;flex-shrink:0;margin-top:2px;' title='Mark done'/>
       <span style='color:${color};font-weight:600;font-size:11px;flex-shrink:0;'>●</span>
-      <span style='flex:1;min-width:0;word-break:break-word;'>${htmlesc(t.title)}</span>
+      <span style='flex:1;min-width:0;word-break:break-word;'>${LinkLabels.html(t.title)}</span>
       <span class='banner-source' style='font-size:10px;color:var(--muted);white-space:nowrap;'>${taskSource(t)}</span>
       <span style='font-size:10px;color:var(--muted);white-space:nowrap;'>${formatDateString(t.due)}</span>
       ${openBtn}
@@ -4244,7 +4244,7 @@ function renderToday(){
         if(matches.length){
           hint.style.display='block';
           hint.innerHTML = '⚠️ Similar task' + (matches.length>1?'s':'') + ' already exist: ' +
-            matches.map(t=>`<strong>${htmlesc(t.title)}</strong>`).join(', ');
+            matches.map(t=>`<strong>${LinkLabels.html(t.title)}</strong>`).join(', ');
         } else {
           hint.style.display='none';
         }
@@ -4395,7 +4395,7 @@ function renderToday(){
       return `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:2px 0;'>
       <label class='row' style='gap:8px;flex:1;min-width:0;'>
         <input type='checkbox' ${t.status==='DONE'? 'checked':''} data-id='${t.id}' style='flex-shrink:0;margin-top:2px;'/>
-        <span class='${t.status==='DONE'?'muted':''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${htmlesc(t.title)}${duePill ? ' '+duePill : ''}</span>
+        <span class='${t.status==='DONE'?'muted':''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)}${duePill ? ' '+duePill : ''}</span>
       </label>
       <div class='row' style='gap:6px;flex-shrink:0;'>
         <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
@@ -4462,7 +4462,7 @@ function renderToday(){
           return `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
             <div class='row' style='gap:8px;align-items:flex-start;flex:1;min-width:0;'>
               <input type='checkbox' data-pid='${t.id}' style='cursor:pointer;flex-shrink:0;margin-top:2px;' title='Mark done'/>
-              <span style='font-size:13px;border-left:2px dashed var(--btn-border);padding-left:8px;user-select:text;word-break:break-word;flex:1;min-width:0;'>${htmlesc(t.title)} ${dp}${source ? `<span class='pill' style='font-size:10px;opacity:0.6;'>from ${htmlesc(source)}</span>` : ''}</span>
+              <span style='font-size:13px;border-left:2px dashed var(--btn-border);padding-left:8px;user-select:text;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)} ${dp}${source ? `<span class='pill' style='font-size:10px;opacity:0.6;'>from ${htmlesc(source)}</span>` : ''}</span>
             </div>
             <div class='row' style='gap:4px;flex-shrink:0;'>
               <button class='btn' data-ppull='${t.id}' style='font-size:11px;' title='Pull to today — re-attach to today&apos;s daily'>➡️</button>
@@ -4522,7 +4522,7 @@ function renderToday(){
       html += tasks
         .map(t =>
           `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
-      <span class='muted' style='font-size:12px;word-break:break-word;flex:1;min-width:0;'>${htmlesc(t.title)}</span>
+      <span class='muted' style='font-size:12px;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)}</span>
       <div class='row' style='gap:6px;flex-shrink:0;'>
         <button class='btn' data-r='${t.id}' style='font-size:11px;'>Restore</button>
         <button class='btn' data-del='${t.id}' style='font-size:11px;'>✕</button>
@@ -4574,7 +4574,7 @@ function renderToday(){
         return `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
       <label class='row' style='gap:8px;flex:1;min-width:0;'>
         <input type='checkbox' ${t.status === 'DONE' ? 'checked' : ''} data-id='${t.id}' style='flex-shrink:0;margin-top:2px;'/>
-        <span class='${t.status === 'DONE' ? 'muted' : ''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${htmlesc(t.title)}${duePill ? ' '+duePill : ''} <span class='pill'>${proj ? htmlesc(proj.name) : 'Unknown'}</span></span>
+        <span class='${t.status === 'DONE' ? 'muted' : ''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)}${duePill ? ' '+duePill : ''} <span class='pill'>${proj ? htmlesc(proj.name) : 'Unknown'}</span></span>
       </label>
       <div class='row' style='gap:6px;flex-shrink:0;'>
         <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
@@ -4862,7 +4862,7 @@ function renderProjects(){
         if(matches.length){
           hint.style.display='block';
           hint.innerHTML = '⚠️ Similar task' + (matches.length>1?'s':'') + ' already in this project: ' +
-            matches.map(t=>`<strong>${htmlesc(t.title)}</strong>`).join(', ');
+            matches.map(t=>`<strong>${LinkLabels.html(t.title)}</strong>`).join(', ');
         } else {
           hint.style.display='none';
         }
@@ -4879,7 +4879,7 @@ function renderProjects(){
       return `<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
         <label class="row" style="gap:8px;flex:1;min-width:0;">
           <input type="checkbox" ${t.status==="DONE"?"checked":''} data-id="${t.id}" style="flex-shrink:0;"/>
-          <span class="${t.status==='DONE'?'muted':''}" style="border-left:3px solid ${colors[t.priority||'medium']};padding-left:8px;word-break:break-word;flex:1;min-width:0;">${htmlesc(t.title)}${t.due ? ` <span class='pill'>${formatDateString(t.due)}</span>` : ''}</span>
+          <span class="${t.status==='DONE'?'muted':''}" style="border-left:3px solid ${colors[t.priority||'medium']};padding-left:8px;word-break:break-word;flex:1;min-width:0;">${LinkLabels.html(t.title)}${t.due ? ` <span class='pill'>${formatDateString(t.due)}</span>` : ''}</span>
         </label>
         <div class='row' style='gap:6px;flex-shrink:0;flex-wrap:wrap;'>
           <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
@@ -4907,7 +4907,7 @@ function renderProjects(){
     list.querySelectorAll('[data-edit]').forEach(b=> b.onclick = ()=>{ openTaskModal(b.dataset.edit); });
   }
   function drawBacklog(){ const list = document.getElementById('projBacklogList'); const tasks = getProjectBacklog(); list.innerHTML = `<div class='muted' style='font-size:12px;margin-bottom:4px;'>Backlog (${tasks.length})</div>` + (tasks.length? tasks.map(t=> `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;'>
-      <span class='muted' style='font-size:12px;flex:1;min-width:0;word-break:break-word;'>${htmlesc(t.title)}</span>
+      <span class='muted' style='font-size:12px;flex:1;min-width:0;word-break:break-word;'>${LinkLabels.html(t.title)}</span>
       <div class='row' style='gap:6px;flex-shrink:0;'>
         <button class='btn' data-r='${t.id}' style='font-size:11px;'>Restore</button>
         <button class='btn' data-del='${t.id}' style='font-size:11px;'>✕</button>
@@ -5615,7 +5615,7 @@ function renderReview(){
     const goTarget = proj ? `data-open-project='${proj.id}'` : (note ? `data-open='${note.id}'` : '');
     const goBtn = goTarget ? `<button class='btn' ${goTarget} style='font-size:11px;' title='Go to context'>Go →</button>` : '';
     return `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;'>
-      <span style='flex:1;min-width:0;word-break:break-word;'>${htmlesc(t.title)} ${ctx} <span class='pill'>${dateStr}</span></span>
+      <span style='flex:1;min-width:0;word-break:break-word;'>${LinkLabels.html(t.title)} ${ctx} <span class='pill'>${dateStr}</span></span>
       <div class='row' style='gap:4px;flex-shrink:0;'>
         <button class='btn' data-view-task='${t.id}' style='font-size:11px;'>View</button>
         ${goBtn}
@@ -5628,7 +5628,7 @@ function renderReview(){
   function taskRow(t, extraBtns='', style=''){
     const proj = t.projectId ? db.projects.find(p=>p.id===t.projectId) : null;
     const note = t.noteId ? db.notes.find(n=>n.id===t.noteId) : null;
-    const label = htmlesc(t.title);
+    const label = LinkLabels.html(t.title);
     const ctx = proj ? `<span class='pill'>${htmlesc(proj.name)}</span>` : (note && note.type==='daily' ? `<span class='pill'>${note.dateIndex}</span>` : '');
     const goTarget = proj ? `data-open-project='${proj.id}'` : (note ? `data-open='${note.id}'` : '');
     const goBtn = goTarget ? `<button class='btn' ${goTarget} style='font-size:11px;' title='Go to context'>Go →</button>` : '';
@@ -5646,7 +5646,7 @@ function renderReview(){
   function trashTaskRow(t){
     const proj = t.projectId ? db.projects.find(p=>p.id===t.projectId) : null;
     const note = t.noteId ? db.notes.find(n=>n.id===t.noteId) : null;
-    const label = htmlesc(t.title);
+    const label = LinkLabels.html(t.title);
     const ctx = proj ? `<span class='pill'>${htmlesc(proj.name)}</span>` : (note && note.type==='daily' ? `<span class='pill'>${note.dateIndex}</span>` : '');
     const deletedDate = t.deletedAt ? new Date(t.deletedAt).toLocaleDateString() : '';
     return `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;'>
@@ -5671,7 +5671,7 @@ function renderReview(){
     </div>`;
   }
   function trashLinkRow(l){
-    const label = htmlesc(l.title || l.url);
+    const label = LinkLabels.bookmark(l);
     const deletedDate = l.deletedAt ? new Date(l.deletedAt).toLocaleDateString() : '';
     return `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;'>
       <span class='muted' style='flex:1;min-width:0;word-break:break-word;padding-left:6px;'>🔗 ${label} <span class='pill muted-pill'>Link</span> <span class='pill'>Deleted: ${deletedDate}</span></span>
@@ -5849,7 +5849,7 @@ function renderReview(){
         const note = t.noteId ? db.notes.find(n=>n.id===t.noteId) : null;
         const ctx = proj ? `<span class='pill'>${htmlesc(proj.name)}</span>` : (note && note.type==='daily' ? `<span class='pill'>${note.dateIndex}</span>` : '');
         return `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--btn-border);'>
-          <span style='flex:1;min-width:0;word-break:break-word;font-size:13px;'>${htmlesc(t.title)} ${ctx} <span class='pill' style='font-size:10px;'>${t.status}</span></span>
+          <span style='flex:1;min-width:0;word-break:break-word;font-size:13px;'>${LinkLabels.html(t.title)} ${ctx} <span class='pill' style='font-size:10px;'>${t.status}</span></span>
           <button class='btn' data-dup-del='${t.id}' style='font-size:11px;color:#ff6b6b;flex-shrink:0;'>Remove</button>
         </div>`;
       }).join('');
@@ -5955,7 +5955,7 @@ function renderReview(){
           const goTarget = proj ? `data-open-project='${proj.id}'` : (note ? `data-open='${note.id}'` : '');
           const goBtn = goTarget ? `<button class='btn' ${goTarget} style='font-size:11px;' title='Go to context'>Go →</button>` : '';
           return `<div class='row' style='justify-content:space-between;align-items:center;'>
-            <span style='border-left:3px solid ${col};padding-left:6px;'>${htmlesc(t.title)} ${ctx} <span class='pill'>${dueStr}</span></span>
+            <span style='border-left:3px solid ${col};padding-left:6px;'>${LinkLabels.html(t.title)} ${ctx} <span class='pill'>${dueStr}</span></span>
             <div class='row' style='gap:4px;'>
               <button class='btn' data-view-task='${t.id}' style='font-size:11px;'>View</button>
               ${goBtn}
@@ -6529,6 +6529,26 @@ function openTaskModal(taskId) {
   if(!Array.isArray(t.subtasks)) t.subtasks = [];
   // Populate fields
   titleEl.value = t.title || '';
+  const preview = document.getElementById('taskLinkPreview');
+  titleEl.oninput = () => {
+    preview.innerHTML = LinkLabels.html(titleEl.value);
+    preview.hidden = !preview.querySelector('.web-ref');
+    if (preview.hidden) return;
+    const raw = titleEl.value.trim();
+    if (!/\s/.test(raw) && /^https?:\/\//i.test(raw) && LinkLabels.describe(raw)) {
+      const name = document.createElement('button');
+      name.className = 'btn';
+      name.textContent = 'Name link';
+      name.onclick = async () => {
+        const label = await showPrompt('Link name', LinkLabels.describe(raw).label);
+        if (!label?.trim() || _editingTaskId !== taskId || titleEl.value.trim() !== raw) return;
+        titleEl.value = '[' + label.trim().replace(/[\[\]]/g,'') + '](' + raw + ')';
+        titleEl.oninput();
+      };
+      preview.append(name);
+    }
+  };
+  titleEl.oninput();
   priorityEl.value = t.priority || 'medium';
   dueEl.value = t.due || '';
   const repeatEl=document.getElementById('taskRepeat');
@@ -6763,7 +6783,7 @@ function renderMonthly(){
       return `
         <div class='monthly-task-item'>
           <div class='monthly-task-header'>
-            <div class='monthly-task-title'>${htmlesc(t.title)}${subBadge}</div>
+            <div class='monthly-task-title'>${LinkLabels.html(t.title)}${subBadge}</div>
             <button class='monthly-task-delete' data-del='${t.id}' title='Delete recurring task'>✕</button>
           </div>
           ${descSnippet}
@@ -7269,7 +7289,7 @@ function renderVault(){
       <strong style='font-size:14px;'>🔗 Links (${linkMatches.length})</strong>
       <div class='list' style='margin-top:8px;'>${linkMatches.map(l=>`<div class='card' style='padding:10px;'>
         <div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
-          <span style='word-break:break-word;flex:1;min-width:0;'>${l.pinned?'📌 ':''}<a href='${htmlesc(l.url)}' data-open-link='${htmlesc(l.url)}' target='_blank' rel='noopener' style='color:var(--acc);text-decoration:none;'>${highlight(l.title||l.url)}</a></span>
+          <span style='word-break:break-word;flex:1;min-width:0;'>${l.pinned?'📌 ':''}${LinkLabels.bookmark(l)}</span>
           <div class='row' style='gap:6px;flex-shrink:0;'>
             <button class='btn' data-pin-link='${l.id}' style='font-size:11px;'>${l.pinned?'Unpin':'Pin'}</button>
           </div>
@@ -7288,7 +7308,7 @@ function renderVault(){
       <strong style='font-size:14px;'>✅ Tasks (${taskMatches.length})</strong>
       <div class='list' style='margin-top:8px;'>${taskMatches.map(t=>{ const note=t.noteId? db.notes.find(n=>n.id===t.noteId):null; const proj=t.projectId? db.projects.find(p=>p.id===t.projectId):null; return `<div class='card' style='padding:8px;'>
         <div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
-          <span style='word-break:break-word;flex:1;min-width:0;'>${highlight(t.title)} ${(note&&note.type==='daily')?`<span class='pill'>${note.dateIndex}</span>`:''} ${proj?`<span class='pill'>${htmlesc(proj.name)}</span>`:''}</span>
+          <span style='word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title,highlight)} ${(note&&note.type==='daily')?`<span class='pill'>${note.dateIndex}</span>`:''} ${proj?`<span class='pill'>${htmlesc(proj.name)}</span>`:''}</span>
           <div class='row' style='gap:4px;flex-shrink:0;'>
             ${note?`<button class='btn' data-open='${note.id}' style='font-size:11px;'>Note</button>`:''}
             ${proj?`<button class='btn' data-open-project='${proj.id}' style='font-size:11px;'>Project</button>`:''}
@@ -7330,7 +7350,6 @@ function renderVault(){
     renderVault();
   });
   // NEW event bindings for links / projects
-  content.querySelectorAll('[data-open-link]').forEach(b=> b.onclick=()=> window.open(b.dataset.openLink,'_blank'));
   content.querySelectorAll('[data-pin-link]').forEach(b=> b.onclick=()=>{ const l=db.links.find(x=>x.id===b.dataset.pinLink); if(l){ l.pinned=!l.pinned; save(); renderVault(); }});
   content.querySelectorAll('[data-open-project]').forEach(b=> b.onclick=()=>{ _navPush(); currentProjectId=b.dataset.openProject; route='projects'; render(); });
   document.getElementById('newNote').onclick = ()=> openDraftNote({});
@@ -8430,7 +8449,6 @@ function renderLinks(){
     links.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
     const list = document.getElementById('linksList');
     list.innerHTML = links.map(l=> row(l)).join('') || `<div class='card muted'>No links</div>`;
-    list.querySelectorAll('[data-open]').forEach(b=> b.onclick=()=> window.open(b.dataset.open,'_blank'));
     list.querySelectorAll('[data-pin]').forEach(b=> b.onclick=()=>{ const l=db.links.find(x=>x.id===b.dataset.pin); if(l){ l.pinned=!l.pinned; save(); draw(); } });
     list.querySelectorAll('[data-del]').forEach(b=> b.onclick=async ()=>{
       const ok = await showConfirm('Delete link?', 'Delete', 'Cancel');
@@ -8444,14 +8462,13 @@ function renderLinks(){
   function row(l){
     return `<div class='card' style='padding:10px;'>
       <div class='row' style='justify-content:space-between;flex-wrap:wrap;gap:6px;'>
-        <span style='flex:1;min-width:200px;overflow:hidden;text-overflow:ellipsis;'>${l.pinned?'📌 ':''}<a href='${htmlesc(l.url)}' data-open='${htmlesc(l.url)}' target='_blank' rel='noopener' style='color:var(--acc);text-decoration:none;'>${htmlesc(l.title||l.url)}</a></span>
+        <span style='flex:1;min-width:200px;overflow:hidden;text-overflow:ellipsis;'>${l.pinned?'📌 ':''}${LinkLabels.bookmark(l)}</span>
         <div class='row' style='gap:6px;'>
           <button class='btn' data-edit='${l.id}' style='font-size:11px;'>Edit</button>
           <button class='btn' data-pin='${l.id}' style='font-size:11px;'>${l.pinned?'Unpin':'Pin'}</button>
           <button class='btn' data-del='${l.id}' style='font-size:11px;'>✕</button>
         </div>
       </div>
-      <div class='muted' style='margin-top:4px;font-size:11px;'>${htmlesc(l.url)}</div>
       ${(l.tags&&l.tags.length)?`<div style='margin-top:4px;'>${l.tags.map(t=>`<span class='pill' data-tag='${t}'>#${htmlesc(t)}</span>`).join(' ')}</div>`:''}
     </div>`;
   }

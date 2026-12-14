@@ -67,6 +67,55 @@ def check_appearance(page):
     assert page.is_visible('.daily-heading .landscape')
 
 
+def check_links(page, go):
+    address = 'https://example.org/articles/a-better-way?utm_source=reading&item=2#intro'
+    page.context.grant_permissions(['clipboard-read','clipboard-write'])
+    go('today')
+    page.fill('#taskTitle', address)
+    page.press('#taskTitle', 'Enter')
+    chip = page.locator('#taskList .web-ref')
+    assert chip.locator('a').get_attribute('href') == address
+    assert 'A better way' in chip.inner_text() and 'utm_source' not in chip.inner_text()
+    chip.locator('button').click()
+    page.wait_for_function("async url => (await navigator.clipboard.readText()) === url", arg=address)
+    assert not page.is_checked('#taskList [data-id]')
+    page.context.route('https://example.org/**',lambda route:route.fulfill(body='Example'))
+    with page.expect_popup() as opened:
+        chip.locator('a').click()
+    opened.value.close()
+    assert not page.is_checked('#taskList [data-id]')
+    page.click('#taskList [data-edit]')
+    assert page.input_value('#taskEditTitle') == address
+    page.click('#taskLinkPreview .btn')
+    page.fill('#modalInput','Read later')
+    page.click('#modalOk')
+    page.click('#taskSave')
+    assert 'Read later' in chip.inner_text()
+    assert chip.locator('a').get_attribute('href') == address
+    go('links')
+    page.fill('#linkTitle','My reading list')
+    page.fill('#linkUrl',address)
+    page.click('#addLink')
+    assert 'My reading list' in page.inner_text('#linksList')
+    assert 'utm_source' not in page.inner_text('#linksList')
+    page.evaluate("""url=>{
+        const inbox=db.notes.find(n=>n.title==='📥 Inbox');
+        updateNote(inbox.id,{content:'## Captures\\n- [ ] [2026-12-14 09:12] '+url+'\\n'});
+    }""", address)
+    go('research')
+    assert page.get_attribute('.research-inbox-list a','href') == address
+    page.click('[data-action=triage]')
+    page.click('.triage-preview .btn')
+    assert page.inner_text('[data-line-idx]') == address
+    page.fill('[data-line-idx]', 'Revisit '+address)
+    page.press('[data-line-idx]', 'Enter')
+    assert page.get_attribute('.triage-preview a','href') == address
+    assert page.evaluate("url=>db.notes.find(n=>n.title==='📥 Inbox').content.includes('Revisit '+url)", address)
+    page.set_viewport_size({'width':375,'height':812})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.set_viewport_size({'width':1360,'height':900})
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -159,6 +208,7 @@ def exercise(browser, url):
             page.screenshot(path='/tmp/mobile-'+name+'.png')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name
         page.set_viewport_size({'width':1360,'height':900})
+    check_links(page, go)
     page.evaluate("updateNote('orbit',{content:'A new version'})")
     save()
     page.evaluate("openNote('orbit')")

@@ -29,7 +29,7 @@ const Planner = (() => {
       for (const t of db.tasks) {
         if (t.deletedAt || t.status !== 'TODO' || t.due !== day || sent.has(t.id)) continue;
         try {
-          new Notification('Due today', {body:t.title, tag:t.id});
+          new Notification('Due today', {body:LinkLabels.plain(t.title), tag:t.id});
           sent.add(t.id);
           localStorage.setItem('ultraSent:'+day, JSON.stringify([...sent]));
         } catch { break; }
@@ -70,11 +70,17 @@ const Planner = (() => {
       !isUndivergedRecurringTask(t, recurring) && (!project || t.projectId===project));
     tasks.sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'));
     const names = new Map(projects.map(p=>[p.id,p.name]));
-    const card = t => `<article class="work-task" draggable="true" data-task="${e(t.id)}">
-      <button data-edit="${e(t.id)}">${e(t.title)}</button>
-      <small class="${t.due && t.due<day && t.status!=='DONE'?'late':''}">${e([names.get(t.projectId),t.due,t.repeat].filter(Boolean).join(' · '))}</small>
-      <select aria-label="Move task" data-move="${e(t.id)}">${Object.entries(lanes).map(([id,label])=>`<option value="${id}" ${t.status===id?'selected':''}>${label}</option>`).join('')}</select>
+    const card = t => {
+      const title=LinkLabels.html(t.title);
+      const linked=title.includes('class="web-ref"');
+      const edit=`<button data-edit="${e(t.id)}" ${linked?'class="btn"':''}>${linked?'Edit':title}</button>`;
+      return `<article class="work-task" draggable="true" data-task="${e(t.id)}">
+        ${linked?`<div class="plan-ref">${title}</div>`:edit}
+        <small class="${t.due && t.due<day && t.status!=='DONE'?'late':''}">${e([names.get(t.projectId),t.due,t.repeat].filter(Boolean).join(' · '))}</small>
+        <select aria-label="Move task" data-move="${e(t.id)}">${Object.entries(lanes).map(([id,label])=>`<option value="${id}" ${t.status===id?'selected':''}>${label}</option>`).join('')}</select>
+        ${linked?edit:''}
       </article>`;
+    };
     let body = '';
     if (mode==='Board') {
       body = '<div class="lanes">'+Object.entries(lanes).map(([id,label])=>{
@@ -91,7 +97,7 @@ const Planner = (() => {
           const value = month+'-'+String(i+1).padStart(2,'0');
           return `<section class="${value===day?'is-today':''}" style="${i?'':'grid-column:'+((first.getDay()+6)%7+1)}">
             <button data-date="${value}" title="Plan a task">${i+1} +</button>
-            ${(byDate.get(value)||[]).map(t=>`<button data-edit="${e(t.id)}">${t.status==='DONE'?'✓ ':''}${e(t.title)}</button>`).join('')}</section>`;
+            ${(byDate.get(value)||[]).map(t=>`<button data-edit="${e(t.id)}">${t.status==='DONE'?'✓ ':''}${e(LinkLabels.plain(t.title))}</button>`).join('')}</section>`;
         }).join('')}</div></div>`;
     } else if (mode==='Timeline') {
       const rows = tasks.filter(t=> !filter || (t.status==='TODO' && t.due &&

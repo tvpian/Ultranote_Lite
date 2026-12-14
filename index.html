@@ -274,6 +274,7 @@
       <h3 style="margin-top:0;">Edit Task</h3>
       <div class="list" style="gap:8px;">
         <label style="font-size:12px;">Title <input id="taskEditTitle" type="text"/></label>
+        <div id="taskLinkPreview" hidden></div>
         <label style="font-size:12px;">Priority
           <select id="taskEditPriority">
             <option value="low">Low</option>
@@ -1381,6 +1382,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     <script src="autosync.js"></script>
     <!-- Externalized JavaScript logic -->
     <script src="themes.js"></script>
+    <script src="link-labels.js"></script>
     <script src="app.js"></script>
     <script src="planner.js"></script>
     <script src="library.js"></script>
