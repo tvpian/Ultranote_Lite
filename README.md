@@ -150,7 +150,7 @@ No mode switching, no menus. One keystroke decides everything.
 A capture-first inbox for things you stumble on while reading.
 
 - **Bookmarklet**: drag one link to your browser's bookmark bar from the Research dashboard. Clicking it on any page pops up a tiny on-page chooser — pick **📥 Research Inbox** (appends `[timestamp] page title — URL` for later triage) or **✅ Today's Tasks** (creates a TODO on today's daily note right away). The same UltraNote tab is reused so you don't pile up windows.
-- **`?capture=<text>&dest=research|today` URL endpoint**: works with iOS/Android share sheets, automation tools, anything that can hit an HTTP URL. `dest` defaults to `research` if omitted.
+- **`?capture=<text>&dest=research|today|ask` URL endpoint**: works with iOS/Android share sheets, automation tools, anything that can hit an HTTP URL. `dest` defaults to `research` if omitted.
 - **arXiv auto-parser**: pasting an arxiv.org link parses title, authors, abstract, categories, and saves a structured note ready to triage.
 - **Topic-map picker**: file an inbox item into an existing project topic, or create a new one in the same modal. Choice is remembered.
 - **Undo toast**: every file action shows an interactive toast with an **Unfile** button for 8 seconds — restores both the item and any cleaned-up bullet line.
@@ -260,23 +260,28 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 - **Reload preserves your current view** — refreshing while reading note X leaves you on note X, not Today.
 - **Install to home screen** — Chrome's `⋮ → Add to Home screen` adds a launcher icon that opens UltraNote in standalone mode.
 
-### One-tap capture from _any_ app on Android
+### Android clipboard and Share menu
 
-Install [HTTP Shortcuts](https://play.google.com/store/apps/details?id=ch.rmy.android.http_shortcuts) (free, open-source). Create a **Browser Shortcut**:
+Use [HTTP Shortcuts](https://play.google.com/store/apps/details?id=ch.rmy.android.http_shortcuts) with a **Browser Shortcut**. The chooser runs inside UltraNote in your signed-in browser. A background HTTP request cannot show it.
 
-- **URL**: `http://YOUR_HOST:3366/?capture={{shared}}&dest=research`
-- **Variable** `shared` (Text input type) with **"Allow sharing into this variable"** enabled
-- **Triggers → Add to share menu** → bind shared text into `shared`
+1. Open UltraNote on your phone and sign in. Use the same browser, host and port in the shortcut.
+2. Duplicate your working clipboard shortcut. Name the copy **Save to UltraNote**. Choose **Browser Shortcut** if creating a new one.
+3. Set the URL to `http://YOUR_HOST:3366/?dest=ask#capture={{clipboard}}`. Keep your own scheme, host and port. Insert your existing clipboard variable using the variable picker in place of `{{clipboard}}`. If starting fresh, create a Clipboard variable. URL-encode the variable value exactly once so that `&`, `+` and `#` survive. Leave the rest of the template unchanged.
+4. Save it and add it to your home screen. Copy a link or passage, tap the shortcut, check the editable preview and tap a destination. Wait for confirmation. Use Back to return to the previous app.
+5. For **Share** from other apps, use another Browser Shortcut with `/?dest=ask#capture={{shared}}`. Enable sharing into the text variable `shared` and add the shortcut to the Android share menu. This uses the selected content directly.
 
-Now, from any Android app (Chrome, YouTube, Twitter, PDF reader, etc.):
+| Destination | Result |
+|---|---|
+| Today’s tasks | One task on today's daily page |
+| Reading list | One URL, DOI or arXiv ID in Links → To read. A short shared title is kept. Existing links keep their progress. |
+| Research inbox | One entry per nonempty line in Research → Inbox |
+| Study note | One searchable note tagged `#study` with line breaks preserved |
 
-> Tap **Share → UltraNote** → page silently appends to 📥 Research Inbox → swipe back to what you were reading.
+The fragment after `#` keeps the clipboard value out of the initial web request. Treat the shortcut as sensitive and use HTTPS or a trusted private network. For long documents use the note editor or attachments since Android and browsers limit URL length. If prompted to log in, sign in and run the shortcut again.
 
-That's the same flow as a desktop bookmarklet, but native on phone. (The PWA share-target in `manifest.json` works automatically once you host over HTTPS — see [Going beyond LAN](#going-beyond-lan).)
+Existing `/?capture={{shared}}&dest=today` and `/?capture={{shared}}&dest=research` shortcuts still save immediately. Omitting the destination defaults to Research inbox. To show the chooser with an existing query template, set `dest=ask` instead.
 
-**Sending it to Today's Tasks instead:** the `dest` param controls where the capture lands — `dest=research` (default) files it in the 📥 Inbox for later triage, `dest=today` adds it straight away as a TODO task on today's daily note. Android share sheets can't pop up an in-page chooser like the desktop bookmarklet does, so duplicate the shortcut above with `&dest=today` in the URL to get a second share-menu entry (e.g. name it "UltraNote → Today") and pick whichever one you need per share.
-
----
+<img src="docs/screenshots/phone-share.png" width="270" alt="Android capture chooser with four destinations">
 
 ## Quick start
 
@@ -483,7 +488,7 @@ See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).
 |---|---|---|
 | `GET`  | `/api/db` | Returns the full database as JSON |
 | `POST` | `/api/db` | Replaces the database with the posted JSON body |
-| `GET`  | `/?capture=<text>&dest=research\|today` | Silently appends `text` to 📥 Research Inbox (`dest=research`, default) or adds it as a task on today's daily note (`dest=today`) |
+| `GET`  | `/?capture=<text>&dest=research\|today\|ask` | Opens the chooser for `ask`. Otherwise silently appends `text` to 📥 Research Inbox (`dest=research`, default) or adds it as a task on today's daily note (`dest=today`) |
 | `GET`  | `/?qc=<text>` | Opens quick-capture pre-filled with `text` |
 | `GET`  | `/login` | Login page |
 | `POST` | `/login` | Submit password |

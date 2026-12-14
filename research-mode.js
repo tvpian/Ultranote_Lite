@@ -64,7 +64,7 @@
       window.render.__researchWrapped = true;
     }
     // Handle ?capture=... from bookmarklet
-    try { handleUrlCapture(); } catch(e){ console.error('[research-mode] urlCapture', e); }
+    handleUrlCapture().catch(e=>console.error('[research-mode] urlCapture',e));
     // Listen for sibling-tab captures even when this tab wasn't the one opened
     // by the bookmarklet — this is what lets us reuse a single instance.
     try { _ensureCaptureChannel(); } catch(_){}
@@ -476,14 +476,14 @@
     const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16);
     const newLines = String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean)
       .map(line => `- [ ] [${stamp}] ${line}`).join('\n') + '\n';
-    if (inbox.content.includes('## Captures')) {
-      inbox.content = inbox.content.replace('## Captures\n', '## Captures\n' + newLines);
+    if (inbox.content.includes('## Captures\n')) {
+      inbox.content = inbox.content.replace('## Captures\n', ()=>'## Captures\n' + newLines);
     } else {
       inbox.content += (inbox.content.endsWith('\n') ? '' : '\n') + newLines;
     }
     inbox.updatedAt = nowISO();
     window.save();
-    toast(silent ? '📥 Captured (from bookmarklet)' : 'Captured to 📥 Inbox');
+    if(!silent) toast('Captured to 📥 Inbox');
     if (window.route === 'research' && typeof window.render === 'function') window.render();
     return true;
   }
@@ -504,7 +504,7 @@
     String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
       window.createTask({ title: line, noteId: daily.id });
     });
-    toast(silent ? '✅ Added to Today\'s Tasks (from bookmarklet)' : 'Added to Today\'s Tasks');
+    if(!silent) toast('Added to Today\'s Tasks');
     if (window.route === 'today' && typeof window.render === 'function') window.render();
     return true;
   }
@@ -1850,72 +1850,151 @@ Things outside UltraNote that compound. Adopt one at a time.
     return _captureChannel;
   }
 
-  function handleUrlCapture(){
-    try {
-      const url = new URL(location.href);
-      const cap = url.searchParams.get('capture');
-      if (!cap) return;
-      // dest tells us where to file this capture: 'research' (default, Inbox)
-      // or 'today' (task on today's daily note). Defaults to 'research' so
-      // older bookmarklets/HTTP Shortcuts without the param keep working.
-      const dest = url.searchParams.get('dest') === 'today' ? 'today' : 'research';
-      url.searchParams.delete('capture');
-      url.searchParams.delete('dest');
-      history.replaceState(null, '', url.pathname + (url.search ? url.search : '') + url.hash);
-      // The spawned bookmarklet tab is now the sole writer for this capture.
-      // It re-fetches the freshest server state right before appending so we
-      // never write stale inbox content (no more "stale tab + new line wipes
-      // older lines" race). It then broadcasts a 'captured' notification so
-      // any other open UltraNote tabs refresh their UI, and closes itself.
-      const ch = _ensureCaptureChannel();
-      const finish = async () => {
-        if (dest === 'today') appendCaptureToToday(cap, /*silent*/ true);
-        else appendCaptureToInbox(cap, /*silent*/ true);
-        // CRITICAL: window.save() is debounced ~400ms; if we close the tab
-        // before that timer fires (or before the resulting POST completes)
-        // the capture is dropped on the floor — which was the HTTP Shortcut
-        // regression on 2026-06-03. Call persistDB() directly so the POST
-        // is in flight before we close, and await it so we don't race the
-        // browser cancelling our network request when the window unloads.
-        try {
-          if (typeof window.persistDB === 'function') {
-            await window.persistDB();
+  // Android apps commonly share a page title and URL as a single string.
+  function readingCapture(text){
+    const direct=LinkLabels.readingItem(text);
+    if(direct) return {...direct, title:direct.label, description:''};
+    const matches=text.match(/\b(?:https?:\/\/|www\.)[^\s<>"\x60]+/gi)||[];
+    if(matches.length!==1) return null;
+    const address=matches[0].replace(/[.,;!]+$/,'');
+    const item=LinkLabels.readingItem(address);
+    if(!item) return null;
+    const context=text.replace(matches[0],'').trim();
+    const short=context.length<=100 && !context.includes('\n');
+    return {...item, title:short && context || item.label, description:short?'':context};
+  }
+
+  function chooseCapture(text){
+    const dialog=document.createElement('dialog');
+    dialog.className='phone-capture';
+    dialog.setAttribute('aria-labelledby','captureHeading');
+    dialog.innerHTML=`
+      <div class="capture-heading"><h2 id="captureHeading">Save to UltraNote</h2>
+        <button type="button" class="btn" data-cancel autofocus>Cancel</button></div>
+      <textarea rows="3" aria-label="Shared content" spellcheck="false"></textarea>
+      <button data-place="today"><b>Today’s tasks</b><small>One task on today’s page</small></button>
+      <button data-place="reading"><b>Reading list</b><small></small></button>
+      <button data-place="research"><b>Research inbox</b><small>Sort later · one entry per line</small></button>
+      <button data-place="note"><b>Study note</b><small>Keep the full text together · #study</small></button>
+      <div role="status"></div>`;
+    document.body.appendChild(dialog);
+    const field=dialog.querySelector('textarea');
+    const reading=dialog.querySelector('[data-place=reading]');
+    const status=dialog.querySelector('[role=status]');
+    const cancel=dialog.querySelector('[data-cancel]');
+    const choices=dialog.querySelectorAll('[data-place]');
+    let busy=false;
+    field.value=text;
+    function refresh(){
+      const value=field.value.trim();
+      const item=readingCapture(value);
+      for(const b of choices) b.disabled=!value;
+      reading.disabled=!item;
+      reading.querySelector('small').textContent=item?'To read · '+item.host:'Needs one link, DOI or arXiv ID';
+    }
+    refresh();
+    field.oninput=refresh;
+    cancel.onclick=()=>dialog.close();
+    dialog.oncancel=e=>{if(busy) e.preventDefault();};
+    dialog.onclose=()=>dialog.remove();
+    dialog.showModal();
+    for(const button of choices) button.onclick=async()=>{
+      if(busy) return;
+      busy=true;
+      for(const b of choices) b.disabled=true;
+      field.readOnly=cancel.disabled=true;
+      const dest=button.dataset.place;
+      const value=field.value.trim();
+      status.textContent='Saving…';
+      try {
+        let duplicate=false;
+        if(dest==='reading'){
+          const item=readingCapture(value);
+          duplicate=!!duplicateReadingItem(item);
+          if(!duplicate) createLink({title:item.title,url:item.href,description:item.description});
+        } else if(dest==='today'){
+          const daily=createDailyNoteFor(todayKey());
+          createTask({title:value,noteId:daily.id});
+        } else if(dest==='note'){
+          createNote({title:LinkLabels.plain(value.split('\n')[0]).slice(0,90),content:value,tags:['study']});
+        } else {
+          await refreshInbox();
+          if(!appendCaptureToInbox(value,true)){
+            status.textContent='Research inbox missing. Restore it in Research or choose another destination.';
+            busy=false;
+            field.readOnly=cancel.disabled=false;
+            refresh();
+            return;
           }
-        } catch(_) {}
-        try { ch && ch.postMessage({ type: 'captured', dest }); } catch(_){}
-        // Tiny grace period so the toast paints and BroadcastChannel flushes.
-        setTimeout(() => { try { window.close(); } catch(_) {} }, 250);
-      };
-      // Best-effort fresh fetch of the server's current state. If it succeeds,
-      // adopt the server's inbox content as our local truth before appending.
-      // If it fails (offline, no auth) we fall back to whatever's in db; the
-      // server-side shrinkage guard still blocks any catastrophic overwrite.
-      // Only relevant for the Inbox path — the 'today' path creates a fresh
-      // task rather than mutating existing note content, so there's nothing
-      // to merge ahead of time.
-      if (dest === 'research' && typeof window.fetchDB === 'function') {
-        window.fetchDB().then(remote => {
-          try {
-            if (remote && Array.isArray(remote.notes)) {
-              const inbox = (window.db.notes || []).find(n => n.title === '📥 Inbox' && !n.deletedAt);
-              const rinb  = remote.notes.find(n => n.title === '📥 Inbox' && !n.deletedAt);
-              if (inbox && rinb) {
-                // Take the longer of the two — protects against a transiently
-                // truncated server copy if one ever lands here.
-                const useRemote = (rinb.content || '').length >= (inbox.content || '').length;
-                if (useRemote) {
-                  inbox.content   = rinb.content;
-                  inbox.updatedAt = rinb.updatedAt;
-                }
-              }
-            }
-          } catch(_){}
-          finish();
-        }).catch(() => finish());
-      } else {
-        finish();
+        }
+        // Retry only the write, never re-create the task or inbox entries.
+        const confirm=async()=>{
+          busy=true;
+          cancel.disabled=true;
+          status.textContent='Saving…';
+          if(!duplicate && !await window.persistDB()){
+            busy=false;
+            cancel.disabled=false;
+            cancel.textContent='Close';
+            status.textContent='Save unconfirmed. Check your connection. ';
+            const retry=document.createElement('button');
+            retry.className='btn';
+            retry.textContent='Retry save';
+            retry.onclick=confirm;
+            status.appendChild(retry);
+            return;
+          }
+          try { _ensureCaptureChannel()?.postMessage({type:'captured',dest}); } catch(_){}
+          const message=duplicate?'Already in your reading list':'Saved · '+button.querySelector('b').textContent;
+          dialog.close();
+          if(window.route==='today' || window.route==='links' || window.route==='research') window.render();
+          toast(message);
+        };
+        await confirm();
+      } catch(err){
+        console.error('Phone capture failed',err);
+        busy=false;
+        cancel.disabled=false;
+        status.textContent='Save unconfirmed. Check UltraNote before sharing again.';
+      }
+    };
+  }
+
+  async function refreshInbox(){
+    try {
+      const remote=await window.fetchDB();
+      const inbox=findNote(n=>n.title==='📥 Inbox');
+      const latest=remote?.notes?.find(n=>n.title==='📥 Inbox' && !n.deletedAt);
+      if(inbox && latest && (latest.content||'').length >= (inbox.content||'').length){
+        inbox.content=latest.content;
+        inbox.updatedAt=latest.updatedAt;
       }
     } catch(_) {}
+  }
+
+  async function handleUrlCapture(){
+    const url=new URL(location.href);
+    const fragment=new URLSearchParams(url.hash.slice(1));
+    const asked=url.searchParams.get('dest')==='ask';
+    const useFragment=asked && fragment.has('capture');
+    const cap=useFragment?fragment.get('capture'):url.searchParams.get('capture');
+    if(cap===null) return;
+    const today=url.searchParams.get('dest')==='today';
+    url.searchParams.delete('capture');
+    url.searchParams.delete('dest');
+    if(useFragment) url.hash='';
+    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+    if(asked) return chooseCapture(cap);
+    if(!cap.trim()) return;
+    // Existing bookmarklets and fixed-destination shortcuts stay silent.
+    if(!today) await refreshInbox();
+    const added=today?appendCaptureToToday(cap,true):appendCaptureToInbox(cap,true);
+    if(!added) return chooseCapture(cap);
+    if(!await window.persistDB()) return toast('Save unconfirmed. Check your connection.');
+    const dest=today?'today':'research';
+    try { _ensureCaptureChannel()?.postMessage({type:'captured',dest}); } catch(_){}
+    toast(today?'Saved to Today':'Saved to Research inbox');
+    setTimeout(()=>{try{ window.close(); }catch(_){}},250);
   }
 
   function esc(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }

@@ -6501,3 +6501,24 @@ body:has(#appearance[open]) { overflow:hidden; }
   .reading-tags:not(:empty) { width:100%; }
   .reading-line .btn { min-height:36px; }
 }
+
+/* Phone share destination sheet */
+dialog.phone-capture {
+  width:min(440px,94vw); max-height:92dvh; overflow:auto; padding:18px;
+  color:var(--fg); background:var(--card); border:1px solid var(--border);
+  box-shadow:0 20px 65px #0005; border-radius:22px;
+}
+.phone-capture::backdrop { background:#080d1ab3; backdrop-filter:blur(5px); }
+.phone-capture .capture-heading { position:static; display:flex; justify-content:space-between; align-items:center; padding:0; background:none; border:0; }
+.phone-capture h2 { font-size:19px; margin:0; letter-spacing:-.03em; }
+:root body dialog.phone-capture textarea { min-height:0; height:6em; font-family:inherit !important; width:100%; margin:14px 0 4px; font:inherit; font-size:16px; line-height:1.4; }
+.phone-capture [data-place] {
+  display:block; width:100%; margin:9px 0 0; padding:13px 16px; text-align:left;
+  border-radius:14px; border:1px solid var(--btn-border); color:var(--fg); background:var(--btn-bg);
+  font:inherit; cursor:pointer;
+}
+.phone-capture [data-place]:is(:hover,:focus-visible):enabled { border-color:var(--acc); background:var(--work-accent); }
+.phone-capture [data-place]:disabled { opacity:.6; cursor:default; }
+.phone-capture b { font-size:16px; }
+.phone-capture small { display:block; margin-top:4px; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.phone-capture [role=status]:not(:empty) { padding-top:10px; }

@@ -150,6 +150,68 @@ def check_links(page, go):
     page.set_viewport_size({'width':1360,'height':900})
 
 
+def check_phone(context,url):
+    from urllib.parse import quote
+    phone=context.new_page()
+    phone.set_viewport_size({'width':375,'height':812})
+    phone.set_default_timeout(6000)
+    phone.on('pageerror',lambda e: print(e))
+    def share(text, query=False):
+        phone.goto(url+'/?dest=ask'+('&' if query else '#')+'capture='+quote(text,safe=''))
+        phone.wait_for_selector('.phone-capture[open]')
+        assert phone.input_value('.phone-capture textarea')==text
+        assert 'capture=' not in phone.url
+        assert phone.evaluate("document.querySelector('.phone-capture').scrollWidth<=innerWidth")
+    def choose(dest):
+        phone.click('[data-place='+dest+']')
+        phone.wait_for_selector('.phone-capture',state='detached')
+    def db():
+        return context.request.get(url+'/api/db').json()
+    address='https://example.org/open?ref=phone&v=3#study'
+    share('Reading methods\n'+address)
+    if os.getenv('ULTRA_SHOTS'):
+        phone.wait_for_timeout(400)
+        phone.screenshot(path='/tmp/phone-share.png')
+    choose('reading')
+    share(address,True)
+    choose('reading')
+    saved=[l for l in db()['links'] if l['url']==address]
+    assert len(saved)==1 and saved[0]['title']=='Reading methods'
+    share(address)
+    choose('today')
+    data=db()
+    task=next(t for t in data['tasks'] if t['title']==address)
+    assert any(n['id']==task['noteId'] and n['type']=='daily' for n in data['notes'])
+    share('A long excerpt\nSecond paragraph')
+    assert phone.is_disabled('[data-place=reading]')
+    choose('note')
+    assert any(n['content']=='A long excerpt\nSecond paragraph' and 'study' in n['tags'] for n in db()['notes'])
+    share('Phone research $&')
+    choose('research')
+    assert any('Phone research $&' in n['content'] and n['title']=='📥 Inbox' for n in db()['notes'])
+    share('Cancel this capture')
+    phone.click('[data-cancel]')
+    assert 'Cancel this capture' not in json.dumps(db())
+    share('Retry this task')
+    phone.route('**/api/db',lambda r:r.fulfill(status=503) if r.request.method=='POST' else r.continue_())
+    phone.click('[data-place=today]')
+    phone.wait_for_selector('.phone-capture [role=status] button')
+    phone.unroute('**/api/db')
+    phone.click('.phone-capture [role=status] button')
+    phone.wait_for_selector('.phone-capture',state='detached')
+    assert sum(t['title']=='Retry this task' for t in db()['tasks'])==1
+    for suffix,text in [('&dest=today','Direct task'),('','Direct inbox')]:
+        direct=context.new_page()
+        direct.add_init_script('window.close=()=>{}')
+        direct.goto(url+'/?capture='+quote(text)+suffix)
+        direct.wait_for_selector('#research-toast',timeout=6000)
+        assert not direct.locator('.phone-capture').count()
+        direct.close()
+    assert any(t['title']=='Direct task' for t in db()['tasks'])
+    assert any('Direct inbox' in n['content'] and n['title']=='📥 Inbox' for n in db()['notes'])
+    phone.close()
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -267,6 +329,7 @@ def exercise(browser, url):
     notes = context.request.get(url+'/api/db').json()['notes']
     assert len([n for n in notes if n.get('content')=='Offline edit'])==1
     assert next(n for n in notes if n['id']=='orbit')['content']=='A new version'
+    check_phone(context,url)
     assert not errors, errors
     print('Workspace passed')
     context.close()
