@@ -229,7 +229,9 @@ A capture-first inbox for things you stumble on while reading.
 
 ### Cross-cutting
 
-- Dark theme with CSS variable theming (light theme via toggle)
+- Open **Themes** in the header, or tap the colored circle on mobile. Preview a palette and accent, then choose **Apply**. **Cancel** or Escape rolls back the preview. For automatic switching, enable **Follow system** and pick one palette from each row. The Today landscape is optional.
+
+![UltraNote Appearance panel with eight themes](docs/screenshots/appearance.png)
 - Auto-sync poll keeps two open tabs in agreement
 - Service-worker caching for offline browsing
 - Versioned cache name so a deploy invalidates the right things

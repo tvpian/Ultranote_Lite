@@ -11,6 +11,62 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 
 
+def check_appearance(page):
+    page.emulate_media(color_scheme='dark')
+    palette = lambda: page.get_attribute('html', 'data-palette')
+    page.click('#themeToggle')
+    for choice in ['dark', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
+        page.click('[data-choice='+choice+']')
+        assert palette() == choice
+        assert page.evaluate("db.settings.theme") == 'dark'
+        assert page.evaluate("""() => {
+          const lum = color => {
+            const [r,g,b] = color.match(/../g).map(x => parseInt(x,16)/255)
+              .map(x => x<=0.04045 ? x/12.92 : ((x+0.055)/1.055)**2.4);
+            return .2126*r+.7152*g+.0722*b;
+          };
+          const value = name => lum(document.documentElement.style.getPropertyValue('--'+name).slice(1));
+          const ratio = (a,b) => (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+          return ['fg','muted','acc'].every(key => ['card','bg','header-bg'].every(bg =>
+            ratio(value(key),value(bg))>=4.5)) && ratio(value('action'),1)>=4.5;
+        }"""), choice
+    page.keyboard.press('Escape')
+    assert palette() == 'dark'
+    page.click('#themeToggle')
+    page.click('[data-choice=tide]')
+    page.click('#followSystem')
+    page.click('[data-choice=sage]')
+    page.click('[data-accent=violet]')
+    page.click('#showScenery')
+    with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
+        page.click('[data-apply]')
+    page.reload()
+    page.wait_for_selector('html[data-palette=tide]')
+    assert not page.is_visible('.daily-heading .landscape')
+    assert page.evaluate("db.settings.appearance.accent") == 'violet'
+    page.emulate_media(color_scheme='light')
+    page.wait_for_selector('html[data-palette=sage]')
+    page.set_viewport_size({'width': 360,'height': 720})
+    page.click('#mobileAppearance')
+    assert page.evaluate("""() => {
+      const box=document.querySelector('#appearance');
+      return box.scrollWidth<=box.clientWidth && box.getBoundingClientRect().bottom<=innerHeight;
+    }""")
+    page.click('#followSystem')
+    page.click('[data-choice=dune]')
+    page.click('[data-cancel]')
+    assert palette() == 'sage'
+    page.click('#mobileAppearance')
+    page.click('#followSystem')
+    page.click('[data-choice=dark]')
+    page.click('[data-accent=auto]')
+    page.click('#showScenery')
+    page.click('[data-apply]')
+    page.set_viewport_size({'width': 1360,'height': 900})
+    assert palette() == 'dark'
+    assert page.is_visible('.daily-heading .landscape')
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -32,6 +88,7 @@ def exercise(browser, url):
     def save():
         assert page.evaluate('async () => await persistDB()')
 
+    check_appearance(page)
     go('planner')
     page.fill('#planNew [name=title]', 'Read Orbit')
     page.fill('#planNew [name=due]', '2027-01-31')

@@ -82,7 +82,7 @@
 <body>
   <header>
     <button id="menuToggle" class="btn" aria-label="Open menu">☰</button>
-    <button id="sidebarToggle" class="btn hide-mobile" aria-label="Toggle sidebar" title="Collapse / expand sidebar (Ctrl+\\)">◀</button>
+    <button id="sidebarToggle" class="btn hide-mobile" aria-label="Toggle sidebar" title="Collapse / expand sidebar (Ctrl+\\)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></svg></button>
     <div class="brand">
       <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--action)"/><path d="M8 8v10a7 7 0 0 0 14 0V8M13 8v10a2 2 0 0 0 4 0V8" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>
       <span>UltraNote <small>Lite</small></span>
@@ -92,10 +92,11 @@
       <input id="q" type="text" aria-label="Search workspace" placeholder="Search workspace" />
       <button type="button" id="paletteTrigger" aria-label="Open command palette" aria-haspopup="dialog" title="Command palette (Ctrl or Cmd + K)"><kbd>Ctrl K</kbd><span aria-hidden="true">⌘</span></button>
     </div>
+    <button id="mobileAppearance" aria-label="Appearance" aria-haspopup="dialog"><span class="theme-orb"></span></button>
     <div class="row hide-mobile" id="desktopActions">
       <button id="newNoteBtn" class="btn acc"><span aria-hidden="true">＋</span> New Note</button>
       <button id="syncNowBtn" class="btn" title="Manually sync now" aria-label="Sync now">Sync Now</button>
-      <button id="themeToggle" class="btn" title="Toggle light/dark mode" aria-label="Toggle light or dark theme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button>
+      <button id="themeToggle" class="btn" aria-haspopup="dialog" aria-label="Appearance"><span class="theme-orb"></span>Themes</button>
       <details id="workspaceTools">
         <summary class="btn">Tools ▾</summary>
         <div class="tools-panel">
@@ -119,9 +120,9 @@
       <div class="card">
         <div class="muted">Today: <span id="todayStr"></span></div>
         <div class="row" id="dailyDateControls" style="margin-top:8px;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button class="btn" id="prevDay" aria-label="Previous day" style="flex:0 0 auto;padding:4px 10px;font-size:14px;">◀</button>
+          <button class="btn" id="prevDay" aria-label="Previous day" style="flex:0 0 auto;padding:4px 10px;font-size:14px;">‹</button>
           <input id="dailyDateNav" type="date" aria-label="Daily note date" style="flex:1;min-width:0;background:#14101f;border:1px solid #2a2245;color:var(--fg);padding:6px 8px;border-radius:8px;" />
-          <button class="btn" id="nextDay" aria-label="Next day" style="flex:0 0 auto;padding:4px 10px;font-size:14px;">▶</button>
+          <button class="btn" id="nextDay" aria-label="Next day" style="flex:0 0 auto;padding:4px 10px;font-size:14px;">›</button>
         </div>
         <button id="newDaily" class="btn" style="margin-top:8px;width:100%;">Open/Create Daily</button>
       </div>
@@ -148,7 +149,7 @@
           <label class="btn" for="importFile" style="display:block;text-align:center;">⬇️ Import backup</label>
           <button class="btn acc" data-proxy="#exportBtn">📦 Export backup</button>
           <button class="btn" data-proxy="#syncNowBtn">🔄 Sync now</button>
-          <button class="btn" data-proxy="#themeToggle">🌓 Toggle theme</button>
+          <button class="btn" data-proxy="#themeToggle">Appearance</button>
           <button class="btn danger" data-proxy="#logoutBtn">Logout</button>
         </div>
         <div class="muted" style="margin-top:12px;">Settings</div>
@@ -1379,6 +1380,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     <!-- Auto-sync system for real-time cross-session updates -->
     <script src="autosync.js"></script>
     <!-- Externalized JavaScript logic -->
+    <script src="themes.js"></script>
     <script src="app.js"></script>
     <script src="planner.js"></script>
     <script src="library.js"></script>

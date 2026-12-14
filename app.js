@@ -550,32 +550,8 @@ const LECTURE_AGENT_PROMPT = [
   "- Where useful, turn ideas into reusable templates, checklists, or frameworks."
 ].join("\n");
 
-// Theme definitions. Each theme defines CSS variable values for our design tokens.
-const THEMES = {
-  dark: {
-    '--bg': '#10141e', '--fg': '#edf1fc', '--muted': '#aab5cc',
-    '--card': '#191f2d', '--header-bg': '#151b28', '--border': '#2c3549',
-    '--btn-bg': '#222b3d', '--btn-border': '#37425b', '--btn-active-bg': '#2c3456',
-    '--input-bg': '#131a27', '--input-border': '#37425b',
-    '--pill-border': '#414e78', '--kbd-border': '#414e78', '--acc': '#a9b7ff'
-  },
-  light: {
-    '--bg': '#f3f5fa', '--fg': '#19243b', '--muted': '#586681',
-    '--card': '#ffffff', '--header-bg': '#ffffff', '--border': '#dee4ef',
-    '--btn-bg': '#ffffff', '--btn-border': '#cdd6e5', '--btn-active-bg': '#e9edff',
-    '--input-bg': '#f8f9fd', '--input-border': '#cdd6e5',
-    '--pill-border': '#cbd3fc', '--kbd-border': '#cbd3fc', '--acc': '#4354bd'
-  }
-};
-
-// Apply the current theme by setting CSS variables on the root element.
 function applyTheme(){
-  const theme = (db && db.settings && db.settings.theme) ? db.settings.theme : 'dark';
-  const vars = THEMES[theme] || THEMES.dark;
-  const root = document.documentElement;
-  Object.entries(vars).forEach(([key,val])=> root.style.setProperty(key, val));
-  root.setAttribute('data-theme', theme);
-  document.querySelector('meta[name="theme-color"]').content = vars['--header-bg'];
+  Appearance.paint(db.settings);
 }
 
 // --- Restored runtime glue (was missing) ---
@@ -3970,12 +3946,7 @@ function renderToday(){
       <div class="daily-heading">
         <label for="dailyTitle">${key === todayKey() ? 'Today' : 'Daily note'} · ${new Date(key+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</label>
         <input id="dailyTitle" type="text" aria-label="Daily note title" value="${htmlesc(daily.title)}"/>
-        <svg viewBox="0 0 300 80" aria-hidden="true">
-          <circle cx="211" cy="30" r="22" fill="#ffb665"/>
-          <path fill="currentColor" opacity=".23" d="M0 80 110 31 148 46 187 21 300 70V80Z"/>
-          <path fill="currentColor" opacity=".5" d="M65 80 160 42 200 56 264 18 300 34V80Z"/>
-          <path fill="currentColor" opacity=".8" d="M129 80 225 60 274 37 300 49V80Z"/>
-        </svg>
+        <div class="landscape">${Appearance.scenery()}</div>
       </div>
       <div style="margin-top:8px;">
         <div id="dailyToolbarRow" style="display:none;">
@@ -9749,18 +9720,8 @@ document.getElementById("newNoteBtn").onclick = ()=> {
   })();
 };
 
-// Theme toggle handler
-const themeToggleBtn = document.getElementById('themeToggle');
-if(themeToggleBtn){
-  themeToggleBtn.onclick = ()=>{
-    if(!db || !db.settings) return;
-    const current = db.settings.theme || 'dark';
-    const next = current === 'dark' ? 'light' : 'dark';
-    db.settings.theme = next;
-    save();
-    applyTheme();
-  };
-}
+document.getElementById('themeToggle').onclick = Appearance.open;
+document.getElementById('mobileAppearance').onclick = Appearance.open;
 
 // Global Tab key handler: insert two spaces instead of moving focus when editing text
 // This improves note-taking experience by allowing quick indentation in notes,
