@@ -383,6 +383,41 @@ def check_radar(page,go):
     page.click('[data-tab=hidden]')
     page.click('[data-r=dismiss]')
     page.wait_for_selector('[data-item]',state='detached')
+    page.click('.daily-brief summary')
+    page.select_option('[data-brief-hour]','-1')
+    page.wait_for_function("async()=> (await (await fetch('/api/radar')).json()).briefHour===-1")
+    page.click('[data-r=brief]')
+    page.wait_for_selector('[data-pick]')
+    page.wait_for_selector('[data-r=brief]:enabled')
+    page.wait_for_function("document.querySelector('.daily-brief summary').innerText.includes('picks today')")
+    assert 'River Lab' in page.inner_text('.brief-body')
+    assert 'Remote sensing' in page.inner_text('.brief-body')
+    assert 'Compare picks 1 and 2' in page.inner_text('.brief-body')
+    assert page.locator('[data-pick] h3 a').first.get_attribute('href').startswith('https://arxiv.org/')
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.set_viewport_size({'width':320,'height':790})
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if os.getenv('ULTRA_SHOTS'):
+        page.set_viewport_size({'width':375,'height':1500})
+        page.wait_for_timeout(1500)
+        page.locator('.daily-brief').screenshot(path='/tmp/daily-phone.png')
+    page.set_viewport_size({'width':1360,'height':900})
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(500)
+        page.locator('.daily-brief').screenshot(path='/tmp/daily-desktop.png')
+    page.click('[data-r=brief-read]')
+    page.wait_for_function("db.links.some(l=>l.url==='https://doi.org/10.1000/sample')")
+    page.locator('[data-r=brief-task]').last.click()
+    page.wait_for_function("db.tasks.some(t=>t.title.includes('https://doi.org/10.1000/sample'))")
+    go('today')
+    page.click('#todayBrief')
+    page.wait_for_selector('.daily-brief[open] [data-pick]')
+    page.reload()
+    page.wait_for_selector('#nav [data-route=research]')
+    go('research')
+    page.click('.daily-brief summary')
+    page.wait_for_selector('.daily-brief[open] [data-pick]')
+    assert page.input_value('[data-brief-hour]')=='-1'
     page.click('[data-tab=watch]')
     lab=page.locator('[data-watch]').filter(has_text='River Lab')
     lab.locator('[data-r=pause]').click()
@@ -552,6 +587,16 @@ with tempfile.TemporaryDirectory() as directory:
 
         if (url!=='http://127.0.0.1:1234/v1/chat/completions') throw Error('unexpected URL');
         const data=JSON.parse(opts.body);
+        if(data.messages[0].content.includes('research briefing')){
+          const list=JSON.parse(data.messages[1].content);
+          const source=part=>list.find(i=>i.title.includes(part)).source;
+          const paper=source('wetlands'),flood=source('floodplains');
+          const content=JSON.stringify({picks:[
+            {source:paper,why:'The seasonal comparison could help you choose when to collect wetland imagery.',question:'How did the authors separate seasonal changes from sensor differences?'},
+            {source:flood,why:'This study offers a second setting for testing how well your mapping approach transfers.',question:'Are the boundaries in this study defined by water extent or by terrain?'}],
+            connection:{sources:[paper,flood],insight:'Compare how the two studies define a changing shoreline before reusing a wetland method on urban rivers.'}});
+          return Response.json({choices:[{message:{content}}]});
+        }
         if(data.messages[1].content.includes('Satellite imagery')){
           const content=JSON.stringify({summary:'Satellite images show how river channels change over time.',tags:['Hydrology','Satellites']});
           return Response.json({choices:[{message:{content}}]});

@@ -119,7 +119,56 @@ const ResearchRadar=(()=>{
     f.namedItem('name').focus();
   }
 
+  function briefView(data,edition,saved,open){
+    const {briefing:info,briefs=[]}=data;
+    const current=briefs.find(b=>b.day===info.day);
+    const chosen=briefs.find(b=>b.day===edition)||briefs[0];
+    const time=Object.fromEntries(Array.from({length:24},(_,h)=>[h,String(h).padStart(2,'0')+':00']));
+    time[-1]='Manual only';
+    const label=info.busy?'Preparing your briefing…':current?current.picks.length+(current.picks.length===1?' pick':' picks')+' today':
+      info.model?(info.error?'Check briefing status':info.available?'Ready to generate':'No new matches'):'Set up a local model';
+    const card=(p,i)=>{
+      const {item}=p;
+      const reasons=item.matches.map(m=>types[m.kind]+' · '+m.name+' ('+m.source+')');
+      const added=saved.has(LinkLabels.readingItem(item.url)?.key);
+      return `<article data-pick="${i}">
+        <small>${i===0?'Read first':'Pick '+(i+1)} · ${e(reasons.join(' / '))}</small>
+        <h3>${link(item.url,item.title)}</h3>
+        <p>${e(p.why)}</p>
+        <p class="brief-question">${e(p.question)}</p>
+        <div class="radar-line">
+          ${added?'<small>In Reading list</small>':'<button class="btn" data-r="brief-read">＋ Reading list</button>'}
+          <button class="btn" data-r="brief-task">＋ Today</button>
+        </div>
+      </article>`;
+    };
+    return `<details class="daily-brief" ${open?'open':''}>
+      <summary>Daily research briefing <span>${e(label)}</span></summary>
+      <div class="brief-body">
+        <div class="radar-line brief-controls">
+          <label>Schedule <select data-no-fancy="1" data-brief-hour>${options(time,data.briefHour??7)}</select></label>
+          <small>${e(info.zone)} · Server time</small>
+          <button data-r="brief" class="btn acc" ${data.running||info.busy||!info.model||!info.available?'disabled':''}>${current?'Regenerate today':'Generate now'}</button>
+        </div>
+        <p role="status">${!info.model?'Set LM_STUDIO_MODEL, LLAMA_CPP_MODEL or OLLAMA_MODEL on your server and restart UltraNote.':
+          info.busy?'Your local model is reviewing recent matches. You can leave this page.':
+          info.error?e(info.error):data.running?'Waiting for Radar to finish checking sources.':
+          !info.available?'No recent discoveries from active watches. Follow a source or use Check now to refresh Radar.':
+          current?'':'Generate from recent Radar matches or use Check now to refresh your sources first.'}</p>
+        ${chosen?`<div class="radar-line brief-edition">
+          <label>${chosen.day===info.day?'Edition':'Archive'} <select data-no-fancy="1" data-edition>${options(Object.fromEntries(briefs.map(b=>[b.day,b.day])),chosen.day)}</select></label>
+          <small>${e(chosen.provider)} · ${e(chosen.model)}</small>
+        </div>
+        <p>Reviewed ${chosen.reviewed} of ${chosen.total} discoveries since ${e(date(chosen.since))}. Based on source excerpts. Verify against the originals.</p>
+        ${chosen.connection?`<div class="brief-connection"><strong>Compare picks ${chosen.connection.refs.join(' and ')}</strong><p>${e(chosen.connection.insight)}</p></div>`:''}
+        ${chosen.picks.map(card).join('')}`:''}
+      </div>
+    </details>`;
+  }
+
   function mount(root,stats){
+    let edition='',briefOpen=!!window.openDailyBrief;
+    window.openDailyBrief=false;
     let data,tab='new',selected='',source='',limit=5,timer,request=0;
     const schedules={0:'Manual only',6:'Every 6 hours',24:'Daily',168:'Weekly'};
     async function update(body){
@@ -128,8 +177,11 @@ const ResearchRadar=(()=>{
       const next=await api(body);
       if(!root.isConnected || seq!==request) return;
       data=next;
+      const {running,briefing,hasX,names,...stored}=next;
+      db.radar=stored;
       draw();
-      if(data.running) timer=setTimeout(()=>{if(root.isConnected) update().catch(error);},2200);
+      if(briefOpen && !body && seq===1) root.querySelector('.daily-brief').scrollIntoView({block:'start'});
+      if(data.running || data.briefing.busy) timer=setTimeout(()=>{if(root.isConnected) update().catch(error);},2200);
     }
     function error(err){
       if(!root.isConnected) return;
@@ -155,6 +207,8 @@ const ResearchRadar=(()=>{
         <button class="btn" data-r="remove">Unfollow</button></div></article>`;
     }
     function draw(){
+      const panel=root.querySelector('.daily-brief');
+      if(panel) briefOpen=panel.open;
       const watches=new Map(data.watches.map(w=>[w.id,w]));
       if(!watches.has(selected)) selected='';
       const saved=new Set(db.links.filter(l=>!l.deletedAt && l.url).map(l=>LinkLabels.readingItem(l.url)?.key));
@@ -191,6 +245,7 @@ const ResearchRadar=(()=>{
         <button data-r="inbox">${stats.inbox} in inbox</button>
         <button data-r="followups">${stats.followups} follow-ups</button>
       </div>
+      ${briefView(data,edition,saved,briefOpen)}
       ${socialSaves()}
       <div class="radar-line radar-tabs">${Object.entries({new:'New '+count('new'),saved:'Saved '+count('saved'),hidden:'Dismissed',watch:'Following '+watches.size}).map(([id,label])=>`<button data-tab="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div>
       <div role="alert"></div>
@@ -208,6 +263,8 @@ const ResearchRadar=(()=>{
     }
     root.onchange=event=>{
       const el=event.target;
+      if(el.hasAttribute('data-brief-hour')) return update({action:'briefHour',hour:Number(el.value)}).catch(error);
+      if(el.hasAttribute('data-edition')){edition=el.value;return draw();}
       if(el.hasAttribute('data-interval')) return update({action:'interval',hours:Number(el.value)}).catch(error);
       if(el.dataset.filter==='watch') selected=el.value;
       if(el.dataset.filter==='source') source=el.value;
@@ -220,6 +277,12 @@ const ResearchRadar=(()=>{
       try{
         if(b.dataset.tab){tab=b.dataset.tab;limit=5;return draw();}
         const action=b.dataset.r;
+        if(action==='brief'){
+          edition='';
+          b.disabled=true;
+          try {await update({action});} finally {b.disabled=false;}
+          return;
+        }
         if(action==='retry') return await update();
         if(action==='more'){limit+=5;return draw();}
         if(action==='inbox') return stats.triage();
@@ -235,21 +298,25 @@ const ResearchRadar=(()=>{
           if(action==='remove' && !await showConfirm('Unfollow '+watch.name+'? Saved bookmarks and tasks stay in UltraNote.','Unfollow','Cancel')) return;
           return await update({action,id:watch.id});
         }
-        const item=data.items.find(i=>i.id===b.closest('[data-item]')?.dataset.item);
+        const pick=b.closest('[data-pick]');
+        const chosen=data.briefs?.find(b=>b.day===edition)||data.briefs?.[0];
+        const item=pick?chosen?.picks[Number(pick.dataset.pick)]?.item:
+          data.items.find(i=>i.id===b.closest('[data-item]')?.dataset.item);
         if(!item) return;
         if(action==='dismiss') return await update({action,id:item.id,value:!item.dismissed});
         const info=LinkLabels.readingItem(item.url);
         if(!info) throw Error('Unsupported URL');
-        if(action==='read'){
+        const reading=action==='read'||action==='brief-read';
+        if(reading){
           if(!duplicateReadingItem(info)) createLink({title:item.title,url:item.url,tags:['radar']});
-        } else if(action==='task'){
+        } else if(action==='task'||action==='brief-task'){
           const daily=createDailyNoteFor(todayKey());
           const title='['+item.title.replace(/[[\]]/g,'')+']('+item.url+')';
           if(db.tasks.some(t=>!t.deletedAt && t.noteId===daily.id && t.title===title)) return showQuickToast('Already on Today');
           createTask({title,noteId:daily.id,tags:['radar']});
         } else return;
         if(!await persistDB()) throw Error('Save unconfirmed. Check your connection');
-        showQuickToast(action==='read'?'Saved to Reading list':'Added to Today');
+        showQuickToast(reading?'Saved to Reading list':'Added to Today');
         draw();
       } catch(err){error(err);}
     };

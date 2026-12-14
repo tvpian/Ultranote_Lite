@@ -3871,6 +3871,8 @@ function renderToday(){
         <input id="dailyTitle" type="text" aria-label="Daily note title" value="${htmlesc(daily.title)}"/>
         <div class="landscape">${Appearance.scenery()}</div>
       </div>
+      ${key===todayKey() && (db.radar?.briefs?.length || db.radar?.watches?.some(w=>!w.paused && w.sources.length))?
+        '<button type="button" id="todayBrief">Daily research briefing <span aria-hidden="true">→</span></button>':''}
       <section id="dueBanner" aria-label="Task deadlines"></section>
       <button id="dailyFold" class="btn phone-only" aria-expanded="false">Show daily note</button>
       <div class="daily-writing" style="margin-top:8px;">
@@ -4011,6 +4013,11 @@ function renderToday(){
   // matching "always preview except while actively editing".
   {
     const dailyPaneWrap = document.getElementById('dailyPaneWrap');
+    const briefButton=document.getElementById('todayBrief');
+    if(briefButton) briefButton.onclick=()=>{
+      window.openDailyBrief=true;
+      document.querySelector('#nav [data-route=research]').click();
+    };
     const fold=document.getElementById('dailyFold');
     if(fold) fold.onclick=()=>{
       const open=fold.getAttribute('aria-expanded')!=='true';

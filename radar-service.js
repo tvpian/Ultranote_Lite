@@ -1,6 +1,7 @@
 // Only explicitly enabled sources are queried. The server owns the radar
 // field, so posting a stale workspace cannot replace a newer watchlist.
 const {randomUUID,createHash}=require('node:crypto');
+const {createBriefing}=require('./daily-brief');
 const {parseFeed}=require('htmlparser2');
 const {downloadFeed,publicPage}=require('./reading-metadata');
 const names={arxiv:'arXiv',crossref:'Crossref',github:'GitHub',hf:'Hugging Face',rss:'RSS / Atom',x:'X'};
@@ -117,9 +118,13 @@ function removeMatches(radar,id){
 }
 function install(app,read,write,load=retrieve){
   let running=false, nextArxiv=0;
+  const briefing=createBriefing(read,write,names);
+  function startBrief(manual=false){
+    briefing.run(manual).catch(()=>console.warn('Unable to read briefing data'));
+  }
   const get=db=>db.radar??={watches:[],items:[],interval:24};
   const hasX=()=>!!process.env.X_BEARER_TOKEN;
-  const send=(res,r)=>res.set('Cache-Control','no-store').json({...r,running,hasX:hasX(),names});
+  const send=(res,r)=>res.set('Cache-Control','no-store').json({...r,running,briefing:briefing.status(r),hasX:hasX(),names});
   const automatic=w=>!w.paused && w.sources.length;
   async function scan(){
     if(running) return;
@@ -154,6 +159,7 @@ function install(app,read,write,load=retrieve){
       }
       r.checked=new Date().toISOString();
       if(!write(db)) throw Error('Storage unavailable');
+      startBrief();
     } catch {console.warn('Radar refresh failed');}
     finally {running=false;}
   }
@@ -161,6 +167,7 @@ function install(app,read,write,load=retrieve){
     try {
       const r=get(read());
       if(r.interval && r.watches.some(automatic) && (!r.checked || Date.now()-Date.parse(r.checked)>=r.interval*3600000)) scan();
+      else if(!running && r.watches.some(automatic)) startBrief();
     } catch {console.warn('Cannot read radar settings');}
   }
   setInterval(scheduled,300000).unref();
@@ -171,6 +178,15 @@ function install(app,read,write,load=retrieve){
     const w=r.watches.find(v=>v.id===id);
     const fail=error=>res.status(400).json({error});
     switch(body.action){
+      case 'briefHour':
+        if(!Number.isInteger(body.hour)||body.hour< -1||body.hour>23) return fail('Invalid briefing hour.');
+        r.briefHour=body.hour;
+        break;
+      case 'brief':
+        if(running) return fail('Wait for Radar to finish checking sources.');
+        if(!briefing.status().model) return fail('Configure a local model first.');
+        startBrief(true);
+        return send(res,r);
       case 'scan':
         if(!r.watches.some(automatic)) return fail('Enable an automatic source first.');
         scan();

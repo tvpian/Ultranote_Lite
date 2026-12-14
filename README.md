@@ -176,6 +176,29 @@ Use **+ Reading list** to save a bookmark, **+ Today** to create a task, or **Di
 
 [Desktop example](docs/screenshots/radar.png) · [Phone example](docs/screenshots/radar-phone.png) · Both use sample data.
 
+### Daily research briefing
+
+Open **Research → Research Radar → Daily research briefing**. Today also has a shortcut when you have active watches or a saved edition. Briefings appear in UltraNote, with no separate notifications or emails.
+
+1. Start a local instruction model on the UltraNote server. The briefing reuses the reading preview configuration. Run one of the checks below to find available model IDs.
+2. Set the matching variable in the local server environment and restart UltraNote. If several are configured, the first one in this table wins.
+3. In Research, follow interests, people or labs and select at least one automatic source. Use **Check now** to fetch matches. Once the check finishes, open the briefing and select **Generate now** or read the edition already prepared.
+4. Set **Schedule** to an hour in the displayed server time zone or **Manual only**. Automatic generation defaults to 07:00 and runs at most once per day after a successful edition. The server checks every five minutes and shortly after startup. It must be running, but the browser can be closed.
+
+| Model host | Check | Server variable |
+|---|---|---|
+| LM Studio | `npm run ai:check -- studio` | `LM_STUDIO_MODEL` |
+| llama.cpp | `npm run ai:check -- llama` | `LLAMA_CPP_MODEL` |
+| Ollama | `npm run ai:check -- ollama` | `OLLAMA_MODEL` |
+
+**What the model sees.** The server selects up to ten discoveries from the last seven days, starting after the most recent edition from a prior day. Cross-watch matches and variety across watches take priority. The loopback model receives titles, source snippets, dates, provider names and matched interest, person or lab names. It receives no workspace notes, tasks or account credentials. No cloud AI fallback is used. Brief generation makes no extra source searches. Radar refresh settings are independent, so manual-only Radar requires a manual check for fresh results. Profile shortcuts, paused watches and dismissed discoveries are excluded.
+
+**How to use the result.** Each edition recommends up to three reads, explains their relevance and suggests a question for each. It may propose a comparison between two picks. Original links come from Radar. The model sees excerpts and may misinterpret them. Check the linked evidence, especially for names and lab affiliations. Use **+ Reading list** or **+ Today** to act on a recommendation.
+
+**History and quiet days.** UltraNote keeps the most recent 14 editions in the workspace database, including their source snapshots. Regenerating replaces today's edition only on success. Changing a watch affects future generation and leaves archived editions intact. If there are no eligible discoveries, the server skips generation and checks again later. If the model is unavailable or its output cannot be used, the previous edition remains available. Automatic retries wait an hour. You can retry manually after loading the model.
+
+[Desktop example](docs/screenshots/daily-brief.png) · [Phone example](docs/screenshots/daily-brief-phone.png) · Both use sample discoveries and simulated local model responses.
+
 ### 🔬 Research mode
 
 <p align="center">

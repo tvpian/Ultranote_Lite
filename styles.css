@@ -6730,3 +6730,38 @@ dialog.radar-dialog { width:min(95vw,580px); max-height:92dvh; border-radius:20p
 .radar-social { margin:0 0 14px; font-size:13px; }
 .radar-social summary { cursor:pointer; padding:6px 0; color:var(--fg); }
 .radar-social > div { max-height:180px; overflow:auto; }
+
+/* Local daily briefing */
+#todayBrief {
+  display:flex; align-items:center; gap:10px; margin:8px 0 -6px; background:none; border:0;
+  color:var(--acc); font:inherit; font-size:13px; font-weight:600; cursor:pointer; min-height:38px;
+}
+#todayBrief:hover { text-decoration:underline; }
+.daily-brief {
+  scroll-margin-top:76px; margin:10px 0 14px; border-radius:14px; overflow:hidden;
+  border:1px solid var(--pill-border); background:var(--input-bg);
+}
+.daily-brief summary {
+  padding:15px; cursor:pointer; font-weight:650; letter-spacing:-.02em;
+  background:linear-gradient(108deg,var(--work-accent),transparent);
+}
+.daily-brief summary::marker { color:var(--acc); }
+.daily-brief summary span { color:var(--acc); float:right; font-size:13px; font-weight:500; }
+.brief-body { padding:16px; }
+.brief-body label { font-size:13px; }
+.brief-body label select { margin-left:4px; }
+.brief-edition { margin-top:15px; }
+.brief-connection { background:var(--work-accent); padding:12px 14px; border-radius:10px; margin:12px 0; font-size:14px; }
+.brief-connection p { margin-bottom:0; }
+.daily-brief article p { font-size:14px; color:var(--fg); line-height:1.6; max-width:75ch; }
+.daily-brief article .brief-question { color:var(--muted); padding-left:12px; border-left:2px solid var(--acc); }
+@media(max-width:650px){
+  .daily-brief summary span { display:block; float:none; margin:5px 0 0 15px; }
+  .brief-body { padding:12px; }
+  .brief-controls .btn { width:100%; }
+  .brief-body .btn { font-size:12px; padding-inline:8px; }
+  .brief-body select { max-width:100%; }
+}
+.daily-brief [role=status]:empty { display:none; }
+.daily-brief .brief-edition { border-top:1px solid var(--border); padding-top:12px; }
+.daily-brief .brief-edition small { margin-inline:auto 0; }
