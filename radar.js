@@ -42,11 +42,11 @@ const ResearchRadar=(()=>{
     return result;
   }
 
-  function editor(data,watch,submit){
+  function editor(data,watch,submit,draft){
     const dialog=document.createElement('dialog');
     dialog.className='radar-dialog';
     dialog.setAttribute('aria-labelledby','radar-heading');
-    const w=watch||{kind:'topic',sources:['arxiv']};
+    const w=watch||draft||{kind:'topic',sources:['arxiv']};
     const field=(key,label,placeholder)=>`<label>${label}<input type="text" name="${key}" value="${e(w[key]||'')}" placeholder="${placeholder}" autocomplete="off"></label>`;
     dialog.innerHTML=`<form>
       <div class="radar-line"><h2 id="radar-heading">${watch?'Edit watch':'Follow a new source'}</h2>
@@ -323,5 +323,15 @@ const ResearchRadar=(()=>{
     root.innerHTML='<div role="alert"></div><button class="btn" data-r="retry">Load Radar</button>';
     update().catch(error);
   }
-  return {mount};
+  async function followPerson(name){
+    try{
+      const data=await api();
+      const match=data.watches.find(w=>w.kind==='person'&&w.name.toLowerCase()===name.toLowerCase());
+      editor(data,match,async body=>{
+        await api(body);
+        showQuickToast('Saved to Research Radar');
+      },{name,kind:'person',sources:['arxiv']});
+    }catch(err){showQuickToast(err.message);}
+  }
+  return {mount,followPerson};
 })();

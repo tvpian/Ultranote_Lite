@@ -151,6 +151,11 @@ try {
 }
 if(!QUOTES.length){ QUOTES = ['Show up. Do the work.']; }
 
+// Public app artwork is available on the sign-in screen too.
+for(const icon of ['ultranote.svg','ultranote-32.png','ultranote-180.png','ultranote-192.png','ultranote-512.png']){
+  app.get('/'+icon,(_req,res)=>res.sendFile(path.join(__dirname,icon)));
+}
+
 /**
  * Authentication middleware:
  *  – If the request IP is in allowedIps or this session has been authorized, allow the request.
@@ -205,6 +210,9 @@ app.get('/login', (req, res) => {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>UltraNote – Login</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/ultranote-32.png" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/ultranote.svg" />
+  <link rel="apple-touch-icon" href="/ultranote-180.png" />
 <style>
 :root {
   --bg1:#0c0917; --bg2:#161122; --bg3:#1c1430;
@@ -546,7 +554,7 @@ app.get('/api/history/:id', async (req,res) => {
   res.json(versions);
 });
 
-require('./assistant-api')(app,readData);
+require('./assistant-api')(app,readData,attachmentPath);
 require('./radar-service').install(app,readData,writeData);
 require('./lab-service').install(app,readData,writeData,attachmentPath);
 const readingJobs=require('./reading-metadata').install(app,readData,writeData);
@@ -1201,7 +1209,7 @@ migrateAttachmentsToDisk();
 const browserFiles = new Set([
   '/', '/index.html', '/manifest.json', '/sw.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
-  '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
+  '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);
 const serveBrowserFile = express.static(__dirname);
 app.use('/fonts', express.static(path.join(__dirname, 'fonts')));

@@ -1,75 +1,153 @@
-const Ask = (() => {
+const Ask=(()=>{
   const names={studio:'LM Studio · local',llama:'llama.cpp · local',ollama:'Ollama · local',openai:'OpenAI · cloud'};
-  async function draw(seed=[]) {
+  const scopes={all:'All sources',lab:'Research Lab',papers:'Papers & PDFs',links:'Reading',notes:'Notes',tasks:'Tasks',projects:'Projects'};
+  const e=htmlesc;
+  function label(s){
+    const type=s.id.split(':')[0];
+    if(type==='lab') return 'Lab · '+(LabSchema.kinds[s.kind]?.noun||'record');
+    if(type==='pdf') return 'PDF';
+    return s.paper?'Paper':scopes[type];
+  }
+  function open(s){
+    const k=s.id.indexOf(':'),type=s.id.slice(0,k),id=s.id.slice(k+1);
+    if(type==='pdf'){
+      const [note,file,page]=id.split(':');
+      return Library.openPage(decodeURIComponent(note),file,Number(page));
+    }
+    if(type==='lab') return ResearchLab.visit('paper',id);
+    if(type==='links'){
+      _navPush();route='links';render();
+      const target=[...content.querySelectorAll('[data-reading]')].find(n=>n.dataset.reading===id);
+      if(!target) return showQuickToast('Reload to see this reading entry.');
+      target.scrollIntoView({block:'center'});target.classList.add('ask-target');
+      return;
+    }
+    ({tasks:openTaskModal,notes:openNote,projects:openProjectContext})[type]?.(id);
+  }
+  async function post(url,body,signal){
+    const r=await fetch('/api/ai/'+url,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+      body:JSON.stringify(body),signal});
+    const data=await r.json();
+    if(!r.ok) throw Error(data.error||'Request failed.');
+    return data;
+  }
+  function start(seed,question=''){
+    window.askSources=seed;window.askQuestion=question;_navPush();route='ask';render();
+  }
+  async function draw(seed=[]){
+    const initial=window.askQuestion||'';window.askQuestion='';
     content.innerHTML=`<section class="studio" id="assistant">
       <div class="work-row"><h2>Ask UltraNote</h2><select aria-label="Model provider" id="provider" disabled></select></div>
-      <p>Search your saved notes, tasks and projects. Review the excerpts before asking a model.</p>
-      <form class="work-row"><input id="question" placeholder="What decisions did we make on the project?" aria-label="Question" maxlength="2000" required>
-      <button class="btn">Find sources</button></form>
-      <div id="aiStatus" role="status"></div><div id="answer" aria-live="polite"></div>
-      <div class="work-row"><h3>Sources</h3><button class="btn acc" id="sendQuestion" disabled>Ask</button></div>
-      <div id="excerpts"></div></section>`;
-    const panel=document.getElementById('assistant');
-    const get=id=>panel.querySelector('#'+id);
-    const sources=workspaceSources(db);
+      <div class="work-task ask-search">
+        <p id="askHelp"></p>
+        <form class="work-row"><input id="question" placeholder="Which papers support my latest experiment?" aria-label="Question" maxlength="2000" required>
+          <select id="askScope" aria-label="Search in"></select><button class="btn" disabled>Find sources</button></form>
+        <div class="work-row"><button class="btn acc" id="sendQuestion" disabled>Ask locally</button>
+        <button class="btn" id="askCancel" hidden>Stop</button>
+        <span id="aiStatus" role="status"></span></div></div>
+      <div id="answer" aria-live="polite"></div>
+      <div class="work-row"><h3 id="sourceCount">Sources</h3><button class="btn" id="askClear" hidden>Clear selection</button>
+      <button class="btn" id="askReset" hidden>Search everywhere</button></div>
+      <small id="askInfo"></small><div id="excerpts"></div></section>`;
+    const panel=document.getElementById('assistant'),get=id=>panel.querySelector('#'+id);
     const status=msg=>get('aiStatus').textContent=msg;
-    const provider=get('provider'), send=get('sendQuestion');
-    let found=[], busy=false;
-    function update() {
-      const count=panel.querySelectorAll('input:checked').length;
-      send.disabled=busy || !provider.value || !count || count>6;
-      send.textContent=(provider.value==='openai'?'Review & send to OpenAI':'Ask locally')+' ('+count+'/6)';
+    const provider=get('provider'),send=get('sendQuestion'),scope=get('askScope'),field=get('question'),find=panel.querySelector('form button');
+    field.value=initial;
+    const cloud=()=>provider.value==='openai';
+    let found=[],busy=false,controller,ready=false;
+    const checked=()=>[...get('excerpts').querySelectorAll('input:checked')].map(el=>found[Number(el.value)]);
+    function update(){
+      const count=checked().length;
+      send.disabled=busy||!provider.value||count>6||(!count&&(found.length>0||cloud()));
+      send.textContent=(cloud()?'Review & send to OpenAI':'Ask locally')+(found.length?' ('+count+'/6)':'');
+      get('askCancel').hidden=!busy;
+      get('askClear').hidden=!found.length;
+      get('askReset').hidden=!seed.length;
+      get('askInfo').textContent=count>6?'Choose up to six excerpts.':'';
+      provider.disabled=busy||!provider.value;
+      find.disabled=scope.disabled=busy||!ready;
+      field.readOnly=busy;
+      get('askClear').disabled=get('askReset').disabled=busy;
+      get('excerpts').querySelectorAll('input').forEach(c=>c.disabled=busy);
     }
-    function preview(list) {
+    function preview(list,skipped=0){
       found=list;
-      get('excerpts').innerHTML=list.map((x,i)=>`<article class="work-task">
-        <label><input type="checkbox" value="${i}" ${i<6?'checked':''}> ${htmlesc(x.title)}</label>
-        <details><summary>${x.id.split(':')[0]} · Preview excerpt</summary><pre>${htmlesc(x.text)}</pre></details>
-        </article>`).join('') || '<p>No matches. Try a note title or keyword.</p>';
+      get('sourceCount').textContent=found.length?'Sources · '+found.length:'Sources';
+      get('excerpts').innerHTML=(skipped?`<p>${skipped} PDF(s) unavailable. Check for selectable text and Poppler on the server.</p>`:'')+
+        list.map((x,i)=>`<article class="work-task ask-row">
+        <input aria-label="Select ${e(x.title)}" type="checkbox" value="${i}" ${i<6?'checked':''}>
+        <details><summary><span>${e(label(x))}</span> ${e(x.title)}</summary><pre>${e(x.text)}</pre></details>
+        <button class="btn" data-source-index="${i}">Open</button></article>`).join('');
       update();
     }
-    get('excerpts').onchange=update;
-    provider.onchange=update;
-    panel.querySelector('form').onsubmit=ev=>{
-      ev.preventDefault();
-      preview(searchSources(sources,get('question').value));
-    };
-    if(seed.length) preview(searchSources(sources.filter(s=>seed.includes(s.id)),'',seed.length));
-    send.onclick=async()=>{
-      const question=get('question').value.trim();
-      if(!question) return get('question').reportValidity();
-      const excerpts=[...panel.querySelectorAll('input:checked')].map(el=>found[Number(el.value)]);
-      const cloud=provider.value==='openai';
-      if(cloud && !confirm('Send your question and '+excerpts.length+' selected titles and excerpts to the OpenAI API? API charges may apply.')) return;
-      busy=true;update();status('Reading selected sources…');
+    function reset(){
+      get('answer').replaceChildren();preview([]);
+      status(provider.value?'':'Configure a model on the server to ask questions.');
+    }
+    function configure(){
+      scope.replaceChildren();
+      for(const [key,name] of Object.entries(scopes)){
+        if(!cloud()||!['lab','links','papers'].includes(key)) scope.add(new Option(name,key));
+      }
+      get('askHelp').textContent=cloud()?'Cloud mode includes notes, tasks and projects. Find and review excerpts before sending.':
+        'Search notes, tasks, projects, Research Lab, saved links and PDF pages. Ask locally uses up to six matches. Use Find sources to choose them yourself.';
+      reset();
+    }
+    async function search(initialSeed){
+      const {matches,skipped}=await post('search',{query:initialSeed?'':field.value.trim(),scope:scope.value,seed,provider:provider.value},controller.signal);
+      preview(matches,skipped);
+      status(!matches.length?'No matching sources. Try a title or a more specific keyword.':provider.value?'Review the selected excerpts or ask your question.':'Configure a local model to ask.');
+    }
+    async function run(ask,initialSeed=false){
+      if(busy) return;
+      if(ask&&!field.reportValidity()) return;
+      busy=true;controller=new AbortController();update();
       get('answer').replaceChildren();
-      try {
-        const r=await fetch('/api/ai/ask',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
-          body:JSON.stringify({question,provider:provider.value,excerpts,consent:cloud})});
-        const data=await r.json();
-        if(!r.ok) throw Error(data.error);
-        const pre=document.createElement('pre');
-        pre.textContent=data.answer;
-        get('answer').append(pre);
+      try{
+        if(!ask||!found.length){
+          status('Searching saved records and available papers…');await search(initialSeed);
+        }
+        if(!ask||!panel.isConnected) return;
+        const excerpts=checked();
+        if(!excerpts.length) return;
+        if(cloud()&&!confirm('Send your question and '+excerpts.length+' selected excerpts to OpenAI? API charges may apply.')) return;
+        status('Reading selected excerpts…');
+        const data=await post('ask',{question:field.value.trim(),provider:provider.value,excerpts,consent:cloud()},controller.signal);
+        const answer=get('answer');
+        const pre=document.createElement('pre');pre.textContent=data.answer;answer.append(pre);
         excerpts.forEach((s,i)=>{
           const b=document.createElement('button');
-          b.className='btn';b.textContent='['+(i+1)+'] '+s.title;
-          const k=s.id.indexOf(':'), id=s.id.slice(k+1);
-          b.onclick=()=>({tasks:openTaskModal,notes:openNote,projects:openProjectContext})[s.id.slice(0,k)](id);
-          get('answer').append(b);
+          b.className='btn';b.textContent='['+(i+1)+'] '+label(s)+' · '+s.title;
+          b.onclick=()=>open(s);answer.append(b);
         });
-        if (panel.isConnected) window.scrollTo({top:0,behavior:"instant"});
-        status('Check the answer against these sources.');
-      } catch(err) {status(err.message);}
-      finally {busy=false;update();}
+        if(panel.isConnected) window.scrollTo({top:0,behavior:'instant'});
+        status('Check the answer against the sources below.');
+      }catch(err){status(err.name==='AbortError'?'Stopped.':err.message);}
+      finally{busy=false;update();}
+    }
+    get('excerpts').onchange=update;
+    get('excerpts').onclick=ev=>{
+      const i=ev.target.dataset.sourceIndex;
+      if(i!==undefined) open(found[i]);
     };
-    try {
+    get('askClear').onclick=()=>{get('excerpts').querySelectorAll('input').forEach(c=>c.checked=false);update();};
+    get('askReset').onclick=()=>{seed=[];scope.value='all';reset();};
+    get('askCancel').onclick=()=>controller?.abort();
+    scope.onchange=()=>{seed=[];reset();};
+    provider.onchange=()=>{seed=[];configure();};
+    field.oninput=()=>{if(!seed.length&&found.length) reset();};
+    panel.querySelector('form').onsubmit=ev=>{ev.preventDefault();run(false);};
+    send.onclick=()=>run(true);
+    try{
       const available=await (await fetch('/api/ai/providers')).json();
       available.forEach(k=>provider.add(new Option(names[k],k)));
-      provider.disabled=!available.length;
-      if(!available.length) status('No model configured. Set LM_STUDIO_MODEL, LLAMA_CPP_MODEL, OLLAMA_MODEL or OPENAI_API_KEY on your server and restart.');
-      update();
-    } catch {status('Could not load model settings. Check the server.');}
+      if(!available.length) provider.add(new Option('Local model offline',''));
+      ready=true;configure();
+      if(seed.length){
+        if(cloud()&&seed.some(s=>s.startsWith('lab:')||s.startsWith('links:'))) return status('Configure a local model for research sources.');
+        await run(false,true);
+      }
+    }catch{status('Could not load model settings. Check the server.');}
   }
-  return {draw};
+  return {draw,start};
 })();

@@ -8,7 +8,18 @@
   "background_color": "#0b0f14",
   "theme_color": "#0b0f14",
   "description": "Local-first notes, tasks and journal capture",
-  "icons": [],
+  "icons": [
+    {
+      "src": "/ultranote-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/ultranote-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
   "share_target": {
     "action": "/",
     "method": "GET",

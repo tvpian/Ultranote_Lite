@@ -1087,6 +1087,30 @@ Things outside UltraNote that compound. Adopt one at a time.
           </div>
         </div>
 
+        <details class="research-guide">
+          <summary>How to use Research <span>From a saved link to a paper</span></summary>
+          <div class="guide-grid">
+            <section><h3>1 · Capture or discover</h3>
+              <p>Unsure where something belongs? Capture it in the Inbox. Follow authors, labs and interests in Radar. Check the daily briefing for suggestions.</p>
+              <button class="btn" data-action="capture">Capture</button><button class="btn" data-guide="radar">Radar</button>
+              <button class="btn" data-guide="people">People</button></section>
+            <section><h3>2 · Choose what to read</h3>
+              <p>Use Reading for links you plan to revisit. Use Today for a specific action. At weekly triage, promote a source to a paper note, file it on a topic map or defer it.</p>
+              <button class="btn" data-action="triage">Triage inbox</button><button class="btn" data-guide="links">Reading</button><button class="btn" data-guide="today">Today</button></section>
+            <section><h3>3 · Study the evidence</h3>
+              <p>Write a paper note here or import a PDF in Library. The same paper note appears in Library. Select papers and choose Compare papers, or import Reading links from the Lab.</p>
+              <button class="btn" data-action="paper">New paper</button><button class="btn" data-guide="library">Library</button></section>
+            <section><h3>4 · Connect ideas</h3>
+              <p>Use a topic map to collect related papers and ideas. Ask UltraNote to find evidence across your notes, papers, saved links and Lab records. Check its numbered sources.</p>
+              <button class="btn" data-action="topic">Topic map</button><button class="btn" data-guide="ask">Ask UltraNote</button></section>
+            <section><h3>5 · Test an idea</h3>
+              <p>When papers disagree, compare them in Literature. Check the gap, create a question, then record an experiment. Carry the results into a publication draft.</p>
+              <button class="btn" data-action="lab">Literature</button><button class="btn" data-guide="questions">Questions</button></section>
+            <section><h3>6 · Review and write</h3>
+              <p>Check deadlines and progress in Review. Use Coach for the next seven days. Once a month, summarize what changed in your field and update your topic maps.</p>
+              <button class="btn" data-guide="review">Review</button><button class="btn" data-guide="coach">Coach</button><button class="btn" data-action="synth">Monthly synthesis</button></section>
+          </div>
+        </details>
         <section class="card radar" id="researchRadar" aria-label="Research Radar"></section>
         <div class="research-grid">
           ${card(`📥 Inbox<span class="research-count">${totalInbox}</span>`,
@@ -1136,7 +1160,7 @@ Things outside UltraNote that compound. Adopt one at a time.
               : ''
           )}
 
-          ${card(`�📊 Monthly synthesis<span class="research-count">${synths.length}</span>`,
+          ${card(`Monthly synthesis<span class="research-count">${synths.length}</span>`,
             scrollList(synths, 'No synthesis notes yet. One is auto-suggested on the 1st of each month — or start one now.'),
             `<button class="research-chip" data-action="synth">＋ New</button>
              ${synths.length ? `<button class="research-chip" data-action="manage-synthesis">Manage all →</button>` : ''}
@@ -1167,6 +1191,12 @@ Things outside UltraNote that compound. Adopt one at a time.
       follow:()=>content.querySelector('.research-grid .research-card:nth-child(4)')?.scrollIntoView({block:'center'})
     });
 
+    content.querySelectorAll('[data-guide]').forEach(btn=>btn.onclick=()=>{
+      const key=btn.dataset.guide;
+      if(key==='coach'||key==='questions') return ResearchLab.visit(key==='coach'?'review':'question');
+      if(key==='radar') return content.querySelector('#researchRadar').scrollIntoView({block:'start'});
+      document.querySelector('#nav [data-route="'+key+'"]')?.click();
+    });
     // Wire actions.
     content.querySelectorAll('[data-action]').forEach(btn => {
       btn.onclick = () => {
@@ -1236,6 +1266,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         <div class="triage-body">${tag}<div class="triage-text" contenteditable="true" spellcheck="false" data-line-idx="${l.idx}">${esc(body)}</div></div>
         <div class="triage-actions">
           ${filed ? `<button data-act="unfile" title="Unfile — remove topic tag, return to triage">↩︎</button>` : ''}
+          <button data-act="reading" title="Copy this link to Reading and keep the inbox line">Reading</button>
           <button data-act="paper" title="Promote to a paper note">📄</button>
           <button data-act="topic" title="${filed ? 'Re-file to a different topic map' : 'Open / create topic map'}">🗺️</button>
           <button data-act="defer" title="Defer (prepend 'later: ')">⏳</button>
@@ -1324,6 +1355,14 @@ Things outside UltraNote that compound. Adopt one at a time.
       row.querySelectorAll('.triage-actions button').forEach(btn => {
         btn.onclick = async () => {
           const act = btn.dataset.act;
+          if(act==='reading'){
+            const item=readingCapture(stripFiledPrefix(stripDeferPrefix(allLines[idx].text)));
+            if(!item) return toast('Choose an entry containing one link, DOI or arXiv ID.');
+            if(duplicateReadingItem(item)) return toast('Already in Reading');
+            createLink({title:item.title,url:item.href,description:item.description});
+            toast('Copied to Reading · Inbox entry kept');
+            return;
+          }
           if (act === 'delete') {
             const sourceText = allLines[idx].text;
             const trashedRaw = removeInboxLineByIdx(idx);

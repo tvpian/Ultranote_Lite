@@ -38,6 +38,10 @@ const ResearchLab=(()=>{
     if(body?.action==='import') selected=new Set(data.ids);
     else selected=new Set([...selected].filter(id=>byId(id)&&!byId(id).deletedAt));
   }
+  let target='';
+  function visit(kind,id=''){
+    target=id;selectTab(kind);_navPush();route='lab';render();
+  }
   function open(keys=[]){
     pending=keys;selectTab('paper');_navPush();route='lab';render();
   }
@@ -47,7 +51,15 @@ const ResearchLab=(()=>{
     const keys=pending;pending=[];
     try{
       await load(keys.length?{action:'import',keys}:undefined);
-      if(node.isConnected) paint();
+      if(!node.isConnected) return;
+      const record=byId(target);
+      if(target&&record) selectTab(record.kind);
+      paint();
+      if(target){
+        target='';
+        if(!record||record.deletedAt) showQuickToast('Record unavailable');
+        else edit(record);
+      }
     }catch(err){
       node.innerHTML=`<p>${e(err.message)}</p><button class="btn">Retry</button>`;
       node.querySelector('button').onclick=()=>{pending=keys;draw();};
@@ -114,6 +126,7 @@ const ResearchLab=(()=>{
       ${archive?'<button class="btn" data-a="restore">Restore</button>':`
       ${links.length?`<details><summary>${links.length} connections</summary>${links.map(x=>`<button data-id="${e(x.id)}">${kinds[x.kind].noun} · ${e(x.title)}</button>`).join('')}</details>`:''}
       <div class="work-row lab-tools">
+      <button class="btn" data-a="ask">Ask about this</button>
       ${source(r)?.files.length?`<button class="btn" data-id="${id}">Read PDF</button>`:''}
       ${r.source&&source(r)?.key.startsWith('note:')?'<button class="btn" data-a="source">Source note</button>':link(source(r)?.url||r.url)}
       ${r.next?'<button class="btn" data-a="task">Add to Today</button>':''}
@@ -133,6 +146,7 @@ const ResearchLab=(()=>{
     if(b.id==='labArchive'){archive=!archive;query=stage='';return paint();}
     if(b.id==='labImport') return importSources();
     if(a==='clear'){selected.clear();return list();}
+    if(a==='ask') return Ask.start([r,...connected(r)].slice(0,6).map(x=>'lab:'+x.id));
     if(a==='source') return openNote(r.source.slice(5));
     if(a==='promote') return edit({kind:transitions[r.kind],refs:[r.id,...r.refs],hypothesis:r.hypothesis,
       rationale:r.rationale,evidence:r.evidence,contribution:r.decision,outline:r.results,metrics:r.prediction});
@@ -405,5 +419,5 @@ const ResearchLab=(()=>{
     status.textContent='';
     edit({...base,...data,refs:data.sources.map(i=>focus[i-1].id)},true);
   }
-  return {draw,open};
+  return {draw,open,visit};
 })();

@@ -33,7 +33,7 @@ const Library = (() => {
       d.close();draw();
     };
   }
-  function annotate(n,a) {
+  function annotate(n,a,page=1) {
     const src = attachmentSrc(a);
     if (!/^\/api\/attachments\/|^data:application\/pdf;base64,/i.test(src)) return;
     // Refresh the text index after page annotations change.
@@ -43,8 +43,9 @@ const Library = (() => {
       <button class="btn acc">Save annotation</button></form><div data-comments></div></section></div>`);
     d.onclose=()=>{ d.remove(); if(route==='library') draw(); };
     const frame = d.querySelector('iframe');
-    frame.src=src;
+    frame.src=src+'#page='+page;
     const form=d.querySelector('form');
+    form.elements.page.value=page;
     function list() {
       const comments=(n.annotations||[]).filter(c=>c.file===a.id);
       d.querySelector('[data-comments]').innerHTML=comments.map(c=>
@@ -151,5 +152,11 @@ const Library = (() => {
     };
     show();
   }
-  return {draw};
+  function openPage(note,file,page){
+    const n=db.notes.find(n=>!n.deletedAt&&n.id===note);
+    const a=n&&pdfs(n).find(a=>a.id===file);
+    if(a) annotate(n,a,page);
+    else showQuickToast('PDF unavailable. Reload the workspace.');
+  }
+  return {draw,openPage};
 })();

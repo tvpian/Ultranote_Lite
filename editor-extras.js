@@ -511,6 +511,110 @@
   // ============================================================
   // 6. Focus mode (F11 inside the editor)
   // ============================================================
+  // Leave the existing textareas and their save, history and Markdown handlers intact.
+  window.attachWritingTools=function(id){
+    const ta=document.getElementById(id);
+    const toolbar=document.querySelector('.md-tb-btn[data-ta="'+id+'"]')?.parentElement;
+    if(!ta||!toolbar||ta.dataset.writing) return;
+    ta.dataset.writing='1';
+    const tools=document.createElement('div');
+    tools.className='writing-tools';
+    toolbar.before(tools);
+    const saveId={dailyNewContent:'createDailyBtn',templateContent:'addTemplate',contentBox:'save',pgContent:'pgSave',dailyContent:'saveDaily',journalContent:'journalSave'}[id];
+    const hasFocus=id!=='journalContent'&&id!=='templateContent';
+    tools.innerHTML=`<div class="writing-actions">
+      <span data-stats></span>
+      <button type="button" class="btn" data-format aria-expanded="false">Format</button>
+      <button type="button" class="btn" data-find aria-expanded="false">Find</button>
+      <button type="button" class="btn" data-style aria-expanded="false" aria-label="Text appearance">Aa</button>
+      ${hasFocus?'<button type="button" class="btn" data-focus>Focus</button>':''}
+      <button type="button" class="btn" data-commit>Save</button>
+      </div>
+      <div class="writing-line" data-options hidden>
+        <select aria-label="Writing font" data-no-fancy><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select>
+        <button type="button" class="btn" data-smaller aria-label="Smaller text">A−</button>
+        <button type="button" class="btn" data-larger aria-label="Larger text">A+</button>
+        <button type="button" class="btn" data-space>Line spacing</button>
+      </div>
+      <div class="writing-line" data-searchbox hidden>
+        <input type="search" placeholder="Find exact text" aria-label="Find exact text"><span data-matches></span>
+        <button type="button" class="btn" data-prev aria-label="Previous match">↑</button>
+        <button type="button" class="btn" data-next>Next</button>
+        <input type="text" placeholder="Replace with" aria-label="Replace with">
+        <button type="button" class="btn" data-replace>Replace</button>
+        <button type="button" class="btn" data-all>Replace all</button>
+      </div>`;
+    const get=s=>tools.querySelector(s);
+    const query=get('input[type=search]'),replace=get('input[type=text]');
+    let at=-1;
+    const prefs=window.writingPrefs??={font:'sans',size:16,space:false};
+    try{Object.assign(prefs,JSON.parse(localStorage.getItem('ultraWriting')||'{}'));}catch{}
+    function typography(){
+      const fonts={sans:'system-ui, sans-serif',serif:'Georgia, serif',mono:'ui-monospace, monospace'};
+      const css=document.documentElement.style;
+      css.setProperty('--writing-font',fonts[prefs.font]||fonts.sans);
+      css.setProperty('--writing-size',Math.max(14,Math.min(24,Number(prefs.size)||16))+'px');
+      css.setProperty('--writing-height',prefs.space?'2':'1.65');
+      document.querySelectorAll('.writing-tools select').forEach(s=>s.value=prefs.font);
+      document.querySelectorAll('.writing-tools [data-space]').forEach(s=>s.setAttribute('aria-pressed',String(!!prefs.space)));
+      try{localStorage.setItem('ultraWriting',JSON.stringify(prefs));}catch{}
+    }
+    typography();
+    get('select').onchange=ev=>{prefs.font=ev.target.value;typography();};
+    get('[data-smaller]').onclick=()=>{prefs.size=Math.max(14,prefs.size-1);typography();};
+    get('[data-larger]').onclick=()=>{prefs.size=Math.min(24,prefs.size+1);typography();};
+    get('[data-space]').onclick=()=>{prefs.space=!prefs.space;typography();};
+    const toggle=(selector,pane)=>{
+      const button=get(selector);
+      button.onclick=()=>{pane.hidden=!pane.hidden;button.setAttribute('aria-expanded',String(!pane.hidden));};
+    };
+    toolbar.hidden=true;
+    toggle('[data-format]',toolbar);
+    toggle('[data-style]',get('[data-options]'));
+    toggle('[data-find]',get('[data-searchbox]'));
+    get('[data-find]').addEventListener('click',()=>{if(!get('[data-searchbox]').hidden) query.focus();});
+    if(hasFocus) get('[data-focus]').onclick=()=>{toggleFocusMode();if(ta.offsetWidth) ta.focus();};
+    get('[data-commit]').onclick=()=>document.getElementById(saveId)?.click();
+    function stats(){
+      const count=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;
+      get('[data-stats]').textContent=count+' words · '+Math.ceil(count/220)+' min';
+      if(query.value) get('[data-matches]').textContent=(ta.value.split(query.value).length-1)+' matches';
+      else get('[data-matches]').textContent='';
+    }
+    function find(reverse=false){
+      if(!query.value) return;
+      const term=query.value;
+      let i=reverse?(at<=0?-1:ta.value.lastIndexOf(term,at-1)):ta.value.indexOf(term,at<0?0:at+term.length);
+      if(i<0) i=reverse?ta.value.lastIndexOf(term):ta.value.indexOf(term);
+      if(i<0) return;
+      at=i;
+      const pane=ta.closest('.editor-pane-wrap');
+      if(pane?.dataset.mode==='preview') document.getElementById(id==='pgContent'?'pgToggleModeBtn':'toggleModeBtn')?.click();
+      ta.focus();ta.setSelectionRange(i,i+term.length);
+      const ratio=ta.value.slice(0,i).split('\n').length/ta.value.split('\n').length;
+      ta.scrollTop=Math.max(0,ratio*ta.scrollHeight-ta.clientHeight/2);
+    }
+    query.oninput=()=>{at=-1;stats();};
+    query.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();find(ev.shiftKey);}};
+    get('[data-next]').onclick=()=>find();
+    get('[data-prev]').onclick=()=>find(true);
+    get('[data-replace]').onclick=()=>{
+      if(!query.value) return;
+      if(at<0||ta.value.slice(at,at+query.value.length)!==query.value) return find();
+      _undoableReplaceRange(ta,at,at+query.value.length,replace.value);
+      ta.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    get('[data-all]').onclick=()=>{
+      if(!query.value||!ta.value.includes(query.value)) return;
+      const parts=ta.value.split(query.value);
+      if(!confirm('Replace all '+(parts.length-1)+' matches?')) return;
+      _undoableReplaceRange(ta,0,ta.value.length,parts.join(replace.value));
+      ta.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    ta.addEventListener('input',()=>{at=-1;stats();});
+    stats();
+  };
+
   function toggleFocusMode() {
     document.body.classList.toggle('focus-mode');
     const on = document.body.classList.contains('focus-mode');

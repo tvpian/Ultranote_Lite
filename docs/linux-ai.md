@@ -116,12 +116,17 @@ phone at the secured UltraNote server.
    checked and click **Ask locally**.
 4. Look for **teal** and a source number. Click the source to check the note.
 
-Search is keyword-based. It ranks saved notes, tasks and projects. Each
-request includes the current question and 1–6 selected titles and excerpts
-(up to 3000 characters each). It includes saved page annotations. It does
-not extract PDF text, upload attached files or give the model write tools.
-Each question stands alone. For a follow-up, keep the sources checked,
-change the question and click Ask again. Verify claims against the originals.
+Local search ranks saved notes, tasks, projects, paper metadata, annotations,
+Research Lab records and logs, Reading entries and selectable text in attached
+PDFs. Install Poppler on the UltraNote host for PDF search. See the
+[workspace guide](workspace-guide.md) for filters and example questions.
+The first PDF search may take longer. A saved link supplies the stored
+description and preview. Ask makes no web request to that link.
+
+Each request includes the current question and 1–6 selected titles and excerpts
+(up to 3000 characters each). The model has no write tools. **Ask locally**
+can choose the matches for you. **Find sources** lets you inspect or change
+them first. Each question stands alone. Verify claims against the originals.
 
 If no model appears, restart UltraNote after editing the correct .env.
 If the model is unavailable, run the check again, verify the server is
@@ -132,7 +137,9 @@ changed, save it and reopen Ask UltraNote before retrying.
 
 Set `OPENAI_API_KEY` in the protected server .env and optionally
 `OPENAI_MODEL` (default `gpt-4.1-mini`). Restart the server. Select **OpenAI · cloud**,
-inspect the excerpts, then confirm **Review & send to OpenAI**.
+use **Find sources** to inspect the excerpts, then confirm **Review & send to OpenAI**.
+Cloud mode retains its existing scope of notes (including saved annotations),
+tasks and projects. It excludes the additional Lab, Reading and PDF sources.
 The server uses the Responses API with `store:false`. Your question and
 selected excerpts leave the machine. API billing and applicable data
 retention policies still apply. ChatGPT subscriptions do not cover API

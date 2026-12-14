@@ -2143,6 +2143,7 @@ function markdownToolbarHtml(taId){
   </div>`;
 }
 function bindMarkdownToolbar(textareaId){
+  window.attachWritingTools?.(textareaId);
   document.querySelectorAll(`.md-tb-btn[data-ta='${textareaId}']`).forEach(btn=>{
     btn.onclick = e=>{
       e.preventDefault();
@@ -2257,7 +2258,7 @@ const sections = [
   {id:"ask", label:"Ask UltraNote"},
   {id:"projects", label:"Projects"},
   {id:"ideas", label:"Ideas"},
-  {id:"links", label:"Links"},
+  {id:"links", label:"Reading"},
   {id:"map", label:"Map"},
   {id:"people", label:"People"},
   {id:"notebooks", label:"Notebooks"},
@@ -3839,12 +3840,13 @@ function renderToday(){
       <div class='card'>
         <strong>Create Daily for ${key}</strong>
         <div class='muted' style='margin-top:4px;font-size:12px;'>Not yet in vault. Editing below won't save until you click Create.</div>
-        <div style='margin-top:8px;'><textarea id='dailyNewContent' style='min-height:300px;'>${htmlesc(tpl)}</textarea></div>
+        <div style='margin-top:8px;'>${markdownToolbarHtml('dailyNewContent')}<textarea id='dailyNewContent' style='min-height:300px;'>${htmlesc(tpl)}</textarea></div>
         <div class='row' style='margin-top:8px;gap:8px;flex-wrap:wrap;'>
           <button id='createDailyBtn' class='btn acc'>Create & Save</button>
         </div>
         <div class='muted' style='margin-top:6px;font-size:11px;'>Unfinished tasks stay on their original day.</div>
       </div>`;
+    bindMarkdownToolbar('dailyNewContent');
     document.getElementById('createDailyBtn').onclick = ()=>{
       const contentVal = document.getElementById('dailyNewContent').value;
       createDailyNoteFor(key, contentVal);
@@ -4082,7 +4084,7 @@ function renderToday(){
         // lets that re-focus win so the toolbar keeps working instead of
         // the textarea getting yanked away mid-click.
         setTimeout(() => {
-          if(document.activeElement !== dailyContent){
+          if(document.activeElement !== dailyContent&&!dailyToolbarRowEl?.contains(document.activeElement)){
             doSaveDaily();
             applyDailyMode('preview');
           }
@@ -4958,7 +4960,7 @@ function _extractSection(content, heading) {
 function _extractCollaborators(labBody) {
   const wiki = _extractWikilinks(labBody);
   if (wiki.length) return wiki;
-  const m = labBody.match(/-\s*Frequent collaborators:\s*(.*)/i);
+  const m = labBody.match(/-\s*Frequent collaborators:[ \t]*(.*)/i);
   if (!m || !m[1].trim()) return [];
   return m[1].split(/[,;]/).map(s => s.replace(/\*\*/g, '').trim()).filter(Boolean);
 }
@@ -4984,7 +4986,7 @@ function _extractOnlineLinks(onlineBody) {
   const out = {};
   Object.keys(labels).forEach(key => {
     const escLabel = labels[key].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\//g, '\\/');
-    const re = new RegExp('^\\s*[-*]\\s*' + escLabel + ':\\s*(.*)$', 'mi');
+    const re = new RegExp('^\\s*[-*]\\s*' + escLabel + ':[ \\t]*(.*)$', 'mi');
     const m = (onlineBody || '').match(re);
     if (!m) return;
     const line = m[1];
@@ -5055,7 +5057,7 @@ function _parsePerson(note) {
 function _setField(content, key, value) {
   const escKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp('^(\\*\\*' + escKey + ':\\*\\*)[ \\t]*.*$', 'm');
-  return re.test(content) ? content.replace(re, '$1 ' + value) : content;
+  return re.test(content) ? content.replace(re, (_,prefix)=>prefix+' '+value) : content;
 }
 
 // Module-scoped UI state for the People view.
@@ -5063,198 +5065,129 @@ let _peopleFilters = { q: '', role: '', topic: '', metOnly: false, starOnly: fal
 
 function renderPeople() {
   const nbId = _peopleNotebookId();
-  if (!nbId) {
-    content.innerHTML = `
-      <div class="card">
-        <strong>People notebook is missing.</strong>
-        <div class="muted" style="margin-top:6px;">Run <code>node scripts/scaffold_people.js</code> from the repo to set it up.</div>
-      </div>`;
-    return;
+  const e=htmlesc;
+  const f=_peopleFilters;
+  const personNotes=new Map((db.notes||[]).filter(n=>nbId&&n.notebookId===nbId&&!n.deletedAt&&n.title!=='👥 People — Index').map(n=>[n.id,n]));
+  const allPersonNotes=[...personNotes.values()];
+  const people=allPersonNotes.map(_parsePerson);
+  const indexNote=db.notes.find(n=>nbId&&n.notebookId===nbId&&!n.deletedAt&&n.title==='👥 People — Index');
+  const distinct=items=>[...new Set(items)].sort();
+  const topics=distinct(people.flatMap(p=>p.topics)),roles=distinct(people.map(p=>p.bucket));
+  const options=(list,value)=>list.map(s=>`<option value="${e(s)}" ${value===s?'selected':''}>${e(s)}</option>`).join('');
+  function notebook(){
+    const existing=_peopleNotebookId();
+    if(existing) return existing;
+    const id=uid();
+    (db.notebooks??=[]).push({id,name:'People',emoji:'👥',createdAt:nowISO(),updatedAt:nowISO()});
+    return id;
   }
-
-  const allPersonNotes = (db.notes || []).filter(n =>
-    !n.deletedAt && n.notebookId === nbId && n.title !== '👥 People — Index'
-  );
-  const people = allPersonNotes.map(_parsePerson);
-
-  // Aggregate filter chip data.
-  const allRoles  = Array.from(new Set(people.map(p => p.bucket))).sort();
-  const allTopics = Array.from(new Set(people.flatMap(p => p.topics))).sort();
-
-  const f = _peopleFilters;
-  const qLower = f.q.trim().toLowerCase();
-  const filtered = people.filter(p => {
-    if (f.metOnly  && !p.met)  return false;
-    if (f.starOnly && !p.star) return false;
-    if (f.role  && p.bucket !== f.role)         return false;
-    if (f.topic && !p.topics.includes(f.topic)) return false;
-    if (qLower) {
-      const hay = (p.title + ' ' + p.affiliation + ' ' + p.role + ' ' + p.tags.join(' ')).toLowerCase();
-      if (!hay.includes(qLower)) return false;
+  const pending=p=>db.tasks.filter(t=>t.noteId===p.id&&!t.deletedAt&&t.status==='TODO');
+  function profile(p){
+    const initials=p.title.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase();
+    const links=Object.entries({scholar:'Scholar',github:'GitHub',site:'Site',twitter:'X',linkedin:'LinkedIn'})
+      .filter(([k])=>/^https?:\/\//i.test(p.links[k])).map(([k,label])=>`<a href="${e(p.links[k])}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`).join('');
+    const fields=[p.role,p.affiliation,p.location].filter(Boolean).map(_mdInlineToHtml);
+    return `<article class="person" data-ppl-id="${e(p.id)}">
+      <div class="person-heading"><div class="person-avatar" aria-hidden="true">${e(initials)}</div>
+      <div><button data-person="open">${e(p.title)}</button>
+      <small>${fields.join(' · ')||'Add role and affiliation in profile'}</small></div>
+      <button data-person="Star" aria-label="Star ${e(p.title)}" aria-pressed="${p.star}">${p.star?'★':'☆'}</button></div>
+      ${p.unverified?'<small class="person-warning">Contains unverified leads</small>':''}
+      ${p.current?`<details class="person-current"><summary>Current work</summary>${e(p.current)}</details>`:''}
+      <div class="person-topics">${p.topics.map(t=>`<button data-topic-name="${e(t)}">${e(t.replace(/^🗺️\s*Topic Map — /,''))}</button>`).join('')}
+      ${p.tags.map(t=>`<span>#${e(t)}</span>`).join('')}</div>
+      ${p.collaborators.length?`<details><summary>${p.collaborators.length} collaborators</summary>${e(p.collaborators.join(', '))}</details>`:''}
+      <div class="person-links">${links}</div>
+      ${pending(p).map(t=>`<button class="person-task" data-followup-id="${e(t.id)}">${e(t.due||'Open')} · ${e(LinkLabels.plain(t.title))}</button>`).join('')}
+      <div class="rv-buttons"><button class="btn" data-person="Met" aria-pressed="${p.met}">${p.met?'Met ✓':'Mark met'}</button>
+      <button class="btn" data-person="task">Follow up</button><button class="btn" data-person="watch">Radar</button>
+      <button class="btn" data-person="ask">Ask</button></div></article>`;
+  }
+  content.innerHTML=`<section class="studio directory">
+    <div class="work-row"><h2>People</h2>${indexNote?'<button class="btn" id="pplOpenIndex">Index</button>':''}
+    <button class="btn" id="pplTogglePaste">Paste profile</button><button class="btn acc" id="pplNew">Add person</button></div>
+    <div id="pplQuick" hidden class="rv-box"><div class="work-row">
+      <input id="pplNewName" placeholder="Name" aria-label="Name"><input id="pplNewRole" placeholder="Role" aria-label="Role">
+      <input id="pplNewAffil" placeholder="Affiliation" aria-label="Affiliation">
+      <input id="pplNewTags" placeholder="Tags separated by spaces" aria-label="Tags"><button id="pplAdd" class="btn acc">Save person</button></div></div>
+    <div id="pplPasteWrap" style="display:none" class="rv-box">
+      <textarea id="pplPasteInput" rows="6" placeholder="Paste Markdown starting with # Name" aria-label="Profile"></textarea>
+      <button class="btn acc" id="pplPasteCreate">Create profile</button><button class="btn" id="pplPasteCancel">Cancel</button></div>
+    <div class="rv-tabs">
+      <button class="btn" id="pplReset">All ${people.length}</button>
+      <button class="btn" id="pplStar">Starred ${people.filter(p=>p.star).length}</button>
+      <button class="btn" id="pplMet">Met ${people.filter(p=>p.met).length}</button>
+      <button class="btn" id="pplDue">Follow-ups ${people.filter(p=>pending(p).length).length}</button>
+    </div><div class="work-row">
+      <input type="search" id="pplSearch" aria-label="Search people" placeholder="Search names, topics, labs or collaborators" value="${e(f.q)}">
+      <select id="pplRole" data-no-fancy aria-label="Role filter"><option value="">All roles</option>${options(roles,f.role)}</select>
+      <select id="pplTopic" data-no-fancy aria-label="Topic filter"><option value="">All topics</option>${options(topics,f.topic)}</select>
+      <select id="pplView" data-no-fancy aria-label="Group people"><option value="flat">Directory</option><option value="group">By topic</option><option value="role">By role</option></select>
+    </div><small id="pplCount" role="status"></small><div id="profiles"></div></section>`;
+  const $get=id=>document.getElementById(id);
+  const rerender=()=>renderPeople();
+  $get('pplNew').onclick=()=>{
+    const form=$get('pplQuick');
+    form.hidden=!form.hidden;
+    if(!form.hidden) $get('pplNewName').focus();
+  };
+  const switches={pplStar:'starOnly',pplMet:'metOnly',pplDue:'followOnly'};
+  function refresh(){
+    const terms=f.q.trim().toLowerCase().split(/\s+/);
+    const filtered=people.filter(p=>{
+      if((f.metOnly&&!p.met)||(f.starOnly&&!p.star)||(f.followOnly&&!pending(p).length)) return false;
+      if((f.role&&p.bucket!==f.role)||(f.topic&&!p.topics.includes(f.topic))) return false;
+      const hay=[p.title,p.role,p.affiliation,p.location,p.current,...p.tags,...p.topics,...p.collaborators].join(' ').toLowerCase();
+      return terms.every(word=>hay.includes(word));
+    }).sort((a,b)=>Number(b.star)-Number(a.star)||a.title.localeCompare(b.title));
+    for(const [id,flag] of Object.entries(switches)) $get(id).setAttribute('aria-pressed',String(!!f[flag]));
+    $get('pplReset').setAttribute('aria-pressed',String(!f.starOnly&&!f.metOnly&&!f.followOnly&&!f.role&&!f.topic&&!f.q));
+    $get('pplCount').textContent=filtered.length+' of '+people.length+' people';
+    const groups=new Map();
+    for(const p of filtered){
+      const keys=f.view==='group'?(p.topics.length?p.topics:['No topic']):[f.view==='role'?p.bucket:''];
+      for(const k of keys){
+        if(!groups.has(k)) groups.set(k,[]);
+        groups.get(k).push(p);
+      }
     }
-    return true;
-  });
-
-  // Sort within group / overall.
-  filtered.sort((a, b) => {
-    if (a.star !== b.star) return a.star ? -1 : 1;
-    return a.title.localeCompare(b.title);
-  });
-
-  const indexNote = (db.notes || []).find(n => !n.deletedAt && n.notebookId === nbId && n.title === '👥 People — Index');
-
-  const filterBarHTML = `
-    <div class="card">
-      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <strong>👥 People <span class="muted" style="font-weight:normal;">(${filtered.length}/${people.length})</span></strong>
-        <div class="row" style="gap:6px;flex-wrap:wrap;">
-          ${indexNote ? `<button class="btn" id="pplOpenIndex" title="Open the People — Index note">📑 Index</button>` : ''}
-          <button class="btn" id="pplTogglePaste" title="Paste a full dossier (e.g. from an OSINT research skill) and create the person note in one step">📋 Paste full profile</button>
-        </div>
-      </div>
-      <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px;">
-        <input id="pplNewName" type="text" placeholder="Name" style="flex:1;min-width:120px;" />
-        <input id="pplNewRole" type="text" placeholder="Role (optional)" style="flex:1;min-width:120px;" />
-        <input id="pplNewAffil" type="text" placeholder="Affiliation (optional)" style="flex:1;min-width:140px;" />
-        <input id="pplNewTags" type="text" placeholder="tags (space, optional)" style="flex:1;min-width:120px;" />
-        <button class="btn acc" id="pplAdd" title="Add — press Enter in any field to save">➕ Add</button>
-      </div>
-      <div class="muted" style="margin-top:4px;font-size:11px;">Just enter a name to get started — press Enter or click Add. Open the note afterward to fill in the rest of the dossier.</div>
-      <div id="pplPasteWrap" style="display:none;margin-top:10px;">
-        <textarea id="pplPasteInput" placeholder="Paste a full markdown dossier here — starts with '# Name'…" style="width:100%;min-height:140px;background:var(--input-bg);border:1px solid var(--input-border);color:var(--fg);border-radius:8px;padding:8px;box-sizing:border-box;font-family:inherit;font-size:13px;"></textarea>
-        <div class="row" style="margin-top:6px;gap:6px;">
-          <button class="btn acc" id="pplPasteCreate">✅ Create from paste</button>
-          <button class="btn" id="pplPasteCancel">Cancel</button>
-        </div>
-        <div class="muted" style="margin-top:4px;font-size:11px;">The note's title is taken from the first "# Heading" line — the rest is saved as-is, so it lines up with whatever dossier format (e.g. an OSINT research skill) you're pasting from.</div>
-      </div>
-      <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px;">
-        <input id="pplSearch" type="text" placeholder="Search name, org, role, tag…" value="${htmlesc(f.q)}" style="flex:1;min-width:180px;" />
-        <select id="pplRole" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;">
-          <option value="">All roles</option>
-          ${allRoles.map(r => `<option value="${htmlesc(r)}" ${r===f.role?'selected':''}>${htmlesc(r)}</option>`).join('')}
-        </select>
-        <select id="pplTopic" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;">
-          <option value="">All topics</option>
-          ${allTopics.map(t => `<option value="${htmlesc(t)}" ${t===f.topic?'selected':''}>${htmlesc(t)}</option>`).join('')}
-        </select>
-        <label class="row" style="gap:4px;align-items:center;"><input type="checkbox" id="pplStar" ${f.starOnly?'checked':''}/> ⭐ Stars only</label>
-        <label class="row" style="gap:4px;align-items:center;"><input type="checkbox" id="pplMet" ${f.metOnly?'checked':''}/> Met IRL</label>
-        <select id="pplView" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;">
-          <option value="group" ${f.view==='group'?'selected':''}>Grouped by topic</option>
-          <option value="flat"  ${f.view==='flat'?'selected':''}>Flat alphabetical</option>
-          <option value="role"  ${f.view==='role'?'selected':''}>Grouped by role</option>
-        </select>
-      </div>
-    </div>`;
-
-  function rowHTML(p) {
-    const star = p.star ? '⭐ ' : '';
-    const met  = p.met  ? '<span title="Met IRL" style="margin-left:4px;">🤝</span>' : '';
-    const unverified = p.unverified ? '<span title="Contains unverified leads — worth a manual double-check" style="margin-left:4px;color:#d9822b;font-size:9px;vertical-align:super;cursor:help;">●</span>' : '';
-    const tagChips = p.tags.slice(0,4).map(t => `<span class="muted" style="font-size:11px;border:1px solid var(--btn-border);border-radius:10px;padding:1px 6px;margin-right:3px;">${htmlesc(t)}</span>`).join('');
-    const topicChips = p.topics.slice(0,3).map(t => {
-      const short = t.replace(/^🗺️\s*Topic\s*Map\s*[—-]\s*/i, '');
-      return `<span class="muted" style="font-size:11px;border:1px solid var(--btn-border);border-radius:10px;padding:1px 6px;margin-right:3px;">🗺️ ${htmlesc(short)}</span>`;
-    }).join('') + (p.topics.length > 3 ? `<span class="muted" style="font-size:11px;">+${p.topics.length-3}</span>` : '');
-    const collabCount = p.collaborators.length;
-    const currentHTML = p.current ? `<div class="muted" style="margin-top:3px;font-size:11px;">${htmlesc(p.current)}</div>` : '';
-    const linkIcons = [
-      ['scholar','🎓','Google Scholar'], ['github','🐙','GitHub'], ['site','🌐','Personal site'],
-      ['twitter','🐦','X / Twitter'], ['linkedin','💼','LinkedIn'],
-    ].map(([key, icon, label]) => p.links[key]
-      ? `<a href="${htmlesc(p.links[key])}" target="_blank" rel="noopener noreferrer" title="${label}" onclick="event.stopPropagation()" style="margin-right:6px;text-decoration:none;">${icon}</a>`
-      : '').join('');
-    // Tags and the current-work snippet each get their own <details> toggle
-    // (independently expandable) so rows stay compact by default but you can
-    // open just the one you're interested in — click the summary
-    // (stopPropagation'd so it doesn't also fire the row's openNote()
-    // handler) to expand in place. No max-width/truncation once expanded.
-    const tagsDetails = tagChips ? `
-          <details style="margin-top:2px;">
-            <summary onclick="event.stopPropagation()" class="muted" style="cursor:pointer;font-size:11px;list-style:none;">▸ tags</summary>
-            <div style="margin-top:3px;">${tagChips}</div>
-          </details>` : '';
-    const statusDetails = currentHTML ? `
-          <details style="margin-top:2px;">
-            <summary onclick="event.stopPropagation()" class="muted" style="cursor:pointer;font-size:11px;list-style:none;">▸ status</summary>
-            ${currentHTML}
-          </details>` : '';
-    return `
-      <tr data-ppl-id="${p.id}" style="cursor:pointer;border-bottom:1px solid var(--btn-border);">
-        <td style="padding:8px 6px;"><strong>${star}${htmlesc(p.title)}</strong>${met}${unverified}${tagsDetails}${statusDetails}</td>
-        <td style="padding:8px 6px;">${p.role ? _mdInlineToHtml(p.role) : '—'}</td>
-        <td style="padding:8px 6px;">${p.affiliation ? _mdInlineToHtml(p.affiliation) : '—'}</td>
-        <td style="padding:8px 6px;">${topicChips || '<span class="muted">—</span>'}</td>
-        <td style="padding:8px 6px;">${collabCount ? `<span class="muted">${collabCount} linked</span>` : '<span class="muted">—</span>'}</td>
-        <td style="padding:8px 6px;white-space:nowrap;">${linkIcons || '<span class="muted">—</span>'}</td>
-      </tr>`;
+    $get('profiles').innerHTML=[...groups.keys()].sort().map(k=>`${k?'<h3>'+e(k)+'</h3>':''}<div class="people-grid">${groups.get(k).map(profile).join('')}</div>`).join('')||
+      `<div class="rv-box">${people.length?'No matches. Choose All to clear filters.':'Add a person or paste a profile. Use Radar on their card to follow their publications.'}</div>`;
   }
-
-  function tableHTML(rows) {
-    if (!rows.length) return `<div class="muted" style="padding:14px;">No people match the current filters.</div>`;
-    // Wrapped in .table-scroll so narrow (mobile/tablet) viewports get a
-    // horizontally-scrolling table instead of every column being squeezed
-    // down to an unreadable, letter-wrapped sliver (see styles.css).
-    return `
-      <div class="table-scroll">
-      <table style="width:100%;border-collapse:collapse;">
-        <thead>
-          <tr style="text-align:left;border-bottom:2px solid var(--btn-border);">
-            <th style="padding:8px 6px;">Name</th>
-            <th style="padding:8px 6px;">Role</th>
-            <th style="padding:8px 6px;">Affiliation</th>
-            <th style="padding:8px 6px;">Topics</th>
-            <th style="padding:8px 6px;">Collaborators</th>
-            <th style="padding:8px 6px;">Links</th>
-          </tr>
-        </thead>
-        <tbody>${rows.map(rowHTML).join('')}</tbody>
-      </table>
-      </div>`;
-  }
-
-  let bodyHTML = '';
-  if (people.length === 0) {
-    bodyHTML = `
-      <div class="card">
-        <strong>No people yet.</strong>
-        <div class="muted" style="margin-top:6px;">Type a name above and hit Enter to create your first person note. Each note becomes a researcher dossier — affiliation, lab, key papers, topics they work on. Backlinks from your paper notes will accumulate automatically.</div>
-      </div>`;
-  } else if (f.view === 'flat') {
-    bodyHTML = `<div class="card">${tableHTML(filtered)}</div>`;
-  } else {
-    const groupKey = f.view === 'role' ? 'bucket' : 'topic';
-    const groups = {};
-    filtered.forEach(p => {
-      const keys = groupKey === 'topic'
-        ? (p.topics.length ? p.topics : ['(no topic)'])
-        : [p.bucket];
-      keys.forEach(k => { (groups[k] = groups[k] || []).push(p); });
-    });
-    const keysSorted = Object.keys(groups).sort((a, b) => {
-      if (a === '(no topic)') return 1;
-      if (b === '(no topic)') return -1;
-      return a.localeCompare(b);
-    });
-    bodyHTML = keysSorted.map(k => {
-      const label = groupKey === 'topic' ? k.replace(/^🗺️\s*Topic\s*Map\s*[—-]\s*/i, '🗺️ ') : k;
-      return `<div class="card"><strong>${htmlesc(label)} <span class="muted" style="font-weight:normal;">(${groups[k].length})</span></strong>${tableHTML(groups[k])}</div>`;
-    }).join('');
-  }
-
-  content.innerHTML = filterBarHTML + bodyHTML;
-
-  // --- Wire interactions ---
-  const $get = id => document.getElementById(id);
-  const rerender = () => renderPeople();
-
-  $get('pplSearch').addEventListener('input', e => { _peopleFilters.q = e.target.value; clearTimeout(window._pplDebounce); window._pplDebounce = setTimeout(rerender, 180); });
-  $get('pplRole').onchange  = e => { _peopleFilters.role  = e.target.value; rerender(); };
-  $get('pplTopic').onchange = e => { _peopleFilters.topic = e.target.value; rerender(); };
-  $get('pplStar').onchange  = e => { _peopleFilters.starOnly = e.target.checked; rerender(); };
-  $get('pplMet').onchange   = e => { _peopleFilters.metOnly  = e.target.checked; rerender(); };
-  $get('pplView').onchange  = e => { _peopleFilters.view    = e.target.value; rerender(); };
+  $get('pplView').value=f.view;
+  for(const [id,flag] of Object.entries(switches)) $get(id).onclick=()=>{f[flag]=!f[flag];refresh();};
+  $get('pplReset').onclick=()=>{
+    f.q=f.role=f.topic='';f.starOnly=f.metOnly=f.followOnly=false;
+    $get('pplSearch').value=$get('pplRole').value=$get('pplTopic').value='';refresh();
+  };
+  $get('pplSearch').oninput=ev=>{f.q=ev.target.value;refresh();};
+  for(const key of ['Role','Topic','View']) $get('ppl'+key).onchange=ev=>{f[key.toLowerCase()]=ev.target.value;refresh();};
+  $get('profiles').onclick=async event=>{
+    const b=event.target.closest('button');
+    if(!b) return;
+    const id=b.closest('[data-ppl-id]').dataset.pplId;
+    const note=personNotes.get(id),p=people.find(x=>x.id===id),action=b.dataset.person;
+    if(b.dataset.followupId) return openTaskModal(b.dataset.followupId);
+    if(b.dataset.topicName){$get('pplTopic').value=f.topic=b.dataset.topicName;return refresh();}
+    if(action==='open') return openNote(id);
+    if(action==='watch') return ResearchRadar.followPerson(p.title);
+    if(action==='ask') return Ask.start(['notes:'+id]);
+    if(action==='task'){
+      const title=await showPrompt('Follow-up task','Follow up with '+p.title,'Add to Today','Cancel');
+      if(!title?.trim()) return;
+      createTask({title:title.trim(),noteId:id,due:todayKey(),tags:['follow-up']});
+      renderNav();refresh();return;
+    }
+    if(action==='Met'||action==='Star'){
+      const value=p[action.toLowerCase()]?'no':'yes';
+      const body=note.content||'';
+      const re=new RegExp('^(\\*\\*'+action+':\\*\\*)[ \\t]*.*$','mi');
+      const next=re.test(body)?body.replace(re,'$1 '+value):body+'\n\n**'+action+':** '+value;
+      updateNote(id,{content:next});
+      Object.assign(p,_parsePerson(note));refresh();
+    }
+  };
+  refresh();
 
   $get('pplAdd').onclick = () => {
     const nameEl = $get('pplNewName');
@@ -5268,8 +5201,8 @@ function renderPeople() {
     const tagsRaw = ($get('pplNewTags').value || '').split(/\s+/).map(t => t.startsWith('#') ? t.slice(1) : t).filter(Boolean);
 
     const tpl = (db.templates || []).find(t => !t.deletedAt && t.id === 'tpl_person');
-    let body = tpl ? tpl.content : '# [Name]\n\n**Role:** \n**Affiliation:** \n**Tags:** \n';
-    body = body.replace(/^#\s*\[Name\]\s*$/m, '# ' + name);
+    let body = tpl ? tpl.content : '# [Name]\n\n**Role:** \n**Affiliation:** \n**Location:** \n**Tags:** \n**Met:** no\n**Star:** no\n\n## Topics\n- \n\n## Currently working on\n- \n\n## Lab / team\n- Frequent collaborators: \n\n## Online\n- Scholar: \n- GitHub: \n- Site: \n- X / Twitter: \n- LinkedIn: \n';
+    body = body.replace(/^#\s*\[Name\][ \t]*$/m, ()=>'# ' + name);
     body = _setField(body, 'Role', role);
     body = _setField(body, 'Affiliation', affiliation);
     if (tagsRaw.length) body = _setField(body, 'Tags', tagsRaw.join(', '));
@@ -5279,7 +5212,7 @@ function renderPeople() {
       title: name,
       content: body,
       tags: ['person'],
-      notebookId: nbId,
+      notebookId: notebook(),
       type: 'page',
       pinned: false,
       projectId: null,
@@ -5298,7 +5231,7 @@ function renderPeople() {
     $get('pplNewRole').value = '';
     $get('pplNewAffil').value = '';
     $get('pplNewTags').value = '';
-    rerender();
+    $get('pplReset').click();rerender();
     showQuickToast(`✅ Added ${name}`);
   };
   ['pplNewName', 'pplNewRole', 'pplNewAffil', 'pplNewTags'].forEach(id => {
@@ -5335,7 +5268,7 @@ function renderPeople() {
       title: name,
       content: raw,
       tags: ['person'],
-      notebookId: nbId,
+      notebookId: notebook(),
       type: 'page',
       pinned: false,
       projectId: null,
@@ -5360,10 +5293,6 @@ function renderPeople() {
     if (ix) ix.onclick = () => { openNote(indexNote.id); };
   }
 
-  // Row click → open the person note.
-  content.querySelectorAll('tr[data-ppl-id]').forEach(tr => {
-    tr.onclick = () => { openNote(tr.dataset.pplId); };
-  });
 }
 
 function renderIdeas(){
@@ -5449,79 +5378,31 @@ function openProjectContext(projectId){
   if(btn) btn.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
-function renderReview(){
-  // TRIAL (Option 2): treat each completed virtual recurring occurrence
-  // (m.completions[dateKey] === true) as a DONE task for analytics purposes.
-  // We also add it to activeTasks so percentages stay <= 100%.
-  const virtualDone = [];
-  (db.monthly || []).forEach(m => {
-    if(m.deletedAt) return;
-    const comp = m.completions || {};
-    Object.keys(comp).forEach(dk => {
-      if(comp[dk] !== true) return;
-      virtualDone.push({
-        id: 'rec:' + m.id + ':' + dk,
-        title: m.title,
-        status: 'DONE',
-        priority: 'medium',
-        completedAt: dk + 'T12:00:00.000Z',
-        updatedAt: m.updatedAt || nowISO(),
-        createdAt: m.createdAt || nowISO(),
-        noteId: null,
-        projectId: null,
-        _virtualRecurring: true,
-        _monthlyId: m.id,
-      });
-    });
-  });
-  // Exclude deleted tasks from analytics
-  const done = [...virtualDone, ...db.tasks.filter(t=> t.status==='DONE' && !t.deletedAt)];
-  // For the Completed Tasks LIST + count we show only real tasks. Recurring
-  // habit completions are visualized in the Habit Streaks grid instead — mixing
-  // them into the list was confusing (and Clear History couldn't touch them).
-  const realDone = db.tasks.filter(t => t.status==='DONE' && !t.deletedAt);
-  const activeTasks = [...virtualDone, ...db.tasks.filter(t=> t.status!=='BACKLOG' && t.status!=='DROPPED' && !t.deletedAt)];
-  const total = activeTasks.length;
-  const pct = total? Math.round(done.length/total*100) : 0;
-  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate()-7);
-  const weekTasks = done.filter(t=> t.completedAt && new Date(t.completedAt) > weekAgo);
-  const weekNotes = db.notes.filter(n=> new Date(n.createdAt) > weekAgo);
+function reopenReviewedTask(id){
+    const task = db.tasks.find(t => t.id === id);
+    if(task){
+      // Only reassign noteId if the task's original note is gone/deleted,
+      // or if the task has no noteId at all (orphaned / project task).
+      // Preserving the original noteId prevents today's task list from changing
+      // when a task completed from a past note is restored.
+      const originalNote = task.noteId ? db.notes.find(n => n.id === task.noteId && !n.deletedAt) : null;
+      if(!originalNote && !task.projectId){
+        // Original note is gone — park the task on today's daily note
+        const key = todayKey();
+        let todayNote = db.notes.find(n => n.type === 'daily' && n.dateIndex === key && !n.deletedAt);
+        if(!todayNote) todayNote = createDailyNoteFor(key);
+        task.noteId = todayNote.id;
+      }
+      // Stamp updatedAt so the noteId change wins any pending server merge
+      task.updatedAt = nowISO();
+    }
+    setTaskStatus(id,'TODO');renderNav();
+    renderReview();
 
-  // --- Enhanced analytics computations ---
-  // Tasks completed today
-  const todayStr = todayKey();
-  const completedToday = done.filter(t=> t.completedAt && t.completedAt.slice(0,10) === todayStr).length;
-  // Priority breakdown of pending tasks
-  const pendingTasks = db.tasks.filter(t=> t.status==='TODO' && !t.deletedAt);
-  const priHigh = pendingTasks.filter(t=> t.priority==='high').length;
-  const priMed  = pendingTasks.filter(t=> t.priority==='medium').length;
-  const priLow  = pendingTasks.filter(t=> t.priority==='low').length;
-  // Overdue tasks (due date in the past, still TODO)
-  const nowDate = new Date(); nowDate.setHours(0,0,0,0);
-  const overdue = pendingTasks.filter(t=> t.due && new Date(t.due) < nowDate).length;
-  // Most productive day of the week (based on all-time completions)
-  const dayCounts = [0,0,0,0,0,0,0];
-  done.forEach(t=>{ if(t.completedAt){ dayCounts[new Date(t.completedAt).getDay()]++; } });
-  const maxDayCount = Math.max(...dayCounts);
-  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const bestDay = maxDayCount > 0 ? dayNames[dayCounts.indexOf(maxDayCount)] : null;
-  // Active streak: consecutive days with at least 1 task completed (going back from today)
-  let streak = 0;
-  for(let i=0; i<365; i++){
-    const d = new Date(); d.setDate(d.getDate()-i);
-    const dk = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    if(done.some(t=> t.completedAt && t.completedAt.slice(0,10)===dk)) streak++;
-    else if(i > 0) break; // today with 0 completions is ok, break on any other miss
-  }
-  // Week-over-week: compare this week vs last week completions
-  const twoWeeksAgo = new Date(); twoWeeksAgo.setDate(twoWeeksAgo.getDate()-14);
-  const lastWeekTasks = done.filter(t=> t.completedAt && new Date(t.completedAt) > twoWeeksAgo && new Date(t.completedAt) <= weekAgo).length;
-  const weekDelta = weekTasks.length - lastWeekTasks;
-  const weekDeltaStr = weekDelta > 0 ? `+${weekDelta} vs last week` : weekDelta < 0 ? `${weekDelta} vs last week` : `same as last week`;
-  const weekDeltaColor = weekDelta > 0 ? '#4caf9e' : weekDelta < 0 ? '#ff6b6b' : 'var(--muted)';
-  // Most productive project (most tasks completed)
-  const projCompletions = db.projects.map(p=>({ name: p.name, count: done.filter(t=>t.projectId===p.id).length })).filter(p=>p.count>0).sort((a,b)=>b.count-a.count);
-  const topProject = projCompletions[0] || null;
+}
+function renderReview(){
+  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate()-7);
+  const realDone = db.tasks.filter(t=>t.status==='DONE' && !t.deletedAt);
   // Progress bar helper
   const pbar = (val, max, color='#8b6dff') => `<div style="background:var(--btn-bg);border-radius:4px;height:6px;flex:1;min-width:60px;"><div style="background:${color};width:${max?Math.round(val/max*100):0}%;height:100%;border-radius:4px;"></div></div>`;
   const projectStats = db.projects.filter(p=>!p.deletedAt).map(p=>{
@@ -5535,58 +5416,6 @@ function renderReview(){
   const _recurringTitles = _allRecurringTitles();
   const pendingAll = db.tasks.filter(t=> t.status==='TODO' && t.status!=='BACKLOG' && t.status!=='DROPPED' && !t.deletedAt && !isUndivergedRecurringTask(t, _recurringTitles));
   const backlogAll = db.tasks.filter(t=> t.status==='BACKLOG' && !t.deletedAt);
-  const pPriority = {high:3,medium:2,low:1};
-  pendingAll.sort((a,b)=> (pPriority[b.priority]||2)-(pPriority[a.priority]||2));
-  backlogAll.sort((a,b)=> (pPriority[b.priority]||2)-(pPriority[a.priority]||2));
-
-  // Upcoming tasks: tasks with a due date within next 7 days and still pending (TODO)
-  const today = new Date();
-  const in7 = new Date(); in7.setDate(today.getDate()+7);
-  const upcoming = db.tasks.filter(t => t.status==='TODO' && t.due && !t.deletedAt && !isUndivergedRecurringTask(t, _recurringTitles) && new Date(t.due) >= today && new Date(t.due) <= in7);
-  upcoming.sort((a,b)=> new Date(a.due) - new Date(b.due));
-
-  // Precompute HTML for completed tasks history. Sort by completion date (latest first).
-  // Use realDone only — recurring habit completions live in the Habit Streaks grid.
-  const completedHtml = realDone.length ? realDone.slice().sort((a,b)=>{
-    // Use completedAt first, fallback to updatedAt or createdAt
-    const aDate = a.completedAt || a.updatedAt || a.createdAt;
-    const bDate = b.completedAt || b.updatedAt || b.createdAt;
-    return (new Date(bDate)) - (new Date(aDate));
-  }).map(t=>{
-    const proj = t.projectId ? db.projects.find(p=> p.id === t.projectId) : null;
-    const note = t.noteId ? db.notes.find(n=> n.id === t.noteId) : null;
-    const ctx = proj ? `<span class='pill'>${htmlesc(proj.name)}</span>` : (note && note.type === 'daily' ? `<span class='pill'>${note.dateIndex}</span>` : '');
-    const dateStr = t.completedAt ? new Date(t.completedAt).toLocaleDateString() : '';
-    const goTarget = proj ? `data-open-project='${proj.id}'` : (note ? `data-open='${note.id}'` : '');
-    const goBtn = goTarget ? `<button class='btn' ${goTarget} style='font-size:11px;' title='Go to context'>Go →</button>` : '';
-    return `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;'>
-      <span style='flex:1;min-width:0;word-break:break-word;'>${LinkLabels.html(t.title)} ${ctx} <span class='pill'>${dateStr}</span></span>
-      <div class='row' style='gap:4px;flex-shrink:0;'>
-        <button class='btn' data-view-task='${t.id}' style='font-size:11px;'>View</button>
-        ${goBtn}
-        <button class='btn' data-restore='${t.id}' style='font-size:11px;'>Restore</button>
-      </div>
-    </div>`;
-  }).join('') : '<div class="muted">No completed tasks</div>';
-
-  // Helper to build a task row for Pending/Backlog/Upcoming sections
-  function taskRow(t, extraBtns='', style=''){
-    const proj = t.projectId ? db.projects.find(p=>p.id===t.projectId) : null;
-    const note = t.noteId ? db.notes.find(n=>n.id===t.noteId) : null;
-    const label = LinkLabels.html(t.title);
-    const ctx = proj ? `<span class='pill'>${htmlesc(proj.name)}</span>` : (note && note.type==='daily' ? `<span class='pill'>${note.dateIndex}</span>` : '');
-    const goTarget = proj ? `data-open-project='${proj.id}'` : (note ? `data-open='${note.id}'` : '');
-    const goBtn = goTarget ? `<button class='btn' ${goTarget} style='font-size:11px;' title='Go to context'>Go →</button>` : '';
-    return `<div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;'>
-      <span style='flex:1;min-width:0;word-break:break-word;${style}padding-left:6px;'>${label} ${ctx}</span>
-      <div class='row' style='gap:4px;flex-shrink:0;'>
-        <button class='btn' data-view-task='${t.id}' style='font-size:11px;'>View</button>
-        ${goBtn}
-        ${extraBtns}
-      </div>
-    </div>`;
-  }
-
   // Helper to build a trash item row with wrapping text
   function trashTaskRow(t){
     const proj = t.projectId ? db.projects.find(p=>p.id===t.projectId) : null;
@@ -5784,6 +5613,7 @@ function renderReview(){
       }).join('')}
     </div>` : '<div class="muted" style="font-size:12px;margin-top:8px;">No notebooks yet.</div>';
 
+  function cleanup(){
   // --- Duplicate tasks computation ---
   const dupGroups = findDuplicateTaskGroups(0.75);
   function buildDupGroupHtml(groups){
@@ -5811,153 +5641,13 @@ function renderReview(){
   }
   const dupHtml = buildDupGroupHtml(dupGroups);
 
-  content.innerHTML = `
-    <div class="review">
-    <div class="grid-2">
-      <details class="card" open>
-        <summary style="cursor:pointer;list-style:none;"><strong>📊 Analytics</strong></summary>
-        <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
-
-          <div style="display:flex;align-items:center;gap:10px;">
-            ${pbar(done.length, total||1, '#4caf9e')}
-            <span style="font-size:12px;white-space:nowrap;">${done.length}/${total||0} done (${pct}%)</span>
-          </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div style="background:var(--btn-bg);border-radius:8px;padding:8px 10px;">
-              <div style="font-size:20px;font-weight:700;color:#8b6dff;">${completedToday}</div>
-              <div style="font-size:11px;color:var(--muted);">done today</div>
-            </div>
-            <div style="background:var(--btn-bg);border-radius:8px;padding:8px 10px;">
-              <div style="font-size:20px;font-weight:700;color:${weekDeltaColor};">${weekTasks.length}</div>
-              <div style="font-size:11px;color:var(--muted);">this week <span style="color:${weekDeltaColor};font-size:10px;">(${weekDeltaStr})</span></div>
-            </div>
-            <div style="background:var(--btn-bg);border-radius:8px;padding:8px 10px;">
-              <div style="font-size:20px;font-weight:700;color:${overdue>0?'#ff6b6b':'#4caf9e'};">${overdue}</div>
-              <div style="font-size:11px;color:var(--muted);">overdue</div>
-            </div>
-            <div style="background:var(--btn-bg);border-radius:8px;padding:8px 10px;">
-              <div style="font-size:20px;font-weight:700;color:#f0c040;">${streak}</div>
-              <div style="font-size:11px;color:var(--muted);">day streak 🔥</div>
-            </div>
-          </div>
-
-          <div>
-            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Pending by priority</div>
-            <div style="display:flex;flex-direction:column;gap:4px;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:11px;color:#ff6b6b;width:32px;">High</span>${pbar(priHigh, priHigh+priMed+priLow||1,'#ff6b6b')}<span style="font-size:11px;">${priHigh}</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:11px;color:#8b6dff;width:32px;">Med</span>${pbar(priMed, priHigh+priMed+priLow||1,'#8b6dff')}<span style="font-size:11px;">${priMed}</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:11px;color:#64748b;width:32px;">Low</span>${pbar(priLow, priHigh+priMed+priLow||1,'#64748b')}<span style="font-size:11px;">${priLow}</span>
-              </div>
-            </div>
-          </div>
-
-          ${topProject ? `<div style="font-size:12px;color:var(--muted);">🏆 Top project: <strong>${htmlesc(topProject.name)}</strong> (${topProject.count} done)</div>` : ''}
-          ${bestDay ? `<div style="font-size:12px;color:var(--muted);">📅 Most productive: <strong>${bestDay}</strong></div>` : ''}
-          <div style="font-size:12px;color:var(--muted);">📝 Notes this week: ${weekNotes.length}</div>
-        </div>
-      </details>
-      <details class="card" open>
-        <summary style="cursor:pointer;list-style:none;"><strong>🎯 Project Progress</strong></summary>
-        <div class="list" style="margin-top:8px;">
-          ${projectStats.map(s=>`<div class='row' style='justify-content:space-between;align-items:center;'>
-            <span>${htmlesc(s.project.name)}</span>
-            <div class='row' style='gap:6px;align-items:center;'>
-              <span class='muted'>${s.completed}/${s.total} (${s.progress}%)</span>
-              <button class='btn' data-open-project='${s.project.id}' style='font-size:11px;'>View →</button>
-            </div>
-          </div>`).join('') || '<div class="muted">No project tasks yet</div>'}
-        </div>
-      </details>
-    </div>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>🔥 Habit Streaks — ${new Date(_hYear, _hMonth).toLocaleString('default',{month:'long'})} ${_hYear}</strong></summary>
-      ${habitGridHtml}
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>🔬 Research Pulse</strong></summary>
-      ${researchHtml}
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>📓 Notebook Activity (${_aliveNbs.length})</strong></summary>
-      ${notebookHtml}
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>📅 Upcoming Tasks (${upcoming.length})</strong></summary>
-      <div class="list" style="margin-top:8px;max-height:240px;overflow:auto;">
-  ${upcoming.map(t=>{
-          const proj = t.projectId ? db.projects.find(p=>p.id===t.projectId) : null;
-          const note = t.noteId ? db.notes.find(n=>n.id===t.noteId) : null;
-          const colors = { high: '#ff6b6b', medium: '#8b6dff', low: '#64748b' };
-          const col = colors[t.priority || 'medium'];
-          const dueStr = t.due ? formatDateString(t.due) : '';
-          const ctx = proj ? `<span class='pill'>${htmlesc(proj.name)}</span>` : (note && note.type==='daily' ? `<span class='pill'>${note.dateIndex}</span>` : '');
-          const goTarget = proj ? `data-open-project='${proj.id}'` : (note ? `data-open='${note.id}'` : '');
-          const goBtn = goTarget ? `<button class='btn' ${goTarget} style='font-size:11px;' title='Go to context'>Go →</button>` : '';
-          return `<div class='row' style='justify-content:space-between;align-items:center;'>
-            <span style='border-left:3px solid ${col};padding-left:6px;'>${LinkLabels.html(t.title)} ${ctx} <span class='pill'>${dueStr}</span></span>
-            <div class='row' style='gap:4px;'>
-              <button class='btn' data-view-task='${t.id}' style='font-size:11px;'>View</button>
-              ${goBtn}
-              <button class='btn' data-done='${t.id}' style='font-size:11px;'>✓ Done</button>
-            </div>
-          </div>`;
-        }).join('') || '<div class="muted">No upcoming tasks</div>'}
-      </div>
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>🕒 Pending Tasks (${pendingAll.length})</strong></summary>
-      <div class="list" style="margin-top:8px;max-height:240px;overflow:auto;">
-        ${pendingAll.map(t=>{
-          const colors={high:'#ff6b6b',medium:'#8b6dff',low:'#64748b'};
-          const extraBtns = `<button class='btn' data-done='${t.id}' style='font-size:11px;'>✓ Done</button>`;
-          return taskRow(t, extraBtns, `border-left:3px solid ${colors[t.priority||'medium']};`);
-        }).join('') || '<div class="muted">No pending tasks</div>'}
-      </div>
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>📦 Backlog Tasks (${backlogAll.length})</strong></summary>
-      <div class="list" style="margin-top:8px;max-height:240px;overflow:auto;">
-        ${backlogAll.map(t=>{
-          const extraBtns = `<button class='btn' data-restore='${t.id}' style='font-size:11px;'>Restore</button>`;
-          return taskRow(t, extraBtns, 'color:var(--muted);');
-        }).join('') || '<div class="muted">No backlog tasks</div>'}
-      </div>
-    </details>
-    <details class="card">
+  return `    <details class="card">
       <summary style="cursor:pointer;list-style:none;"><strong>🔍 Duplicate Tasks (${dupGroups.length} group${dupGroups.length!==1?'s':''})</strong></summary>
       <div style="margin-top:8px;">${dupHtml}</div>
     </details>
-    <!-- Completed tasks history (real tasks only — recurring habit completions live in the Habit Streaks grid) -->
-    <details class="card">
-      <summary style="cursor:pointer;list-style:none;">
-        <div class="row" style="justify-content:space-between;align-items:center;">
-          <strong>✅ Completed Tasks (${realDone.length})</strong>
-          <button id="clearCompleted" class="btn" style="font-size:12px;">Clear History</button>
-        </div>
-      </summary>
-      <div class="list" style="margin-top:8px;max-height:240px;overflow:auto;">
-        ${completedHtml}
-      </div>
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>📅 Recent Daily Logs</strong></summary>
-      <div class="list" style="margin-top:8px;">${db.notes.filter(n=>n.type==='daily' && !n.deletedAt).slice(-7).reverse().map(n=> `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'><span style='word-break:break-word;flex:1;min-width:0;'>${htmlesc(n.title)}</span><button class='btn' data-open='${n.id}' style='font-size:11px;flex-shrink:0;'>View →</button></div>`).join('')}</div>
-    </details>
-    <details class="card" open>
-      <summary style="cursor:pointer;list-style:none;"><strong>🏷️ Tag Cloud</strong></summary>
-  <div style="margin-top:8px;">${getAllTags().map(tag=>{
-        const noteCount = db.notes.filter(n=> (n.tags||[]).includes(tag)).length;
-        const linkCount = db.links ? db.links.filter(l=> !l.deletedAt && (l.tags||[]).includes(tag)).length : 0;
-        const count = noteCount + linkCount;
-        return `<button class='pill' data-tag='${tag}' style='cursor:pointer;margin:2px;'>#${htmlesc(tag)} (${count})</button>`;
-      }).join('') || '<div class="muted">No tags yet</div>'}</div>
-    </details>
+
+    <section class="rv-box rv-head">Completed tasks · ${realDone.length}
+    <button id="clearCompleted" class="btn">Clear history</button></section>
     <!-- Trash section — pinned to the very bottom -->
     <details class="card">
       <summary style="cursor:pointer;list-style:none;">
@@ -5973,47 +5663,24 @@ function renderReview(){
   ${(getTrashedTasks().length + getTrashedNotes().length + getTrashedLinks().length) === 0 ? '<div class="muted" style="text-align:center;padding:12px;">Trash is empty</div>' : ''}
       </div>
     </details>
-    </div>`;
-  content.querySelectorAll('[data-open]').forEach(b=> b.onclick=()=> openNote(b.dataset.open));
-  content.querySelectorAll('[data-open-note]').forEach(b=> b.onclick=()=> openNote(b.dataset.openNote));
-  content.querySelectorAll('[data-view-task]').forEach(b=> b.onclick=()=> openTaskModal(b.dataset.viewTask));
-  content.querySelectorAll('[data-open-task]').forEach(b=> b.onclick=()=> openTaskContext(b.dataset.openTask));
-  content.querySelectorAll('[data-open-project]').forEach(b=> b.onclick=()=> openProjectContext(b.dataset.openProject));
+`;
+  }
+  const logs=`${db.notes.filter(n=>n.type==='daily' && !n.deletedAt).slice(-7).reverse().map(n=> `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'><span style='word-break:break-word;flex:1;min-width:0;'>${htmlesc(n.title)}</span><button class='btn' data-open='${n.id}' style='font-size:11px;flex-shrink:0;'>View →</button></div>`).join('')}`;
+  const tags=`${getAllTags().map(tag=>{
+        const noteCount = db.notes.filter(n=> !n.deletedAt && (n.tags||[]).includes(tag)).length;
+        const linkCount = db.links ? db.links.filter(l=> !l.deletedAt && (l.tags||[]).includes(tag)).length : 0;
+        const count = noteCount + linkCount + db.tasks.filter(t=>!t.deletedAt&&t.tags?.includes(tag)).length;
+        return `<button class='pill' data-tag='${htmlesc(tag)}' style='cursor:pointer;margin:2px;'>#${htmlesc(tag)} (${count})</button>`;
+      }).join('') || '<div class="muted">No tags yet</div>'}`;
+  Review.draw({pending:pendingAll,backlog:backlogAll,history:realDone,projects:projectStats,
+    habits:habitGridHtml,research:researchHtml,notebooks:notebookHtml,logs,tags,cleanup});
   content.querySelectorAll('[data-goto-research]').forEach(b=> b.onclick=()=>{ _navPush(); route='research'; render(); });
   content.querySelectorAll('[data-open-nb]').forEach(b=> b.onclick=()=>openNotebookContext(b.dataset.openNb));
-  content.querySelectorAll('[data-done]').forEach(b=> b.onclick=()=>{ setTaskStatus(b.dataset.done,'DONE'); renderReview(); });
-  // Virtual recurring undo (Option 2 trial)
-  content.querySelectorAll('[data-rec-uncomplete]').forEach(b=> b.onclick=()=>{
-    setRecurringCompletion(b.dataset.recUncomplete, b.dataset.recDate, false);
-    renderReview();
-  });
   // Duplicate task remove handlers
   content.querySelectorAll('[data-dup-del]').forEach(b=> b.onclick=()=>{ deleteTask(b.dataset.dupDel); renderReview(); });
   content.querySelectorAll('[data-dup-keep]').forEach(b=> b.onclick=()=>{
     const removeIds = (b.dataset.dupRemove||'').split(',').filter(Boolean);
     removeIds.forEach(id => deleteTask(id));
-    renderReview();
-  });
-  content.querySelectorAll('[data-restore]').forEach(b=> b.onclick=()=>{
-    const id = b.dataset.restore;
-    const task = db.tasks.find(t => t.id === id);
-    if(task){
-      // Only reassign noteId if the task's original note is gone/deleted,
-      // or if the task has no noteId at all (orphaned / project task).
-      // Preserving the original noteId prevents today's task list from changing
-      // when a task completed from a past note is restored.
-      const originalNote = task.noteId ? db.notes.find(n => n.id === task.noteId && !n.deletedAt) : null;
-      if(!originalNote && !task.projectId){
-        // Original note is gone — park the task on today's daily note
-        const key = todayKey();
-        let todayNote = db.notes.find(n => n.type === 'daily' && n.dateIndex === key && !n.deletedAt);
-        if(!todayNote) todayNote = createDailyNoteFor(key);
-        task.noteId = todayNote.id;
-      }
-      // Stamp updatedAt so the noteId change wins any pending server merge
-      task.updatedAt = nowISO();
-    }
-    setTaskStatus(id,'TODO');
     renderReview();
   });
   content.querySelectorAll('[data-tag]').forEach(b=> b.onclick=()=>{ _navPush(); route='vault'; document.getElementById('q').value='#'+b.dataset.tag; render(); });
@@ -6061,7 +5728,7 @@ function renderReview(){
     clearBtn.onclick = async (e) => {
       // Button lives inside a <summary>; prevent the click from toggling the details.
       e.preventDefault(); e.stopPropagation();
-      const ok = await showConfirm('Clear all completed tasks history?', 'Clear', 'Cancel');
+      const ok = await showConfirm('Move all completed tasks to Trash? You can restore them from Cleanup.', 'Clear', 'Cancel');
       if(!ok) return;
       // Soft delete all done tasks that haven't already been deleted (recurring habit completions are not affected).
       db.tasks.filter(t => t.status === 'DONE' && !t.deletedAt).forEach(t => deleteTask(t.id));
@@ -7151,6 +6818,7 @@ function renderMonthly(){
 }
 
 // --- Added: Vault & Links views (previously missing) ---
+const vaultSelected=new Set();
 function renderVault(){
   const query = (document.getElementById('q')?.value || '').trim();
   const tagFilters = (query.match(/#[\w-]+/g)||[]).map(t=>t.slice(1).toLowerCase());
@@ -7164,9 +6832,11 @@ function renderVault(){
   if(tagFilters.length){ notes = notes.filter(n=> tagFilters.every(t=> (n.tags||[]).map(x=>x.toLowerCase()).includes(t))); }
   if(text){ notes = notes.filter(n=> n.title.toLowerCase().includes(text) || (n.content||'').toLowerCase().includes(text)); }
   // NEW: status filter — set by clicking a chip in the toolbar. Persists across re-renders.
+  const matched=notes;
+  const az=window._vaultSortAZ;
   const sFilter = window._vaultStatusFilter || '';
   if(sFilter) notes = notes.filter(n => (n.status || '') === sFilter);
-  notes.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
+  notes.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || (az?(a.title||"").localeCompare(b.title||""):(b.updatedAt||"").localeCompare(a.updatedAt)));
   const pinned = notes.filter(n=> n.pinned);
   const others = notes.filter(n=> !n.pinned);
   // NEW: cross-collection search (links, projects, tasks)
@@ -7180,56 +6850,35 @@ function renderVault(){
       if(tagFilters.length && !tagFilters.every(t=> (l.tags||[]).map(x=>x.toLowerCase()).includes(t))) return false;
       if(text && !((l.title||'').toLowerCase().includes(text) || (l.url||'').toLowerCase().includes(text))) return false;
       return true;
-    }).sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
+    }).sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || (b.updatedAt||"").localeCompare(a.updatedAt));
     // Projects: only text filter (projects have no tags yet)
     if(text && !tagFilters.length){
       projectMatches = db.projects.filter(p=> !p.deletedAt && p.name.toLowerCase().includes(text));
     }
-    // Tasks: only if no tag filters (tasks have no tags); search title
-    // Skip deleted/tombstoned tasks — they may have had their title cleared.
-    if(text && !tagFilters.length){
-      taskMatches = db.tasks.filter(t=> !t.deletedAt && (t.title||'').toLowerCase().includes(text)).slice(0,50); // cap to avoid huge lists
+    if(text||tagFilters.length){
+      taskMatches = db.tasks.filter(t=> !t.deletedAt && tagFilters.every(tag=>t.tags?.some(x=>x.toLowerCase()===tag)) && (t.title||'').toLowerCase().includes(text)).slice(0,50); // cap to avoid huge lists
     }
   }
   const highlight = (s)=>{ if(!text) return htmlesc(s); return htmlesc(s).replace(new RegExp(text.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&'),'ig'), m=>`<mark style='background:#3a2a5a;color:inherit;'>${m}</mark>`); };
   content.innerHTML = `
-    <div class='card'>
-      <div class='row' style='justify-content:space-between;flex-wrap:wrap;gap:8px;'>
-        <strong>🔍 Vault (Global Search)</strong>
-        <div class='muted' style='font-size:12px;'>${notes.length} note result${notes.length!==1?'s':''}${query? ' for "'+htmlesc(query)+'"':''}</div>
+    <section class="studio vault-head">
+      <div class="work-row"><h2>Notes</h2><button id="newNote" class="btn acc">New note</button></div>
+      <div class="work-row">
+        <input aria-label="Filter notes" type="search" id="vaultFilter" placeholder="Search titles, text or #tags" value="${htmlesc(query)}">
+        <select aria-label="Note status" id="vaultStatus" data-no-fancy>
+          ${Object.entries({'':'All statuses',inbox:'Inbox',reading:'Reading',read:'Read',annotated:'Annotated',followup:'Follow up',archive:'Archived'}).map(([k,v])=>
+            `<option value="${k}" ${sFilter===k?'selected':''}>${v} · ${matched.filter(n=>!k||n.status===k).length}</option>`).join('')}
+        </select>
+        <button class="btn" id="sortRecent" aria-pressed="${!az}">Recent</button>
+        <button class="btn" id="sortAZ" aria-pressed="${az}">A–Z</button>
       </div>
-      <div class='row' style='margin-top:8px;gap:8px;flex-wrap:wrap;'>
-        <button id='newNote' class='btn acc' style='font-size:12px;'>New Note</button>
-        <button id='sortRecent' class='btn' style='font-size:12px;'>Recent</button>
-        <button id='sortAZ' class='btn' style='font-size:12px;'>A-Z</button>
-        ${query? `<span class='muted' style='font-size:11px;'>Also searched: ${linkMatches.length} links, ${projectMatches.length} projects, ${taskMatches.length} tasks</span>`:''}
+      <div class="work-row"><small>${notes.length} notes${query?' · '+linkMatches.length+' links · '+projectMatches.length+' projects · '+taskMatches.length+' tasks':''}</small>
+        <button id="vaultAsk" class="btn" disabled>Ask about selected</button><button class="btn" id="vaultClear">Clear</button>
       </div>
-      <div class='row' style='margin-top:8px;gap:6px;flex-wrap:wrap;align-items:center;'>
-        <span class='muted' style='font-size:11px;'>Status:</span>
-        ${[
-          {v:'',          l:'All'},
-          {v:'inbox',     l:'📥 Inbox'},
-          {v:'reading',   l:'📖 Reading'},
-          {v:'read',      l:'✅ Read'},
-          {v:'annotated', l:'✍️ Annotated'},
-          {v:'followup',  l:'🔁 Follow up'},
-          {v:'archive',   l:'🗄️ Archived'},
-        ].map(o => {
-          const count = o.v
-            ? db.notes.filter(n => !n.deletedAt && (n.status||'') === o.v).length
-            : db.notes.filter(n => !n.deletedAt).length;
-          const active = sFilter === o.v;
-          return `<button class='btn${active?' acc':''}' data-status-filter='${o.v}'
-                   style='font-size:11px;padding:3px 9px;'>${o.l} (${count})</button>`;
-        }).join('')}
-      </div>
-      ${tagFilters.length? `<div style='margin-top:8px;'>${tagFilters.map(t=>`<span class='pill'>#${htmlesc(t)}</span>`).join('')}</div>`:''}
-    </div>
-    ${pinned.length? `<div class='card'><strong style='font-size:14px;'>📌 Pinned Notes</strong><div class='list' style='margin-top:8px;'>${pinned.map(n=> noteRow(n,true)).join('')}</div></div>`:''}
-    <div class='card'>
-      <strong style='font-size:14px;'>${pinned.length? 'Other Notes':'Notes'}</strong>
-      <div class='list' style='margin-top:8px;'>${others.map(n=> noteRow(n,false)).join('') || '<div class="muted">No notes</div>'}</div>
-    </div>
+    </section>
+    ${pinned.length?`<h3 class="vault-label">Pinned</h3><div class="vault-grid">${pinned.map(n=>noteRow(n,true)).join('')}</div>`:''}
+    ${others.length?`<h3 class="vault-label">${pinned.length?'Other notes':az?'Alphabetical':'Recently edited'}</h3><div class="vault-grid">${others.map(n=>noteRow(n,false)).join('')}</div>`:pinned.length?'':'<p class="muted">No matching notes</p>'}
+
     ${query && linkMatches.length? `<div class='card'>
       <strong style='font-size:14px;'>🔗 Links (${linkMatches.length})</strong>
       <div class='list' style='margin-top:8px;'>${linkMatches.map(l=>`<div class='card' style='padding:10px;'>
@@ -7262,24 +6911,46 @@ function renderVault(){
       </div>`; }).join('')}</div>
     </div>`:''}`;
   function noteRow(n,isPinned){
-    const preview = (n.content||'').slice(0,140).replace(/\n/g,' ');
-    return `<div class='card' style='padding:10px;'>
-      <div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
-        <span style='cursor:pointer;word-break:break-word;flex:1;min-width:0;' data-open='${n.id}'>${highlight(n.title)}${n.type==='daily'?` <span class='pill'>${n.dateIndex||''}</span>`:''}${n.type==='idea'?` <span class='pill'>idea</span>`:''}${statusBadge(n.status)}</span>
-        <div class='row' style='gap:6px;flex-shrink:0;'>
-          <button class='btn' data-pin='${n.id}' style='font-size:11px;'>${isPinned?'Unpin':'Pin'}</button>
-          <button class='btn' data-open='${n.id}' style='font-size:11px;'>Open</button>
-          <button class='btn' data-del='${n.id}' style='font-size:11px;'>✕</button>
-        </div>
+    const preview=(n.content||'').replace(/data:[^\s,]+;base64,[a-z0-9+/=]+/gi,'[attachment]').slice(0,220).replace(/^#+\s*/gm,'').replace(/\s+/g,' ').trim();
+    const id=htmlesc(n.id);
+    return `<article class="rv-box vault-note">
+      <div class="rv-head"><input aria-label="Select ${htmlesc(n.title)}" type="checkbox" data-choose="${id}" ${vaultSelected.has(n.id)?'checked':''}>
+        <small>${htmlesc([n.type==='daily'?'Daily':n.type==='idea'?'Idea':n.type==='page'?'Page':'Note',n.dateIndex||(n.updatedAt||'').slice(0,10)].filter(Boolean).join(' · '))}</small>${statusBadge(n.status)}
       </div>
-      ${preview?`<div class='muted' style='margin-top:4px;font-size:11px;'>${highlight(preview)}</div>`:''}
-      ${(n.tags&&n.tags.length)?`<div style='margin-top:4px;'>${n.tags.map(t=>`<span class='pill' data-tag='${t}'>#${htmlesc(t)}</span>`).join(' ')}</div>`:''}
-    </div>`;
+      <button data-open="${id}">${highlight(n.title||'Untitled')}</button>
+      ${preview?`<p>${highlight(preview)}</p>`:''}
+      <div class="person-topics">${(n.tags||[]).map(t=>`<button class="pill" data-tag="${htmlesc(t)}">#${htmlesc(t)}</button>`).join('')}</div>
+      <div class="rv-buttons"><button class="btn" data-open="${id}">Open</button>
+      <button class="btn" data-pin="${id}">${isPinned?'Unpin':'Pin'}</button>
+      <button class="btn" data-del="${id}">Trash</button></div>
+    </article>`;
   }
-  content.querySelectorAll('[data-status-filter]').forEach(b => b.onclick = () => {
-    window._vaultStatusFilter = b.dataset.statusFilter || '';
+  const search=document.getElementById('vaultFilter');
+  search.oninput=()=>{
+    const pos=search.selectionStart;
+    document.getElementById('q').value=search.value;
     renderVault();
+    const next=document.getElementById('vaultFilter');
+    next.focus({preventScroll:true});next.setSelectionRange(pos,pos);
+  };
+  document.getElementById('vaultStatus').onchange=ev=>{window._vaultStatusFilter=ev.target.value;renderVault();};
+  const ask=document.getElementById('vaultAsk');
+  function syncSelection(){
+    for(const id of vaultSelected) if(!db.notes.some(n=>!n.deletedAt&&n.id===id)) vaultSelected.delete(id);
+    ask.disabled=!vaultSelected.size;
+    ask.textContent='Ask about selected ('+vaultSelected.size+'/6)';
+  }
+  content.querySelectorAll('[data-choose]').forEach(box=>box.onchange=()=>{
+    if(box.checked&&vaultSelected.size>=6){box.checked=false;return showQuickToast('Select up to six notes');}
+    if(box.checked) vaultSelected.add(box.dataset.choose);
+    else vaultSelected.delete(box.dataset.choose);
+    syncSelection();
   });
+  syncSelection();
+  ask.onclick=()=>Ask.start([...vaultSelected].map(id=>'notes:'+id));
+  const clear=document.getElementById('vaultClear');
+  clear.onclick=()=>{vaultSelected.clear();renderVault();};
+
   content.querySelectorAll('[data-open]').forEach(b=> b.onclick=()=> openNote(b.dataset.open));
   content.querySelectorAll('[data-pin]').forEach(b=> b.onclick=()=>{ const note=db.notes.find(x=>x.id===b.dataset.pin); if(note){ note.pinned=!note.pinned; save(); renderVault(); } });
   content.querySelectorAll('[data-tag]').forEach(b=> b.onclick=()=>{ document.getElementById('q').value='#'+b.dataset.tag; renderVault(); });
@@ -7298,8 +6969,8 @@ function renderVault(){
   content.querySelectorAll('[data-pin-link]').forEach(b=> b.onclick=()=>{ const l=db.links.find(x=>x.id===b.dataset.pinLink); if(l){ l.pinned=!l.pinned; save(); renderVault(); }});
   content.querySelectorAll('[data-open-project]').forEach(b=> b.onclick=()=>{ _navPush(); currentProjectId=b.dataset.openProject; route='projects'; render(); });
   document.getElementById('newNote').onclick = ()=> openDraftNote({});
-  document.getElementById('sortAZ').onclick = ()=>{ document.getElementById('q').value=''; notes.sort((a,b)=> a.title.localeCompare(b.title)); renderVault(); };
-  document.getElementById('sortRecent').onclick = ()=>{ document.getElementById('q').value=''; notes.sort((a,b)=> b.updatedAt.localeCompare(a.updatedAt)); renderVault(); };
+  document.getElementById('sortAZ').onclick=()=>{window._vaultSortAZ=true;renderVault();};
+  document.getElementById('sortRecent').onclick=()=>{window._vaultSortAZ=false;renderVault();};
 }
 
 // --- Shared "Reference Prompts" card (immutable, read-only) ---
@@ -8483,6 +8154,9 @@ function renderLinks(){
       updateLink(b.dataset.progress,{status:b.dataset.next});
       draw();
     });
+    list.querySelectorAll('[data-ask-link]').forEach(b=>b.onclick=async()=>{
+      if(await persistDB()) Ask.start(['links:'+b.dataset.askLink]);
+    });
     list.querySelectorAll('[data-why]').forEach(b=>b.onclick=async()=>{
       const l=db.links.find(x=>x.id===b.dataset.why);
       const note=await showPrompt('Reading note',l.description||'','Save','Cancel',{multiline:true});
@@ -8525,6 +8199,7 @@ function renderLinks(){
         <div class="reading-tags">${(l.tags||[]).map(t=>`<button class="pill" data-tag="${htmlesc(t)}">#${htmlesc(t)}</button>`).join(' ')}</div>
         ${progress==='READING'?`<button class="btn" data-progress="${id}" data-next="NEW">To read</button>`:''}
         <button class="btn" data-refresh="${id}">${l.metadata?'Refresh':'Get details'}</button>
+        <button class="btn" data-ask-link="${id}">Ask</button>
         <button class="btn" data-why="${id}">${l.description?'Edit note':'Add note'}</button>
         <button class="btn" data-edit="${id}">Edit</button>
         <button class="btn" data-pin="${id}">${l.pinned?'Unpin':'Pin'}</button>
@@ -8696,6 +8371,7 @@ function openNote(id){
 
       <!-- Properties: tags, pin, organization, and insert/attach actions —
            grouped into labeled clusters instead of one long undifferentiated row. -->
+      <details class="writing-properties"><summary>Tags, project, templates and attachments</summary>
       <div class="note-toolbar note-toolbar-props">
         <div class="note-toolbar-group note-toolbar-group-grow">
           <input id="tags" type="text" placeholder="Tags (space separated)" value="${(n.tags||[]).map(t=>'#'+t).join(' ')}" autocomplete="off" />
@@ -8739,12 +8415,13 @@ function openNote(id){
       </div>
       <div id="tagSuggestRow" class="row" style="margin-top:4px;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;"></div>
 
+      </details>
       <!-- View controls: mode cycle + outline panel toggle, with the
            keyboard-shortcut hint demoted to its own quiet caption line. -->
       <div class="note-toolbar note-toolbar-view">
         <button id="toggleModeBtn" class="btn acc" style="font-size:12px;" title="Cycle Edit → Split → Preview">Split</button>
         <button id="outlineToggleBtn" class="btn" style="font-size:12px;" title="Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this note">📑 Outline</button>
-        <span class="note-toolbar-hint">Ctrl+Shift+V cycles view · Ctrl+S to save · paste/drag an image to insert it inline</span>
+        <button class="btn" id="askNote">Ask about note</button><span class="note-toolbar-hint">Ctrl+S saves · / commands · [[ links</span>
       </div>
 
       <div style="margin-top:8px;">
@@ -8864,6 +8541,10 @@ function openNote(id){
   };
   saveBtn.onclick = doSaveNote;
   window._doSaveNote = doSaveNote;
+  document.getElementById('askNote').onclick=async()=>{
+    doSaveNote();
+    if(await persistDB()) Ask.start(['notes:'+n.id]);
+  };
   document.getElementById('back').onclick = ()=> _navPop();
   // Apply Template dropdown — replaces or appends template content into this note.
   const applyTplSel = document.getElementById('noteApplyTemplate');
@@ -9855,6 +9536,7 @@ document.getElementById("manageTemplates").onclick = ()=> {
         <button id="addTemplate" class="btn acc">Add Template</button>
       </div>
       <div style="margin-top:8px;">
+        ${markdownToolbarHtml('templateContent')}
         <textarea id="templateContent" placeholder="Template content..."></textarea>
       </div>
     </div>
@@ -9873,6 +9555,7 @@ document.getElementById("manageTemplates").onclick = ()=> {
       <button class="btn" onclick="render()">← Back</button>
     </div>`;
     
+  bindMarkdownToolbar('templateContent');
   document.getElementById("addTemplate").onclick = ()=>{
     const name = document.getElementById("templateName").value.trim();
     const content = document.getElementById("templateContent").value.trim();

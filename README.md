@@ -42,7 +42,7 @@ If Notion feels too heavy, Obsidian too plugin-laden, and Markdown-in-VS-Code to
 
 <p align="center">
   <img src="docs/screenshots/12-map.png" width="410" alt="Knowledge Map of wiki-linked notes">
-  <img src="docs/screenshots/15-review.png" width="410" alt="Review analytics dashboard"><br/>
+  <img src="docs/screenshots/review-overview.png" width="410" alt="Review analytics dashboard"><br/>
   <em>Left: the <strong>Map</strong> walks the <code>[[wiki-link]]</code> graph between your notes.&nbsp; Right: <strong>Review</strong> turns your task &amp; note history into actual analytics — streaks, project progress, weekly throughput.</em>
 </p>
 
@@ -71,7 +71,8 @@ If Notion feels too heavy, Obsidian too plugin-laden, and Markdown-in-VS-Code to
 ## Linux upgrade and AI setup
 
 [Upgrade your local installation and connect a model](docs/linux-ai.md). The
-**Ask UltraNote** panel searches notes, tasks and projects with source previews.
+**Ask UltraNote** panel searches notes, tasks, projects, Research Lab records,
+Reading entries and attached PDF pages with a local model. [See the complete research routine](docs/workspace-guide.md).
 Local backends include LM Studio, llama.cpp and Ollama. OpenAI is opt-in.
 The optional local MCP server exposes read-only search and fetch tools.
 
@@ -89,7 +90,7 @@ The optional local MCP server exposes read-only search and fetch tools.
 - **🔬 Research mode**: silent inbox capture from a bookmarklet, **arXiv auto-parsing**, **topic-map picker** to file straight into the right project, and one-click undo.
 - **📓 Notebooks** with multi-page markdown editing, **`[[wiki-links]]`** between notes (with alias support), and a **Map** view of the knowledge graph.
 - **� Monthly recurring habits + streak grid** — define a habit once (every day, weekdays only, Sundays, custom set), toggle it on Today, and the **Review** page renders a calendar heatmap of every ✅ / ❌ for the current month.
-- **�🔍 Vault** — fast global search across notes, tasks, projects, links, and tags.
+- **Vault** — fast global search across notes, tasks, projects, links, and tags.
 - **Command palette** — press `Ctrl+K` or `Cmd+K`, or tap the shortcut in the search bar. Filter by notes, tasks, projects, notebooks or commands. The palette searches titles across all eligible records and displays the best 40 matches. Select a task to edit it directly.
 - **Mobile-first PWA** — install to home screen, bottom nav bar, side-drawer tools, browser back-button works in-app, share-target capture from any other Android app via [HTTP Shortcuts](#mobile--phone-capture).
 - **Self-hosted storage** — records live in `data.json` and files in `attachments/`.
@@ -201,6 +202,8 @@ Open **Research → Research Radar → Daily research briefing**. Today also has
 
 ### Research Lab
 
+Open **Research → How to use Research** for a guide with shortcuts. [Read the workflow](docs/workspace-guide.md) or see [Ask](docs/screenshots/unified-ask.png), [People](docs/screenshots/people-directory.png) and [Review on mobile](docs/screenshots/review-phone.png) with sample data.
+
 [Update Linux and try the research workflow](docs/research-lab.md). Select Library papers or saved Reading links to compare evidence, check gaps, track hypotheses and log experiments. Turn results into a manuscript draft and review your week in Coach. Local AI can propose page-backed findings and a plan for review. PDF text extraction requires Poppler on the server.
 
 [Comparison matrix](docs/screenshots/lab-matrix.png) · [Coach on a phone](docs/screenshots/lab-coach.png)
@@ -250,7 +253,9 @@ A capture-first inbox for things you stumble on while reading.
 
 - **Journal** — chronological history view of every `## Journal` block from every daily note, with mood emoji, word count, search, and date filters.
 - **Monthly** — the **recurring-task planner**. Define habits or rituals once (every day, weekdays only, specific weekdays, or a single weekday like Sunday) and they materialise as virtual tasks on every matching daily note. Toggling them complete on Today writes a `completions[YYYY-MM-DD] = true` flag straight onto the recurring entry — not a new task per day — which keeps Pending lists clean and lets the Review page reconstruct the full streak.
-- **Review** — an analytics dashboard: completion %, day streak, pending-by-priority chart, top project, most productive day, per-project progress bars, **a per-habit ✅ / ❌ / – grid for the current month** (driven by those `completions` flags), and a Research Pulse panel. Soft-deleted notes &amp; tasks live in **Review → Trash** with one-click restore — nothing is ever truly lost until you explicitly purge.
+- **Review** compares the last 7, 14 or 30 calendar days with the previous period. Select a bar to inspect completed tasks and habits. Open Tasks to filter by due date or priority, reschedule, complete or reopen work. Research links to the weekly coach and current records. Activity includes the habit grid, notebooks, recent logs and tags. Find duplicates and Trash under Cleanup.
+- **People** groups profiles by role or topic, filters by star, meeting status or follow-up, and opens a Radar watch for review. You can still paste a full Markdown profile.
+- **Vault** includes note cards, status filters, persistent sorting during searches and selection of up to six notes for Ask. The writing toolbar includes exact find and replace, text appearance and reading time.
 
 <p align="center">
   <img src="docs/screenshots/08-monthly.png" width="410" alt="Monthly planning view with five recurring habits">
@@ -264,8 +269,8 @@ A capture-first inbox for things you stumble on while reading.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/15-review.png" width="820" alt="Review analytics with streaks, project progress, and habit grid"><br/>
-  <em><strong>Review</strong> in full: completion %, day streak, pending-by-priority, top project / most productive day, per-project progress, the same habit heatmap inline, and Research Pulse.</em>
+  <img src="docs/screenshots/review-overview.png" width="820" alt="Review overview with completion chart, deadlines and project progress"><br/>
+  <em><strong>Review</strong> shows recent activity, current deadlines and project progress. Open Activity for habits and Research for the Lab.</em>
 </p>
 
 ### 🔍 Vault & 🔗 Links

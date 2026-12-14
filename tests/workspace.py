@@ -557,6 +557,165 @@ def check_lab(page,go):
     print('Lab passed')
 
 
+def check_upgrades(page,go):
+    def shot(name):
+        page.evaluate("window.scrollTo(0,0);content.scrollTop=0")
+        page.wait_for_timeout(250)
+        if os.getenv('ULTRA_SHOTS'):
+            page.screenshot(path='/tmp/next-'+name+'.png')
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), name
+    def phone(name):
+        page.set_viewport_size({'width':375,'height':812})
+        shot(name+'-mobile')
+        page.set_viewport_size({'width':1360,'height':900})
+    page.set_viewport_size({'width':1360,'height':900})
+    assert page.evaluate("document.querySelector('.brand img').naturalWidth>0")
+    go('research')
+    page.click('.research-guide summary')
+    shot('guide')
+    page.click('[data-guide=people]')
+    page.click('#pplNew')
+    page.fill('#pplNewName','Maya Chen')
+    page.fill('#pplNewAffil','River Research Center')
+    page.fill('#pplNewRole','Researcher')
+    page.fill('#pplNewTags','hydrology')
+    page.click('#pplAdd')
+    page.click('[data-person=Star]')
+    page.click('[data-person=Met]')
+    page.click('[data-person=watch]')
+    assert page.input_value('.radar-dialog [name=name]')=='Maya Chen'
+    assert page.input_value('.radar-dialog [name=kind]')=='person'
+    page.click('.radar-dialog [data-close]')
+    page.click('[data-person=task]')
+    page.press('#modalInput','Enter')
+    page.wait_for_selector('.person-task')
+    page.click('#pplTogglePaste')
+    page.fill('#pplPasteInput','# Sam Rivera\n**Role:** Professor\n**Affiliation:** Coastal Lab\n## Topics\n- Remote sensing\n## Currently working on\n- Seasonal variation\n## Online\n- GitHub: https://github.com/example')
+    page.click('#pplPasteCreate')
+    page.wait_for_selector('#contentBox')
+    go('people')
+    page.fill('#pplSearch','seasonal')
+    assert page.locator('.person').count()==1
+    assert page.evaluate('document.activeElement.id')=='pplSearch'
+    page.click('#pplReset')
+    shot('people')
+    phone('people')
+    page.select_option('#pplView','role')
+    page.click('#pplDue')
+    assert page.locator('.person').count()==1
+    page.click('[data-person=open]')
+    assert '**Met:** yes' in page.input_value('#contentBox')
+    page.click('#back')
+    page.evaluate("""()=>{
+      createLink({title:'River basin field report',url:'https://example.org/shorelines',description:'Shoreline basins and seasonal timing'});
+      for(let i=0;i<7;i++)for(let j=0;j<(i*3)%5;j++){
+        const t=createTask({title:'Field observation '+j});
+        const d=new Date(); d.setDate(d.getDate()-i);
+        t.status='DONE';t.completedAt=d.toISOString();
+      }
+      createTask({title:'Review basin estimate',priority:'high',due:todayKey()});
+      createTask({title:'Check rainfall series',due:'2025-01-01'});
+      createTask({title:'Review pilot protocol',status:'TODO'}).status='BACKLOG';
+    }""")
+    assert page.evaluate('async()=>await persistDB()')
+    go('review')
+    shot('review')
+    phone('review')
+    page.select_option('#rvRange','30')
+    assert page.locator('[data-day]').count()==30
+    page.click('.rv-bars button:nth-last-child(2)')
+    page.wait_for_selector('#rvDay [data-view-task]')
+    page.click('[data-queue=today]')
+    page.fill('#rvSearch','basin estimate')
+    page.click('[data-done]')
+    page.click('[data-queue=done]')
+    page.fill('#rvSearch','basin estimate')
+    page.click('[data-restore]')
+    page.click('[data-queue=late]')
+    page.fill('#rvSearch','rainfall')
+    page.click('[data-tomorrow]')
+    assert page.locator('#rvTasks .rv-line').count()==0
+    page.click('[data-rv-tab=cleanup]')
+    page.wait_for_selector('#emptyTrashBtn',state='attached')
+    page.click('[data-rv-tab=activity]')
+    phone('activity')
+    page.click('[data-rv-tab=research]')
+    page.wait_for_selector('[data-record-id]')
+    phone('research')
+    page.click('[data-reflect]')
+    page.wait_for_selector('#excerpts input')
+    assert 'prioritize' in page.input_value('#question')
+    page.click('#askReset')
+    page.fill('#question','basins seasonal')
+    page.click('#assistant form button')
+    page.wait_for_selector('#excerpts input')
+    for item in ('Lab ·','PDF','Reading'):
+        assert item in page.inner_text('#excerpts'),item
+    selected=page.locator('#excerpts article:has(input:checked)').all_text_contents()
+    for term in ['p. 2 · Coastal','Research Lab','Shoreline basins']:
+        assert any(term in row for row in selected), [term, [row[:70] for row in selected]]
+    page.click('#sendQuestion')
+    page.wait_for_selector('#answer pre')
+    assert 'Selected evidence' in page.inner_text('#answer pre')
+    shot('ask')
+    phone('ask')
+    page.click('#excerpts article:has(summary span:text-is("PDF")) button')
+    assert page.input_value('dialog[open] input[name=page]')=='2'
+    page.click('dialog[open] [data-close]')
+    page.select_option('#askScope','lab')
+    page.fill('#question','Pilot completed')
+    page.click('#assistant form button')
+    page.click('.ask-row:has-text("Lab · experiment") button')
+    page.wait_for_selector('dialog.lab [name=protocol]')
+    page.click('dialog.lab [data-close]')
+    go('review')
+    page.click('#rvNote')
+    page.wait_for_selector('#contentBox')
+    page.click('[data-format]')
+    page.click('[data-style]')
+    page.select_option('.writing-tools select','serif')
+    page.click('[data-larger]')
+    page.click('[data-style]')
+    page.click('[data-find]')
+    page.fill('[aria-label="Find exact text"]','Wins')
+    page.click('.writing-tools [data-next]')
+    page.fill('input[aria-label="Replace with"]','Highlights')
+    page.click('[data-replace]')
+    assert '## Highlights' in page.input_value('#contentBox')
+    page.click('[data-find]')
+    page.click('.writing-tools [data-focus]')
+    page.click('#focusExitBtn')
+    page.click('.writing-tools [data-commit]')
+    shot('editor')
+    phone('editor')
+    page.click('#askNote')
+    page.wait_for_selector('#excerpts input')
+    assert 'Highlights' in page.locator('#excerpts pre').first.text_content()
+    go('vault')
+    page.fill('#vaultFilter','Highlights')
+    page.click('#sortAZ')
+    assert page.input_value('#vaultFilter')=='Highlights'
+    page.locator('.vault-note [data-choose]').first.check()
+    page.fill('#vaultFilter','')
+    shot('notes')
+    phone('notes')
+    page.click('#vaultAsk')
+    page.wait_for_selector('#excerpts input')
+    assert 'Highlights' in page.locator('#excerpts pre').first.text_content()
+    go('links')
+    page.locator('[data-ask-link]').first.click()
+    page.wait_for_selector('#excerpts input')
+    assert 'Reading' in page.inner_text('#excerpts')
+    go('today')
+    page.click('#dailyModeToggle')
+    page.click('#dailyToolbarRow [data-format]')
+    page.wait_for_selector('#dailyToolbarRow [data-idx]')
+    assert page.is_visible('#dailyContent')
+    page.click('#dailyToolbarRow [data-commit]')
+    print('Workspace upgrades passed')
+
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -679,6 +838,7 @@ def exercise(browser, url):
     check_phone(context,url)
     page.goto(url)
     check_lab(page,go)
+    check_upgrades(page,go)
     assert not errors, errors
     print('Workspace passed')
     context.close()
@@ -686,7 +846,7 @@ def exercise(browser, url):
 
 with tempfile.TemporaryDirectory() as directory:
     temp = Path(directory)
-    for pattern in ['*.js','*.html','*.css','manifest.json','quotes.json']:
+    for pattern in ['*.js','*.html','*.css','ultranote*.png','ultranote.svg','manifest.json','quotes.json']:
         for file in root.glob(pattern):
             shutil.copy(file, temp)
     for folder in ['node_modules','fonts']:
@@ -733,6 +893,11 @@ with tempfile.TemporaryDirectory() as directory:
             {source:flood,why:'This study offers a second setting for testing how well your mapping approach transfers.',question:'Are the boundaries in this study defined by water extent or by terrain?'}],
             connection:{sources:[paper,flood],insight:'Compare how the two studies define a changing shoreline before reusing a wetland method on urban rivers.'}});
           return Response.json({choices:[{message:{content}}]});
+        }
+        if(data.messages[1].content.includes('basins seasonal')){
+          const input=data.messages[1].content;
+          if(!input.includes('Research Lab')||!input.includes('p. 2 · Coastal')||!input.includes('40 river basins')||!input.includes('Shoreline basins')) throw Error('missing evidence');
+          return Response.json({choices:[{message:{content:'Selected evidence [1]'}}]});
         }
         if(data.messages[1].content.includes('Satellite imagery')){
           const content=JSON.stringify({summary:'Satellite images show how river channels change over time.',tags:['Hydrology','Satellites']});
