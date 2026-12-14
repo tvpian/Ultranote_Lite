@@ -321,9 +321,12 @@ The model receives only the retrieved title and an excerpt. A **Local AI summary
 
 ### Cross-cutting
 
-- Open **Themes** in the header, or tap the colored circle on mobile. Preview a palette and accent, then choose **Apply**. **Cancel** or Escape rolls back the preview. For automatic switching, enable **Follow system** and pick one palette from each row. The Today landscape is optional.
+- Open **Themes** in the header, or tap the colored circle on mobile. Preview a palette and accent, then choose **Apply**. **Cancel** or Escape rolls back the preview. For automatic switching, enable **Follow system** and pick one light and one dark palette. The Today landscape is optional.
+- For pure black backgrounds and high contrast, choose **True black** and the first accent swatch (**Palette default**). Turn off **Follow system** to keep it on all day. Task priorities and notebook covers keep their colors.
 
-![UltraNote Appearance panel with eight themes](docs/screenshots/appearance.png)
+[True black on desktop](docs/screenshots/true-black.png) · [True black on a phone](docs/screenshots/true-black-phone.png)
+
+![UltraNote Appearance panel with nine themes](docs/screenshots/appearance.png)
 - Auto-sync poll keeps two open tabs in agreement
 - Service-worker caching for offline browsing
 - Versioned cache name so a deploy invalidates the right things

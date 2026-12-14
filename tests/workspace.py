@@ -15,7 +15,7 @@ def check_appearance(page):
     page.emulate_media(color_scheme='dark')
     palette = lambda: page.get_attribute('html', 'data-palette')
     page.click('#themeToggle')
-    for choice in ['dark', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
+    for choice in ['dark', 'black', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
         page.click('[data-choice='+choice+']')
         assert palette() == choice
         assert page.evaluate("db.settings.theme") == 'dark'
@@ -32,6 +32,25 @@ def check_appearance(page):
         }"""), choice
     page.keyboard.press('Escape')
     assert palette() == 'dark'
+    page.click('#themeToggle')
+    page.click('[data-choice=black]')
+    with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
+        page.click('[data-apply]')
+    page.reload()
+    page.wait_for_selector('html[data-palette=black]')
+    page.wait_for_selector('.agenda')
+    assert page.get_attribute('meta[name=theme-color]', 'content') == '#000000'
+    assert page.evaluate('''() => ['body','body > header','main > aside','#content .card','#dailyPreview','#q'].every(selector=>{
+      const style=getComputedStyle(document.querySelector(selector));
+      return style.backgroundColor==='rgb(0, 0, 0)' && style.backgroundImage==='none';
+    })''')
+    page.focus('#q')
+    assert page.evaluate('''() => {
+      const focus=getComputedStyle(document.querySelector('#q'));
+      const primary=getComputedStyle(document.querySelector('#newNoteBtn'));
+      return focus.outlineWidth==='2px' && focus.outlineColor==='rgb(255, 255, 255)' &&
+        primary.color==='rgb(0, 0, 0)' && primary.backgroundColor==='rgb(245, 245, 245)';
+    }''')
     page.click('#themeToggle')
     page.click('[data-choice=tide]')
     page.click('#followSystem')
@@ -53,7 +72,10 @@ def check_appearance(page):
       return box.scrollWidth<=box.clientWidth && box.getBoundingClientRect().bottom<=innerHeight;
     }""")
     page.click('#followSystem')
-    page.click('[data-choice=dune]')
+    page.click('[data-choice=black]')
+    assert palette() == 'black'
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--acc')") == '#cab4ff'
+    assert page.locator('.theme-grid').evaluate('el=>el.scrollWidth<=el.clientWidth')
     page.click('[data-cancel]')
     assert palette() == 'sage'
     page.click('#mobileAppearance')

@@ -6358,7 +6358,7 @@ body:has(#appearance[open]) { overflow:hidden; }
 .appearance-body { overflow:auto; overscroll-behavior:contain; padding:6px 24px 24px; }
 #appearance label { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; }
 #appearance input[type=checkbox] { width:17px; height:17px; margin:0; }
-.theme-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin:14px 0 22px; }
+.theme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:14px 0 22px; }
 #appearance button.theme-card {
   text-align:left; background:var(--header-bg); border:1px solid var(--border);
   border-radius:12px; overflow:hidden;
@@ -6391,9 +6391,10 @@ body:has(#appearance[open]) { overflow:hidden; }
   #mobileAppearance .theme-orb { width:23px; height:23px; }
 }
 @media(max-width:665px) {
-  .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+  .theme-grid { gap:8px; margin:12px 0; }
+  .theme-caption .inks { display:none; }
+  #appearance .theme-caption { justify-content:center; font-size:12px; padding:8px 2px; }
   .theme-card .landscape { height:56px; }
-  .theme-caption { padding:7px 9px; }
   .appearance-body { padding:6px 16px 16px; }
   .appearance-actions,.appearance-head { padding:12px 16px; }
   .appearance-actions span { font-size:11px; }
@@ -7048,4 +7049,52 @@ dialog.book-dialog { width:min(450px,94vw); margin:auto; padding:22px; }
 @media(max-width:1080px){
   .books .book-jump { display:flex!important; margin-bottom:12px; }
   .books .book-jump button { flex:1; }
+}
+
+/* True black keeps the canvas and writing surfaces unlit. Separate controls
+   with edges, reserving the brightest fills for primary actions. */
+:root[data-palette=black] {
+  --link:var(--acc);
+  --accent:var(--acc);
+  --acc-dim:var(--work-accent);
+  --border:#414141;
+  --btn-border:#808080;
+  --btn-bg:#121212;
+  --btn-active-bg:#292929;
+  --input-bg:#000;
+  --pill-border:#858585;
+  --panel-shadow:none;
+  scrollbar-color:var(--btn-border) var(--bg);
+  background:#000;
+}
+:root[data-palette=black] body { background:var(--bg) !important; }
+/* Avoid fading through the previous palette with the new text color. */
+:root[data-palette=black] body :is(.btn,.card,input,textarea,select,.fancy-select-btn) {
+  transition-property:border-color,box-shadow !important;
+}
+:root[data-palette=black] .daily-heading { background:#090909; }
+:root[data-palette=black] :is(.markdown-preview,#dailyPreview,.radar,.person) a:not(.btn) {
+  color:var(--acc) !important; text-decoration:underline; text-underline-offset:3px;
+}
+:root[data-palette=black] body :is(input,textarea,select):focus-visible {
+  border-color:var(--acc) !important;
+}
+/* Legacy editor and Research controls predate the shared palette. */
+:root[data-palette=black] .markdown-preview blockquote { border-left-color:var(--acc) !important; }
+:root[data-palette=black] :is(.kbd,.pill,.markdown-preview :not(pre) > code) {
+  color:var(--fg) !important; border-color:var(--pill-border) !important; background:var(--btn-bg) !important;
+}
+:root[data-palette=black] :is(.research-actions button,.triage-head .triage-capture,#research-modal .rm-actions .rm-primary) {
+  background:var(--action); color:white;
+}
+:root[data-palette=black] .research-actions button:hover { filter:none; text-decoration:underline; }
+:root[data-palette=black] .research-chip:hover { background:var(--btn-active-bg); }
+:root[data-palette=black] :is(.book-choices button,.person-avatar,.rv-numbers button:first-child) { background:var(--btn-bg); }
+:root[data-palette=black] #nbToc :is(.nb-toc-star,.nb-toc-chevron) { opacity:1 !important; color:var(--fg) !important; }
+:root[data-palette=black] #appearance::backdrop { background:#0009; }
+:root[data-palette=black][data-accent-mode=auto] body :is(.btn.acc,#mbCaptureFab) {
+  background:#f5f5f5 !important; color:#000 !important;
+}
+:root[data-palette=black][data-accent-mode=auto] body :is(.btn.acc,#mbCaptureFab):hover:not(:disabled) {
+  background:#dedede !important;
 }

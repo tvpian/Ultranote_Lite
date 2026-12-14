@@ -3,6 +3,7 @@
 const Appearance = (() => {
   const palettes = {
     dark:       ['Blue hour','dark', '#0d1220','#131a2b','#181f34','#f0f4ff','#adb9d4','#abbaff','#495aca','#6489ed','#ffdbab'],
+    black:      ['True black','dark','#000000','#000000','#000000','#f5f5f5','#c2c2c2','#ffffff','#686868','#444444','#ffffff'],
     tide:       ['Deep tide','dark', '#081819','#0c2022','#12292b','#e4f8f4','#9ebfbe','#68e0c8','#087569','#3fc1a5','#fff4c7'],
     dusk:       ['Afterglow','dark', '#1c1220','#261927','#302033','#fff1f7','#cdb1c8','#ffa9c7','#b33469','#e38497','#ffd691'],
     graphite:   ['Graphite','dark', '#111211','#191a18','#212220','#f6f4ed','#bbbcb5','#efc780','#92601b','#a28c6a','#fff1c5'],
@@ -37,6 +38,7 @@ const Appearance = (() => {
     const root=document.documentElement;
     root.dataset.theme=mode;
     root.dataset.palette=id;
+    root.dataset.accentMode=p.accent;
     root.dataset.scenery=String(p.scenery);
     const vars={'--bg':bg,'--header-bg':header,'--card':card,'--fg':fg,'--muted':muted,
       '--acc':(mode==='dark'?bright:deep)||accent,'--action':deep||action,
