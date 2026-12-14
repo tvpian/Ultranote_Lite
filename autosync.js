@@ -70,7 +70,7 @@
     return changed;
   }
   async function _runOnce(opts={}){
-    const { bypassTyping=false } = opts;
+    const { bypassTyping=false,saveMerged=true } = opts;
     try{
       _dbg('🔄 Auto-sync: Checking for remote changes...');
       const remote = await (typeof fetchDB==='function'? fetchDB(): null);
@@ -86,7 +86,7 @@
       _dbg('📥 Auto-sync: Merging remote changes...');
       const hadChanges = _mergeInbound(remote);
       if(hadChanges){
-        if(typeof save==='function'){
+        if(saveMerged && typeof save==='function'){
           setTimeout(()=>save(), 500);
           console.log('⬆️ Auto-sync: Uploading merged local state to server');
         }

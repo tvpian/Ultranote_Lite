@@ -9946,13 +9946,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ----------------------------------------------------------------
   // External quick-capture entry point.
   //
-  // History: v103 attempted to handle ?capture=<text> here as well, but
-  // research-mode.js already owns ?capture= (silent append into the
-  // 🔬 Research Inbox via appendCaptureToInbox — the long-standing
-  // bookmarklet contract). The v103 handler raced research-mode and
-  // sometimes stripped the param first, routing to the idea/quick-
-  // capture panel instead. That regression is reverted.
-  //
+  // Clipboard and bookmarklet URLs are served separately by capture.html.
   // Reserved param now:
   //   ?qc=<text>       Explicitly open the quick-capture (idea) panel
   //                    pre-filled. Use this when you DO want the idea

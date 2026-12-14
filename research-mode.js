@@ -63,11 +63,7 @@
       };
       window.render.__researchWrapped = true;
     }
-    // Handle ?capture=... from bookmarklet
-    handleUrlCapture().catch(e=>console.error('[research-mode] urlCapture',e));
-    // Listen for sibling-tab captures even when this tab wasn't the one opened
-    // by the bookmarklet — this is what lets us reuse a single instance.
-    try { _ensureCaptureChannel(); } catch(_){}
+    listenForCaptures();
     // If we're already sitting on the route (e.g. SW reload), repaint now.
     if (window.route === 'research' && typeof window.render === 'function') {
       try { window.render(); } catch(_){}
@@ -464,49 +460,17 @@
       confirmLabel: 'Capture',
     });
     if (!text) return;
-    appendCaptureToInbox(text, /*silent*/ false);
+    appendCaptureToInbox(text);
   }
 
-  // Silent capture path used by the bookmarklet handoff — no modal, no extra
-  // click. Returns true on success.
-  function appendCaptureToInbox(text, silent){
-    if (!text) return false;
+  function appendCaptureToInbox(text){
     const inbox = findNote(n => n.title === '📥 Inbox');
-    if (!inbox) { if (!silent) toast('Inbox missing — reload page'); return false; }
-    const stamp = new Date().toISOString().replace('T', ' ').slice(0, 16);
-    const newLines = String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-      .map(line => `- [ ] [${stamp}] ${line}`).join('\n') + '\n';
-    if (inbox.content.includes('## Captures\n')) {
-      inbox.content = inbox.content.replace('## Captures\n', ()=>'## Captures\n' + newLines);
-    } else {
-      inbox.content += (inbox.content.endsWith('\n') ? '' : '\n') + newLines;
-    }
+    if (!inbox) return toast('Inbox missing — reload page');
     inbox.updatedAt = nowISO();
+    inbox.content = LinkLabels.insertCaptures(inbox.content, text, inbox.updatedAt);
     window.save();
-    if(!silent) toast('Captured to 📥 Inbox');
+    toast('Captured to 📥 Inbox');
     if (window.route === 'research' && typeof window.render === 'function') window.render();
-    return true;
-  }
-
-  // Sibling to appendCaptureToInbox() used when the capture is routed to
-  // Today's Tasks instead of the Research Inbox (dest=today). Creates a real
-  // task on today's daily note rather than a markdown line, so it shows up
-  // wherever the rest of the app expects tasks (Today page, follow-ups, etc.).
-  function appendCaptureToToday(text, silent){
-    if (!text) return false;
-    if (typeof window.createDailyNoteFor !== 'function' || typeof window.createTask !== 'function' || typeof window.todayKey !== 'function') {
-      // Fall back to the inbox if the task/daily helpers aren't available for
-      // some reason — better to capture it somewhere than to drop it.
-      return appendCaptureToInbox(text, silent);
-    }
-    const key = window.todayKey();
-    const daily = window.createDailyNoteFor(key);
-    String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
-      window.createTask({ title: line, noteId: daily.id });
-    });
-    if(!silent) toast('Added to Today\'s Tasks');
-    if (window.route === 'today' && typeof window.render === 'function') window.render();
-    return true;
   }
 
   async function newPaperNote(prefill = ''){
@@ -1356,7 +1320,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         btn.onclick = async () => {
           const act = btn.dataset.act;
           if(act==='reading'){
-            const item=readingCapture(stripFiledPrefix(stripDeferPrefix(allLines[idx].text)));
+            const item=LinkLabels.readingCapture(stripFiledPrefix(stripDeferPrefix(allLines[idx].text)));
             if(!item) return toast('Choose an entry containing one link, DOI or arXiv ID.');
             if(duplicateReadingItem(item)) return toast('Already in Reading');
             createLink({title:item.title,url:item.href,description:item.description});
@@ -1859,190 +1823,25 @@ Things outside UltraNote that compound. Adopt one at a time.
   }
 
   // ------------------------------------------------------------------
-  // URL capture handler (bookmarklet entry point)
-  // ------------------------------------------------------------------
-  // The bookmarklet opens `https://<app>/?capture=<encoded>`. Browsers don't
-  // reliably honor a named window.open target across origins, so a fresh tab
-  // usually spawns even if UltraNote is already open elsewhere. To collapse
-  // back to a single instance we use a same-origin BroadcastChannel:
-  //   1. Every UltraNote tab listens on 'ultranote-capture'.
-  //   2. A newly-spawned capture tab broadcasts the captured text and waits
-  //      ~450ms for an ack from a sibling tab.
-  //   3. If a sibling acks, this tab closes itself; the sibling handles it.
-  //   4. If no ack arrives, this tab handles the capture itself.
-  let _captureChannel = null;
-  function _ensureCaptureChannel(){
-    if (_captureChannel || typeof BroadcastChannel === 'undefined') return _captureChannel;
+  // The shortcut writes directly to the server. Don't wake every hidden
+  // UltraNote tab, interrupt an editor, or upload another full snapshot.
+  function listenForCaptures(){
+    if (typeof BroadcastChannel === 'undefined') return;
     try {
-      _captureChannel = new BroadcastChannel('ultranote-capture');
-      _captureChannel.onmessage = (ev) => {
-        const msg = ev.data || {};
-        // Protocol (post-2026-06-03): the spawned bookmarklet tab is the sole
-        // writer for any new capture. It fetched fresh server state before
-        // appending, so it has the most up-to-date inbox content. Other tabs
-        // listening on this channel must NOT append on its behalf — doing so
-        // could overwrite the freshly-saved server copy with their own stale
-        // local snapshot. They just refresh their UI to pick up the change.
-        if (msg.type === 'captured') {
-          if ((window.route === 'research' || window.route === 'today') && typeof window.render === 'function') {
-            try { window.render(); } catch(_){}
-          }
-          // Nudge autosync to fetch the latest server state so the sibling's
-          // db catches up to what the spawned tab just wrote.
-          if (typeof window.runAutoSyncOnce === 'function') {
-            try { window.runAutoSyncOnce({ bypassTyping: true }); } catch(_){}
-          }
-        }
+      const channel = new BroadcastChannel('ultranote-capture');
+      let pending = false;
+      function refresh(){
+        if (!pending || document.hidden || window._editorDirty) return;
+        pending = false;
+        window.runAutoSyncOnce?.({saveMerged:false});
+      }
+      channel.onmessage = event => {
+        if (event.data?.type !== 'captured') return;
+        pending = true;
+        refresh();
       };
-    } catch(_) {}
-    return _captureChannel;
-  }
-
-  // Android apps commonly share a page title and URL as a single string.
-  function readingCapture(text){
-    const direct=LinkLabels.readingItem(text);
-    if(direct) return {...direct, title:direct.label, description:''};
-    const matches=text.match(/\b(?:https?:\/\/|www\.)[^\s<>"\x60]+/gi)||[];
-    if(matches.length!==1) return null;
-    const address=matches[0].replace(/[.,;!]+$/,'');
-    const item=LinkLabels.readingItem(address);
-    if(!item) return null;
-    const context=text.replace(matches[0],'').trim();
-    const short=context.length<=100 && !context.includes('\n');
-    return {...item, title:short && context || item.label, description:short?'':context};
-  }
-
-  function chooseCapture(text){
-    const dialog=document.createElement('dialog');
-    dialog.className='phone-capture';
-    dialog.setAttribute('aria-labelledby','captureHeading');
-    dialog.innerHTML=`
-      <div class="capture-heading"><h2 id="captureHeading">Save to UltraNote</h2>
-        <button type="button" class="btn" data-cancel autofocus>Cancel</button></div>
-      <textarea rows="3" aria-label="Shared content" spellcheck="false"></textarea>
-      <button data-place="today"><b>Today’s tasks</b><small>One task on today’s page</small></button>
-      <button data-place="reading"><b>Reading list</b><small></small></button>
-      <button data-place="research"><b>Research inbox</b><small>Sort later · one entry per line</small></button>
-      <button data-place="note"><b>Study note</b><small>Keep the full text together · #study</small></button>
-      <div role="status"></div>`;
-    document.body.appendChild(dialog);
-    const field=dialog.querySelector('textarea');
-    const reading=dialog.querySelector('[data-place=reading]');
-    const status=dialog.querySelector('[role=status]');
-    const cancel=dialog.querySelector('[data-cancel]');
-    const choices=dialog.querySelectorAll('[data-place]');
-    let busy=false;
-    field.value=text;
-    function refresh(){
-      const value=field.value.trim();
-      const item=readingCapture(value);
-      for(const b of choices) b.disabled=!value;
-      reading.disabled=!item;
-      reading.querySelector('small').textContent=item?'To read · '+item.host:'Needs one link, DOI or arXiv ID';
-    }
-    refresh();
-    field.oninput=refresh;
-    cancel.onclick=()=>dialog.close();
-    dialog.oncancel=e=>{if(busy) e.preventDefault();};
-    dialog.onclose=()=>dialog.remove();
-    dialog.showModal();
-    for(const button of choices) button.onclick=async()=>{
-      if(busy) return;
-      busy=true;
-      for(const b of choices) b.disabled=true;
-      field.readOnly=cancel.disabled=true;
-      const dest=button.dataset.place;
-      const value=field.value.trim();
-      status.textContent='Saving…';
-      try {
-        let duplicate=false;
-        if(dest==='reading'){
-          const item=readingCapture(value);
-          duplicate=!!duplicateReadingItem(item);
-          if(!duplicate) createLink({title:item.title,url:item.href,description:item.description});
-        } else if(dest==='today'){
-          const daily=createDailyNoteFor(todayKey());
-          createTask({title:value,noteId:daily.id});
-        } else if(dest==='note'){
-          createNote({title:LinkLabels.plain(value.split('\n')[0]).slice(0,90),content:value,tags:['study']});
-        } else {
-          await refreshInbox();
-          if(!appendCaptureToInbox(value,true)){
-            status.textContent='Research inbox missing. Restore it in Research or choose another destination.';
-            busy=false;
-            field.readOnly=cancel.disabled=false;
-            refresh();
-            return;
-          }
-        }
-        // Retry only the write, never re-create the task or inbox entries.
-        const confirm=async()=>{
-          busy=true;
-          cancel.disabled=true;
-          status.textContent='Saving…';
-          if(!duplicate && !await window.persistDB()){
-            busy=false;
-            cancel.disabled=false;
-            cancel.textContent='Close';
-            status.textContent='Save unconfirmed. Check your connection. ';
-            const retry=document.createElement('button');
-            retry.className='btn';
-            retry.textContent='Retry save';
-            retry.onclick=confirm;
-            status.appendChild(retry);
-            return;
-          }
-          try { _ensureCaptureChannel()?.postMessage({type:'captured',dest}); } catch(_){}
-          const message=duplicate?'Already in your reading list':'Saved · '+button.querySelector('b').textContent;
-          dialog.close();
-          if(window.route==='today' || window.route==='links' || window.route==='research') window.render();
-          toast(message);
-        };
-        await confirm();
-      } catch(err){
-        console.error('Phone capture failed',err);
-        busy=false;
-        cancel.disabled=false;
-        status.textContent='Save unconfirmed. Check UltraNote before sharing again.';
-      }
-    };
-  }
-
-  async function refreshInbox(){
-    try {
-      const remote=await window.fetchDB();
-      const inbox=findNote(n=>n.title==='📥 Inbox');
-      const latest=remote?.notes?.find(n=>n.title==='📥 Inbox' && !n.deletedAt);
-      if(inbox && latest && (latest.content||'').length >= (inbox.content||'').length){
-        inbox.content=latest.content;
-        inbox.updatedAt=latest.updatedAt;
-      }
-    } catch(_) {}
-  }
-
-  async function handleUrlCapture(){
-    const url=new URL(location.href);
-    const fragment=new URLSearchParams(url.hash.slice(1));
-    const asked=url.searchParams.get('dest')==='ask';
-    const useFragment=asked && fragment.has('capture');
-    const cap=useFragment?fragment.get('capture'):url.searchParams.get('capture');
-    if(cap===null) return;
-    const today=url.searchParams.get('dest')==='today';
-    url.searchParams.delete('capture');
-    url.searchParams.delete('dest');
-    if(useFragment) url.hash='';
-    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
-    if(asked) return chooseCapture(cap);
-    if(!cap.trim()) return;
-    // Existing bookmarklets and fixed-destination shortcuts stay silent.
-    if(!today) await refreshInbox();
-    const added=today?appendCaptureToToday(cap,true):appendCaptureToInbox(cap,true);
-    if(!added) return chooseCapture(cap);
-    if(!await window.persistDB()) return toast('Save unconfirmed. Check your connection.');
-    const dest=today?'today':'research';
-    try { _ensureCaptureChannel()?.postMessage({type:'captured',dest}); } catch(_){}
-    toast(today?'Saved to Today':'Saved to Research inbox');
-    setTimeout(()=>{try{ window.close(); }catch(_){}},250);
+      document.addEventListener('visibilitychange', refresh);
+    } catch (_) {}
   }
 
   function esc(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }

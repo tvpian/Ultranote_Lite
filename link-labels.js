@@ -57,6 +57,30 @@ const LinkLabels = (() => {
     };
   }
 
+  // Android apps commonly share a page title and URL as a single string.
+  function readingCapture(text){
+    const direct=readingItem(text);
+    if(direct) return {...direct, title:direct.label, description:''};
+    const matches=text.match(/\b(?:https?:\/\/|www\.)[^\s<>"\x60]+/gi)||[];
+    if(matches.length!==1) return null;
+    const address=matches[0].replace(/[.,;!]+$/,'');
+    const item=readingItem(address);
+    if(!item) return null;
+    const context=text.replace(matches[0],'').trim();
+    const short=context.length<=100 && !context.includes('\n');
+    return {...item, title:short && context || item.label, description:short?'':context};
+  }
+
+  // In-app triage and the server's single-item capture use the same format.
+  function insertCaptures(content='',text,now){
+    const stamp=now.replace('T',' ').slice(0,16);
+    const entries=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+      .map(line=>'- [ ] ['+stamp+'] '+line+'\n').join('');
+    const header='## Captures\n';
+    return content.includes(header) ? content.replace(header,()=>header+entries)
+      : content+(content.endsWith('\n')?'':'\n')+entries;
+  }
+
   function chip({href,host,label},canSave=false) {
     const domain=label===host?'':`<small>${escape(host)}</small>`;
     return `<span class="web-ref"><a href="${escape(href)}" title="${escape(href)}" target="_blank" rel="noopener noreferrer">
@@ -116,6 +140,6 @@ const LinkLabels = (() => {
       } catch { window.prompt('Copy link',href); }
     });
   }
-  return {bookmark,describe,readingItem,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
+  return {bookmark,describe,readingItem,readingCapture,insertCaptures,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
 })();
 if (typeof module!=='undefined') module.exports=LinkLabels;

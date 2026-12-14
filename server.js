@@ -10,6 +10,7 @@ const FileStore = require('session-file-store')(session);
 const envFile = path.join(__dirname,'.env');
 if (fs.existsSync(envFile) && process.loadEnvFile) process.loadEnvFile(envFile);
 
+const phoneCapture = require('./phone-capture');
 const app      = express();
 const PORT     = process.env.PORT || 3366;
 const DATA_FILE = path.join(__dirname, 'data.json');
@@ -185,6 +186,11 @@ app.use((req, res, next) => {
     // just look like a confusing malformed response.
     return res.status(401).json({ error: 'Missing or invalid Authorization: Bearer <AGENT_API_TOKEN>' });
   }
+  // Keep the chooser payload in the fragment across sign-in. Redirects
+  // inherit the original fragment when Location has no fragment of its own.
+  if(phoneCapture.isCapture(req) && req.query.dest==='ask' && typeof req.query.capture==='string'){
+    return res.redirect('/login#capture='+encodeURIComponent(req.query.capture));
+  }
   // Otherwise, force unauthenticated users to login
   return res.redirect('/login');
 });
@@ -330,6 +336,9 @@ footer{ margin-top:1.2rem; text-align:center; color:var(--muted); font-size:.75r
     <footer><span class="badge">Private</span></footer>
   </div>
   <script>
+    if(location.hash.startsWith('#capture=')){
+      document.querySelector('form').action='/login?dest=ask'+location.hash;
+    }
     const d = new Date();
     document.getElementById('dateline').textContent =
       d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
@@ -367,7 +376,7 @@ app.post('/login', async (req, res) => {
     return req.session.regenerate(err=>{
       if (err) return res.sendStatus(500);
       req.session.authorized = true;
-      res.redirect('/');
+      res.redirect(req.query.dest==='ask'?'/?dest=ask':'/');
     });
   }
 
@@ -558,6 +567,8 @@ require('./assistant-api')(app,readData,attachmentPath);
 require('./radar-service').install(app,readData,writeData);
 require('./lab-service').install(app,readData,writeData,attachmentPath);
 const readingJobs=require('./reading-metadata').install(app,readData,writeData);
+
+phoneCapture.install(app,readData,writeData,readingJobs);
 
 app.get('/api/db', (req, res) => {
   res.set('Cache-Control','no-store');

@@ -198,13 +198,25 @@ def check_phone(context,url):
     assert not phone.is_visible('#taskDueDate')
     phone.click('#mobileBar [data-nav=links]')
     assert phone.is_visible('#addLink')
+    # Capture must stay usable without the workspace bundle, CDN or database API.
+    requests=[]
+    phone.on('request',lambda r: requests.append(r))
+    phone.route('**/api/db*',lambda r:r.abort())
+    phone.route('https://**',lambda r:r.abort())
     share('Reading methods\n'+address)
     if os.getenv('ULTRA_SHOTS'):
         phone.wait_for_timeout(400)
         phone.screenshot(path='/tmp/phone-share.png')
     choose('reading')
+    assert 'Saved' in phone.inner_text('#research-toast')
+    assert all(r.url.startswith(url+'/') and '/api/db' not in r.url for r in requests)
+    posts=[r for r in requests if r.method=='POST']
+    assert len(posts)==1 and posts[0].url.endswith('/api/capture')
+    assert len(posts[0].post_data_buffer)<500
+    assert context.request.post(url+'/api/capture',data=posts[0].post_data_json).status==403
     share(address,True)
     choose('reading')
+    assert 'Already in' in phone.inner_text('#research-toast')
     saved=[l for l in db()['links'] if l['url']==address]
     assert len(saved)==1 and saved[0]['title']=='Reading methods'
     share(address)
@@ -222,14 +234,34 @@ def check_phone(context,url):
     share('Cancel this capture')
     phone.click('[data-cancel]')
     assert 'Cancel this capture' not in json.dumps(db())
+    # Legacy double slash and unescaped URLs with nested query strings.
+    raw='https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base?a=b+c&doc=%2F#part'
+    phone.goto(url+'//?dest=ask#capture='+raw)
+    assert phone.input_value('.phone-capture textarea')==raw
+    assert phone.url==url+'/'
+    phone.fill('.phone-capture textarea',raw+'-updated')
+    choose('reading')
+    assert any(l['url']==raw+'-updated' for l in db()['links'])
     share('Retry this task')
-    phone.route('**/api/db',lambda r:r.fulfill(status=503) if r.request.method=='POST' else r.continue_())
+    phone.route('**/api/capture',lambda r:r.fulfill(status=503) if r.request.method=='POST' else r.continue_())
     phone.click('[data-place=today]')
     phone.wait_for_selector('.phone-capture [role=status] button')
-    phone.unroute('**/api/db')
+    phone.unroute('**/api/capture')
     phone.click('.phone-capture [role=status] button')
     phone.wait_for_selector('.phone-capture',state='detached')
     assert sum(t['title']=='Retry this task' for t in db()['tasks'])==1
+    # Lose a response *after* commit. Retry must reuse the same request id.
+    share('Saved without reply')
+    def lose_reply(route):
+        assert route.fetch().ok
+        route.abort()
+    phone.route('**/api/capture',lose_reply)
+    phone.click('[data-place=research]')
+    phone.wait_for_selector('.phone-capture [role=status] button')
+    phone.unroute('**/api/capture')
+    phone.click('.phone-capture [role=status] button')
+    phone.wait_for_selector('.phone-capture',state='detached')
+    assert sum(n.get('content','').count('Saved without reply') for n in db()['notes'])==1
     for suffix,text in [('&dest=today','Direct task'),('','Direct inbox')]:
         direct=context.new_page()
         direct.add_init_script('window.close=()=>{}')
@@ -240,6 +272,22 @@ def check_phone(context,url):
     assert any(t['title']=='Direct task' for t in db()['tasks'])
     assert any('Direct inbox' in n['content'] and n['title']=='📥 Inbox' for n in db()['notes'])
     phone.close()
+    print('Phone capture passed')
+
+
+def check_signed_out_capture(browser,url):
+    context=browser.new_context(viewport={'width':360,'height':760})
+    phone=context.new_page()
+    phone.set_default_timeout(5500)
+    assert context.request.post(url+'/api/capture',data={},headers={'X-Requested-With':'XMLHttpRequest'}).status==401
+    phone.goto(url+'/?dest=ask#capture=https%3A%2F%2Fexample.org%2Fsign-in%3Fa%3Db%2Bc%26q%3D1')
+    phone.fill('[name=password]','temporary-fixture')
+    phone.press('[name=password]','Enter')
+    phone.wait_for_selector('.phone-capture[open]')
+    assert phone.input_value('textarea')=='https://example.org/sign-in?a=b+c&q=1'
+    assert phone.url==url+'/'
+    phone.click('[data-cancel]')
+    context.close()
 
 
 def check_deadlines(page,go):
@@ -717,6 +765,7 @@ def check_upgrades(page,go):
 
 
 def exercise(browser, url):
+    check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
     page.set_default_timeout(6500)

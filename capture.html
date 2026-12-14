@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Save to UltraNote</title>
+<link rel="icon" href="/ultranote.svg">
+<style>
+:root{color-scheme:dark;--bg:#0c1120;--panel:#171e32;--text:#f5f7ff;--hint:#abb7d3;--edge:#303b55;--accent:#a8baff;--button:#202940;--ok:#66e2c2}
+@media(prefers-color-scheme:light){
+ :root{color-scheme:light;--bg:#eef2fa;--panel:white;--text:#19223b;--hint:#556482;--edge:#d7deec;--accent:#384fbe;--button:#f5f7fd;--ok:#09755b}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;min-height:100svh;padding:18px;display:grid;place-items:center}
+button,textarea,a{font:inherit;color:inherit}
+button,a{touch-action:manipulation;cursor:pointer}
+button{background:none;border:0;padding:0}
+a{color:var(--accent);text-underline-offset:4px}
+main,dialog{background:var(--panel);color:inherit;border:1px solid var(--edge);border-radius:24px;box-shadow:0 24px 80px #070b201c;padding:20px;width:min(440px,100%)}
+dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+dialog::backdrop{background:var(--bg)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1,h2{font-size:21px;margin:0;letter-spacing:-.7px}
+[data-cancel]{color:var(--accent);min-height:44px;border-radius:9px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea{display:block;resize:vertical;background:var(--bg);border:1px solid var(--edge);border-radius:13px;padding:12px;width:100%;margin:10px 0 16px;line-height:1.4}
+[data-place]{border:1px solid var(--edge);border-radius:15px;display:flex;align-items:center;text-align:left;width:100%;gap:12px;background:var(--button);padding:13px;margin-top:9px}
+[data-place]:enabled:is(:hover,:focus-visible,:active){border-color:var(--accent)}
+:disabled{opacity:.52;cursor:default}
+svg{flex:none;stroke:var(--accent);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;width:23px;height:23px}
+[data-place=reading] svg{stroke:var(--ok)}
+small{color:var(--hint);display:block;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+[role=status]:not(:empty){margin-top:14px;font-size:15px}
+[role=status] button{color:var(--accent);display:block;font-weight:600;min-height:44px}
+main{text-align:center;padding:30px 18px}
+main svg{width:40px;height:40px;stroke:var(--ok);margin-bottom:8px}
+p{color:var(--hint);margin:10px 0 20px}
+@media(max-width:390px){dialog{padding:15px}h1{font-size:19px}}
+</style>
+</head>
+<body>
+<dialog class="phone-capture" aria-labelledby="captureHeading">
+  <header><h1 id="captureHeading">Save to UltraNote</h1><button data-cancel autofocus>Cancel</button></header>
+  <textarea rows="3" aria-label="Shared content" spellcheck="false" placeholder="Paste a link or text"></textarea>
+  <button data-place="today"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7.5 12 3 3 6-6"/></svg>
+    <span><b>Today’s tasks</b><small>One task on today’s page</small></span></button>
+  <button data-place="reading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5Z"/></svg>
+    <span><b>Reading list</b><small></small></span></button>
+  <button data-place="research"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13 6 4h12l3 9v7H3zm0 0h5l2 3h4l2-3h5"/></svg>
+    <span><b>Research inbox</b><small>Sort later · one entry per line</small></span></button>
+  <button data-place="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zm9 0v5h5M9 12h6m-6 4h4"/></svg>
+    <span><b>Study note</b><small>Keep the full text together · #study</small></span></button>
+  <div role="status" aria-live="polite"></div>
+</dialog>
+<main hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/></svg>
+  <h2 id="research-toast" tabindex="-1"></h2>
+  <p>Use Back to return to the previous app.</p>
+  <a href="/">Open UltraNote</a>
+</main>
+<script>
+/* LINK_LABELS */
+</script>
+<script>
+'use strict';
+const url=new URL(location.href);
+const ask=url.searchParams.get('dest')==='ask';
+const direct=url.searchParams.get('dest')==='today'?'today':'research';
+const raw=url.hash.slice('#capture='.length);
+// Android may supply a raw URL. Preserve its query, literal + and fragment.
+// Encoded clipboard variables are decoded exactly once.
+const text=ask && url.hash.startsWith('#capture=')
+  ? (/^(?:https?:\/\/|www\.)/i.test(raw)?raw:new URLSearchParams(url.hash.slice(1)).get('capture'))
+  : url.searchParams.get('capture');
+history.replaceState(null,'','/');
+const dialog=document.querySelector('dialog'),field=dialog.querySelector('textarea');
+const cancel=dialog.querySelector('[data-cancel]'),statusBox=dialog.querySelector('[role=status]');
+const places=[...dialog.querySelectorAll('[data-place]')],reading=dialog.querySelector('[data-place=reading]');
+let busy=false,submitted=false;
+field.value=text||'';
+function refresh(){
+  const value=field.value.trim(),item=LinkLabels.readingCapture(value);
+  for(const b of places) b.disabled=!value;
+  reading.disabled=!item;
+  reading.querySelector('small').textContent=item?'To read · '+item.host:'Needs one link, DOI or arXiv ID';
+}
+function finish(message,saved){
+  dialog.close();
+  dialog.remove();
+  const main=document.querySelector('main');
+  main.hidden=false;
+  main.querySelector('svg').style.display=saved?'':'none';
+  const result=main.querySelector('h2');
+  result.textContent=message;
+  result.focus();
+}
+function closeSheet(){
+  if(!busy) finish(submitted?'Save unconfirmed':'Capture cancelled',false);
+}
+cancel.onclick=closeSheet;
+dialog.oncancel=e=>{e.preventDefault();closeSheet();};
+field.oninput=refresh;
+function begin(dest,split=false){
+  if(busy || submitted || !field.value.trim()) return;
+  // getRandomValues also works over private-network HTTP on Android.
+  const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  const now=new Date();
+  const day=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  send({requestId,dest,day,text:field.value.trim(),split});
+}
+async function send(payload){
+  if(busy) return;
+  submitted=busy=field.readOnly=cancel.disabled=true;
+  for(const b of places) b.disabled=true;
+  statusBox.textContent='Saving…';
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
+  try{
+    // Give short shares a chance to finish if Android backgrounds this tab.
+    // Larger passages need a normal request due to the browser keepalive cap.
+    const body=JSON.stringify(payload);
+    const response=await fetch('/api/capture',{method:'POST',signal:controller.signal,
+      headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+      body,keepalive:new Blob([body]).size<60000});
+    if(response.status===401) return retry('Session expired. Sign in, then retry.',true);
+    const data=await response.json();
+    if(response.status===400 || response.status===409){
+      submitted=field.readOnly=cancel.disabled=false;
+      cancel.textContent='Cancel';
+      statusBox.textContent=data.error;
+      refresh();
+      return;
+    }
+    if(!response.ok || !data.ok) throw Error();
+    const label=places.find(b=>b.dataset.place===payload.dest).querySelector('b').textContent;
+    finish(data.duplicate?'Already in your reading list':'Saved · '+label,true);
+    try{
+      const channel=new BroadcastChannel('ultranote-capture');
+      channel.postMessage({type:'captured',dest:payload.dest});
+      channel.close();
+    }catch{}
+    if(!ask) setTimeout(()=>window.close(),250);
+  }catch{
+    retry('Save unconfirmed. Check your connection and retry.');
+  }finally{
+    clearTimeout(timeout);
+    busy=false;
+  }
+  function retry(message,login=false){
+    cancel.disabled=false;
+    cancel.textContent='Close';
+    statusBox.textContent=message+' ';
+    if(login){
+      const a=document.createElement('a');
+      a.href='/login';a.target='_blank';a.rel='noopener';a.textContent='Sign in';
+      statusBox.append(a);
+    }
+    const button=document.createElement('button');
+    button.textContent='Retry save';
+    button.onclick=()=>send(payload);
+    statusBox.append(button);
+    button.focus();
+  }
+}
+for(const b of places) b.onclick=()=>begin(b.dataset.place);
+refresh();
+dialog.showModal();
+if(!ask && field.value.trim()) begin(direct,direct==='today');
+</script>
+</body>
+</html>

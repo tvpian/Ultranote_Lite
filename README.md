@@ -364,7 +364,9 @@ Use [HTTP Shortcuts](https://play.google.com/store/apps/details?id=ch.rmy.androi
 | Research inbox | One entry per nonempty line in Research → Inbox |
 | Study note | One searchable note tagged `#study` with line breaks preserved |
 
-The fragment after `#` keeps the clipboard value out of the initial web request. Treat the shortcut as sensitive and use HTTPS or a trusted private network. For long documents use the note editor or attachments since Android and browsers limit URL length. If prompted to log in, sign in and run the shortcut again.
+The fragment after `#` keeps the clipboard value out of the initial web request. Treat the shortcut as sensitive and use HTTPS or a trusted private network. For long documents use the note editor or attachments since Android and browsers limit URL length. If the chooser asks you to sign in, it carries the shared content through sign-in. If your session expires after opening the chooser, use **Sign in**, return to the capture tab and tap **Retry save**.
+
+The shortcut opens a small standalone page, with no workspace download or external scripts. It sends the shared text and destination in one request. **Saved** confirms that the server wrote the item. Reading previews run separately when enabled. If confirmation takes longer than 12 seconds, use **Retry save** in the same tab. UltraNote remembers the last 128 capture requests to avoid repeating an accepted write. Launching a fresh shortcut creates a new request.
 
 Existing `/?capture={{shared}}&dest=today` and `/?capture={{shared}}&dest=research` shortcuts still save immediately. Omitting the destination defaults to Research inbox. To show the chooser with an existing query template, set `dest=ask` instead.
 
@@ -512,7 +514,8 @@ Now you have versioned history of every change to your notes, separate from the 
 | `manifest.json` | PWA manifest (install + share-target) |
 | `autosync.js` | Cross-tab polling sync layer |
 | `radar.js`, `radar-service.js` | Research Radar dashboard, watch settings, source checks and scheduling |
-| `research-mode.js` | Research dashboard, bookmarklet, `?capture=` handler, arXiv parser, topic-map picker |
+| `research-mode.js` | Research dashboard, bookmarklet, arXiv parser, topic-map picker |
+| `capture.html`, `phone-capture.js` | Standalone clipboard chooser and single-item save handler |
 | `ui-extras.js`, `ui-polish.js` | Command palette, polish details, mobile niceties |
 | `editor-extras.js` | Editor toolbar, wiki-link autosuggest, etc. |
 | `power-features.js` | Advanced shortcuts, sketch/voice modals, integrations |
@@ -577,6 +580,7 @@ See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).
 | `GET`  | `/api/db` | Returns the full database as JSON |
 | `POST` | `/api/db` | Replaces the database with the posted JSON body |
 | `GET`  | `/?capture=<text>&dest=research\|today\|ask` | Opens the chooser for `ask`. Otherwise silently appends `text` to 📥 Research Inbox (`dest=research`, default) or adds it as a task on today's daily note (`dest=today`) |
+| `POST` | `/api/capture` | Save a browser capture to Today, Reading, Research inbox or a study note. Requires the same browser authorization and request header as workspace saves. |
 | `GET`  | `/?qc=<text>` | Opens quick-capture pre-filled with `text` |
 | `GET`  | `/login` | Login page |
 | `POST` | `/login` | Submit password |

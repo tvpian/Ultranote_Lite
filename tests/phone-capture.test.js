@@ -1,0 +1,78 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {saveCapture}=require('../phone-capture');
+
+function fixture(initial){
+  let db=initial,writes=0;
+  const jobs=[];
+  return {
+    get db(){return db;},get writes(){return writes;},jobs,
+    save(payload,fail=false){
+      const read=()=>structuredClone(db);
+      const write=next=>{
+        if(fail) return false;
+        db=next;
+        writes++;
+        return true;
+      };
+      return saveCapture({requestId:'a'.repeat(32),...payload},read,write,{auto:link=>jobs.push(link.id)});
+    }
+  };
+}
+
+test('a small capture acknowledges only the saved item and queues previews once after commit',()=>{
+  const f=fixture({researchLab:[{title:'private'}],notes:[{content:'x'.repeat(2000000)}]});
+  const payload={dest:'reading',text:'Read later\nhttps://arxiv.org/pdf/2401.12345.pdf'};
+  assert.equal(f.save(payload,true).status,500);
+  assert.equal(f.jobs.length,0);
+  assert.deepEqual(f.save(payload).body,{ok:true});
+  const link=f.db.links[0];
+  assert.equal(link.title,'Read later');
+  link.status='READ';
+  assert.deepEqual(f.save(payload).body,{ok:true});
+  assert.deepEqual(f.save({dest:'reading',text:'2401.12345',requestId:'b'.repeat(32)}).body,{ok:true,duplicate:true});
+  assert.equal(f.db.links[0].status,'READ');
+  assert.deepEqual(f.jobs,[link.id]);
+  assert.equal(f.writes,1);
+  assert.equal(f.db.researchLab[0].title,'private');
+});
+
+test('Today uses the supplied local date and template, supports silent splitting and keeps retries atomic',()=>{
+  const f=fixture({settings:{dailyTemplate:'My day'}});
+  const input={dest:'today',day:'2026-01-01',text:'Read\nhttps://example.org'};
+  assert.ok(f.save(input).body.ok);
+  assert.ok(f.save(input).body.ok);
+  assert.equal(f.db.tasks.length,1);
+  assert.equal(f.db.tasks[0].title,input.text);
+  assert.equal(f.db.notes[0].dateIndex,input.day);
+  assert.equal(f.db.notes[0].content,'My day');
+  assert.equal(f.save({...input,text:'Different'}).status,409);
+  f.save({...input,requestId:'b'.repeat(32),split:true});
+  assert.equal(f.db.notes.length,1);
+  assert.equal(f.db.tasks.length,3);
+  assert.ok(f.db.tasks.every(t=>t.noteId===f.db.notes[0].id && t.status==='TODO'));
+  assert.equal(f.writes,2);
+});
+
+test('two shares append to the latest inbox and never re-create a removed inbox',()=>{
+  const f=fixture(null);
+  const input={dest:'research',text:'A $&\nB'};
+  f.save(input);
+  f.save({...input,requestId:'b'.repeat(32),text:'C'});
+  f.save(input);
+  assert.match(f.db.notes[0].content,/## Captures\n- .* C\n- .* A \$&\n- .* B\n$/);
+  assert.equal(f.writes,2);
+  f.db.notes[0].deletedAt='2026-01-01';
+  assert.equal(f.save({...input,requestId:'c'.repeat(32)}).status,409);
+  assert.equal(f.db.notes.length,1);
+});
+
+test('invalid captures produce no writes',()=>{
+  const f=fixture({});
+  for(const input of [
+    {dest:'other',text:'hi'}, {dest:'note',text:'  '}, {dest:'note',text:'hi',requestId:'123'},
+    {dest:'reading',text:'https://example.org/a https://example.org/b'},
+    {dest:'today',text:'task',day:'2026-02-31'}
+  ]) assert.equal(f.save(input).status,400);
+  assert.equal(f.writes,0);
+});
