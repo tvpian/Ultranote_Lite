@@ -319,17 +319,29 @@ The model receives only the retrieved title and an excerpt. A **Local AI summary
 - **Voice memo** recorder modal — attach audio to a note
 - "Saved ✓" inline confirmation on every save (Ctrl+S works everywhere)
 
-### Cross-cutting
+### Themes
 
-- Open **Themes** in the header, or tap the colored circle on mobile. Preview a palette and accent, then choose **Apply**. **Cancel** or Escape rolls back the preview. For automatic switching, enable **Follow system** and pick one light and one dark palette. The Today landscape is optional.
-- For pure black backgrounds and high contrast, choose **True black** and the first accent swatch (**Palette default**). Turn off **Follow system** to keep it on all day. Task priorities and notebook covers keep their colors.
+Open **Themes** in the header or tap the circle on a phone. Choose a palette and press **Apply**. Cancel or Escape restores the previous look. Each palette remembers its own accent. The first swatch restores **Default**, which also clears a violet accent inherited from an older version.
 
-[True black on desktop](docs/screenshots/true-black.png) · [True black on a phone](docs/screenshots/true-black-phone.png)
+| Pure black background | Default accent | Optional Today landscape |
+|---|---|---|
+| [True black](docs/screenshots/black-tasks.png) | White | Moonlit mountains |
+| [Glacier](docs/screenshots/theme-glacier.png) | Ice blue | Alpine peaks and a ringed planet |
+| [Ember](docs/screenshots/theme-ember.png) | Amber | Desert sunset |
+| [Canopy](docs/screenshots/theme-canopy.png) | Mint | Forest and crescent moon |
 
-![UltraNote Appearance panel with nine themes](docs/screenshots/appearance.png)
+Turn off **Follow system** to keep one palette all day. For automatic switching, enable it and choose a light and a dark palette. The accent controls affect the currently visible palette. Deadline warnings, high priorities and custom covers retain their colors. Choose **Edit → Cover color → Theme accent** to make a notebook follow the workspace.
+
+Sign-in, phone capture and offline drafts reuse colors from the last workspace opened in that browser. If your Android shortcut uses a separate browser, open UltraNote there once after updating. The capture chooser reads colors locally and makes no extra request for them.
+
+[Phone picker](docs/screenshots/appearance-phone.png) · [Today on a phone](docs/screenshots/black-today-phone.png)
+
+![UltraNote Appearance panel with twelve themes](docs/screenshots/appearance.png)
+
+### Sync and offline drafts
+
 - Auto-sync poll keeps two open tabs in agreement
-- Service-worker caching for offline browsing
-- Versioned cache name so a deploy invalidates the right things
+- The service worker caches the standalone drafts editor and its color helper for offline writing.
 
 ---
 
@@ -518,6 +530,7 @@ Now you have versioned history of every change to your notes, separate from the 
 | `app.js` | Client state, navigation, shared editors and core views |
 | `notebooks.js` | Notebook search, overview, templates, linked sources and page actions |
 | `styles.css` | Theme tokens, responsive layout, mobile drawer + FAB, component styles |
+| `themes.js`, `theme-cache.js` | Live preview, palette preferences and browser-local colors for standalone screens |
 | `sw.js` | Service worker — versioned offline cache |
 | `manifest.json` | PWA manifest (install + share-target) |
 | `autosync.js` | Cross-tab polling sync layer |
@@ -533,7 +546,7 @@ Now you have versioned history of every change to your notes, separate from the 
 
 ### Versioned cache pattern
 
-Every deploy that changes a front-end file bumps the `CACHE` constant in `sw.js`. Old caches are evicted on activate. Users get the new build on next reload — no manual hard-refresh required.
+When changing the offline editor or its dependencies, bump `CACHE` in `sw.js`. Activation removes old caches. Authenticated workspace pages and data stay out of Cache Storage.
 
 ---
 

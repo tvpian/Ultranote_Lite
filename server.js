@@ -195,7 +195,8 @@ app.use((req, res, next) => {
   return res.redirect('/login');
 });
 
-// === Login page (GET) with animated subtle gradient + graceful errors ===
+// === Login page (GET) with browser-local colors and sign-in errors ===
+const standaloneTheme = fs.readFileSync(path.join(__dirname,'theme-cache.js'),'utf8');
 app.get('/login', (req, res) => {
   const q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
 
@@ -219,88 +220,27 @@ app.get('/login', (req, res) => {
 <link rel="icon" type="image/png" sizes="32x32" href="/ultranote-32.png" />
   <link rel="icon" type="image/svg+xml" sizes="any" href="/ultranote.svg" />
   <link rel="apple-touch-icon" href="/ultranote-180.png" />
+<script>${standaloneTheme}</script>
 <style>
 :root {
-  --bg1:#0c0917; --bg2:#161122; --bg3:#1c1430;
-  --card: rgba(30,34,45,.92);
-  --fg:#f5f7fa; --muted:#97a5b8;
-  --acc:#8b6dff;
-  --border:#281f3e;
-  --input-bg:#14101f; --input-border:#3a2a5a;
-  --btn-bg:#6b46e5; --btn-border:#5b3dd1;
+  color-scheme:dark; --bg:#0d1220; --card:#181f34; --fg:#f0f4ff; --muted:#adb9d4;
+  --acc:#abbaff; --action:#495aca; --border:color-mix(in srgb,var(--muted) 42%,var(--card));
 }
 *{ box-sizing:border-box; font-family:"Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-body{
-  margin:0; min-height:100vh; color:var(--fg); display:flex; align-items:center; justify-content:center; padding:2rem;
-  font-feature-settings:"kern" 1,"liga" 1,"calt" 1;
-  -webkit-font-smoothing:antialiased;
-  background:
-    radial-gradient(1100px 700px at 20% 15%, rgba(139,109,255,0.16), transparent 60%),
-    radial-gradient(900px 600px at 85% 80%, rgba(107,70,229,0.13), transparent 60%),
-    radial-gradient(700px 500px at 50% 50%, rgba(167,139,250,0.05), transparent 70%),
-    linear-gradient(160deg, var(--bg1) 0%, #060410 100%);
-  background-attachment:fixed;
-}
-@keyframes bg-pan{ 0%{background-position:0% 0%} 100%{background-position:100% 100%} }
-.card{
-  background:
-    linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%),
-    rgba(20, 15, 36, 0.72);
-  border:1px solid rgba(255,255,255,0.08); border-radius:20px;
-  padding:2.5rem 2rem; max-width:420px; width:100%;
-  backdrop-filter:blur(24px) saturate(180%);
-  -webkit-backdrop-filter:blur(24px) saturate(180%);
-  box-shadow:
-    0 1px 0 rgba(255,255,255,0.06) inset,
-    0 12px 32px rgba(0,0,0,0.55),
-    0 32px 80px rgba(0,0,0,0.45),
-    0 0 64px rgba(139,109,255,0.10);
-}
-h1{
-  margin:0 0 .5rem; font-size:1.9rem; font-weight:600; text-align:center;
-  background:linear-gradient(45deg, var(--acc), #a78bfa);
-  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-}
+body{ margin:0; min-height:100svh; color:var(--fg); display:grid; place-items:center; padding:2rem; background:var(--bg); }
+.card{ background:var(--card); border:1px solid var(--border); border-radius:20px; padding:2.5rem 2rem; max-width:420px; width:100%; }
+h1{ margin:0 0 .5rem; font-size:1.9rem; font-weight:600; text-align:center; color:var(--fg); }
 .subtitle{ text-align:center; color:var(--muted); font-size:.95rem; margin:0 0 1.75rem; }
 form{ display:flex; flex-direction:column; gap:1.1rem; }
 label{ font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; font-weight:600; color:var(--muted); }
-input[type=password]{
-  width:100%; padding:.85rem 1rem; border-radius:10px; border:1px solid rgba(255,255,255,0.10);
-  background:rgba(0,0,0,0.25); color:var(--fg); font-size:1rem; outline:none;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.35) inset;
-  transition:border-color .18s, box-shadow .18s, background .18s;
-}
-input[type=password]:hover{ border-color:rgba(139,109,255,0.30); }
-input[type=password]:focus{
-  border-color:rgba(139,109,255,0.65);
-  background:rgba(0,0,0,0.30);
-  box-shadow:
-    0 1px 2px rgba(0,0,0,0.30) inset,
-    0 0 0 3px rgba(139,109,255,0.18),
-    0 0 24px rgba(139,109,255,0.12);
-}
-button{
-  padding:.85rem 1rem; border-radius:10px; border:1px solid rgba(139,109,255,0.7);
-  background:linear-gradient(180deg, #9d83ff 0%, #7c5cff 100%); color:#fff;
-  font-size:1rem; font-weight:600; cursor:pointer;
-  text-shadow:0 1px 0 rgba(0,0,0,0.20);
-  box-shadow:
-    0 1px 0 rgba(255,255,255,0.18) inset,
-    0 1px 3px rgba(107,70,229,0.30),
-    0 4px 12px rgba(107,70,229,0.25);
-  transition:background .18s, transform .12s cubic-bezier(0.34, 1.20, 0.36, 1), box-shadow .18s;
-}
-button:hover{
-  background:linear-gradient(180deg, #b09bff 0%, #8b6dff 100%);
-  transform:translateY(-1px);
-  box-shadow:
-    0 1px 0 rgba(255,255,255,0.22) inset,
-    0 2px 8px rgba(107,70,229,0.45),
-    0 8px 24px rgba(107,70,229,0.35),
-    0 0 32px rgba(139,109,255,0.30);
-}
-button:active{ transform:translateY(1px); }
-.err{ color:#ff6b6b; font-size:.9rem; text-align:center; margin-top:.25rem; font-weight:600; }
+input,button{ width:100%; padding:.85rem 1rem; border-radius:10px; font-size:1rem; }
+input{ border:1px solid var(--muted); background:var(--bg); color:var(--fg); }
+button{ border:0; background:var(--action); color:white; font-weight:600; cursor:pointer; }
+[data-black] button{ background:var(--acc); color:black; }
+button:hover{ filter:brightness(.9); }
+:focus-visible{ outline:2px solid var(--acc); outline-offset:3px; }
+.err{ color:#ff989e; font-size:.9rem; text-align:center; margin-top:.25rem; font-weight:600; }
+[data-theme=light] .err{ color:#ac3724; }
 .note{ font-size:.82rem; color:var(--muted); text-align:center; margin-top:.75rem; font-style:italic; line-height:1.6;
   border-top:1px solid var(--border); padding-top:.75rem; }
 footer{ margin-top:1.2rem; text-align:center; color:var(--muted); font-size:.75rem; }
@@ -317,7 +257,7 @@ footer{ margin-top:1.2rem; text-align:center; color:var(--muted); font-size:.75r
 <body>
   <div class="card"${errHtml ? ' aria-live="polite"' : ''}>
     <div class="icon">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
         <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
       </svg>
@@ -1218,7 +1158,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);

@@ -92,7 +92,9 @@ function saveCapture(input,read,write,readingJobs){
 function install(app,read,write,readingJobs){
   // Inline only static, first-party code. Never interpolate shared text.
   const file=name=>readFileSync(path.join(__dirname,name),'utf8');
-  const page=file('capture.html').replace('/* LINK_LABELS */',()=>file('link-labels.js'));
+  const page=file('capture.html')
+    .replace('/* THEME_CACHE */',()=>file('theme-cache.js'))
+    .replace('/* LINK_LABELS */',()=>file('link-labels.js'));
   app.use((req,res,next)=>{
     if(!isCapture(req)) return next();
     res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}).send(page);

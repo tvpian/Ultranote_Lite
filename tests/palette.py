@@ -14,7 +14,9 @@ def serve(route):
     path = request.url.split("/", 3)[-1].split("?")[0]
     if path.startswith("api/"):
         if path == "api/db" and request.method == "GET":
-            return route.fulfill(json=json.loads((root / "data.template.json").read_text()))
+            data = json.loads((root / "data.template.json").read_text())
+            data["settings"]["seenTip"] = True
+            return route.fulfill(json=data)
         return route.fulfill(json={"ok": True})
     file = root / (path or "index.html")
     if file.is_file() and file.suffix in (".html", ".css", ".js", ".woff2"):
@@ -51,6 +53,8 @@ def check(browser, mobile):
     }""")
     assert page.evaluate("""async () => {
       const previous = window.fetch;
+      // The setup save must not clear the simulated failure before the retry click.
+      clearTimeout(_saveTimer);
       const original = db.notes.find(n => n.id === 'n0');
       original.updatedAt = '2026-01-02';
       window.fetch = async () => Response.json({db: {notes: [
@@ -109,7 +113,7 @@ def check(browser, mobile):
         if query == "Quartz":
             assert page.input_value("#projectSelector") == "proj"
         elif query == "Obsidian":
-            assert page.inner_text(".nbTocTitleLabel") == query
+            assert page.inner_text("#bookOverview .book-mast h2") == query
             page.click("#backToNbs")
             page.wait_for_selector("#newNotebook")
         else:

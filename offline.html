@@ -3,10 +3,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline drafts · UltraNote</title>
+<script src="/theme-cache.js"></script>
 <style>
 body{color-scheme:light dark;font:16px/1.55 system-ui;max-width:850px;margin:4vh auto;padding:16px;color:CanvasText;background:Canvas}
 input,button,select,textarea{font:inherit;border:1px solid #8888;padding:10px;border-radius:8px;margin-bottom:10px;max-width:100%;box-sizing:border-box}
 textarea,input,select{width:100%}textarea{height:45vh}button{cursor:pointer}#publish{background:#4754ca;color:white}
+[data-theme] body{color-scheme:inherit;color:var(--fg);background:var(--bg)}
+[data-theme] a{color:var(--acc)}
+[data-theme] :is(input,button,select,textarea){background:var(--card);color:var(--fg);border-color:var(--muted)}
+[data-theme] #publish{background:var(--action);color:white}
+[data-black] #publish{background:var(--acc);color:black}
+[data-theme] :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
 <a href="/">← UltraNote</a>
 <h1>Offline drafts</h1>

@@ -2,8 +2,11 @@
 // Workspace settings contain only palette IDs and preferences.
 const Appearance = (() => {
   const palettes = {
-    dark:       ['Blue hour','dark', '#0d1220','#131a2b','#181f34','#f0f4ff','#adb9d4','#abbaff','#495aca','#6489ed','#ffdbab'],
     black:      ['True black','dark','#000000','#000000','#000000','#f5f5f5','#c2c2c2','#ffffff','#686868','#444444','#ffffff'],
+    glacier:    ['Glacier','dark',   '#000000','#000000','#000000','#f1fbff','#b3cbd7','#79dcff','#006e92','#155478','#acffff'],
+    ember:      ['Ember','dark',     '#000000','#000000','#000000','#fff8f2','#dbc4b4','#ffb464','#a54716','#923811','#ffe593'],
+    canopy:     ['Canopy','dark',    '#000000','#000000','#000000','#f0fff6','#b7d2c5','#7aeab2','#097352','#125d46','#daffc2'],
+    dark:       ['Blue hour','dark', '#0d1220','#131a2b','#181f34','#f0f4ff','#adb9d4','#abbaff','#495aca','#6489ed','#ffdbab'],
     tide:       ['Deep tide','dark', '#081819','#0c2022','#12292b','#e4f8f4','#9ebfbe','#68e0c8','#087569','#3fc1a5','#fff4c7'],
     dusk:       ['Afterglow','dark', '#1c1220','#261927','#302033','#fff1f7','#cdb1c8','#ffa9c7','#b33469','#e38497','#ffd691'],
     graphite:   ['Graphite','dark', '#111211','#191a18','#212220','#f6f4ed','#bbbcb5','#efc780','#92601b','#a28c6a','#fff1c5'],
@@ -23,33 +26,99 @@ const Appearance = (() => {
   function preferences(settings) {
     const {theme,appearance={}}=settings;
     const mode=theme==='system'?'system':valid(theme,'light')?'light':'dark';
-    return {mode,
+    const p={mode,
       light:valid(theme,'light')?theme:valid(appearance?.light,'light')?appearance.light:'light',
       dark:valid(theme,'dark')?theme:valid(appearance?.dark,'dark')?appearance.dark:'dark',
-      accent:Object.hasOwn(accents,appearance?.accent)?appearance.accent:'auto',
-      scenery:appearance?.scenery!==false};
+      accents:{}, scenery:appearance?.scenery!==false};
+    // Migrate the old global override to the saved palette(s) only. Preview
+    // owns this copy so Cancel never mutates the workspace preferences.
+    for(const id of Object.keys(palettes)){
+      const legacy=!appearance?.accents && (mode==='system' ? [p.light,p.dark].includes(id) : id===p[mode]);
+      const choice=appearance?.accents?.[id] ?? (legacy ? appearance?.accent : null);
+      if(Object.hasOwn(accents,choice)) p.accents[id]=choice;
+    }
+    return p;
   }
   const active = p => p[p.mode==='system'?(system.matches?'dark':'light'):p.mode];
+  const accentFor = p => p.accents[active(p)] || 'auto';
+  function colorsFor(p,id) {
+    const [,mode,bg,header,card,fg,muted,accent,action,horizon,sun]=palettes[id];
+    const [,bright,deep]=accents[p.accents[id]||'auto'];
+    return {'--bg':bg,'--header-bg':header,'--card':card,'--fg':fg,'--muted':muted,
+      '--acc':(mode==='dark'?bright:deep)||accent,'--action':deep||action,
+      '--horizon':horizon,'--sun':sun};
+  }
   function paint(settings) {
     const p=preview || preferences(settings);
     const id=active(p);
-    const [name,mode,bg,header,card,fg,muted,accent,action,horizon,sun]=palettes[id];
-    const [,bright,deep]=accents[p.accent];
+    const [name,mode,bg,header]=palettes[id];
     const root=document.documentElement;
+    const changed=root.dataset.palette!==id;
+    const accentChanged=root.dataset.accentMode!==accentFor(p);
     root.dataset.theme=mode;
     root.dataset.palette=id;
-    root.dataset.accentMode=p.accent;
+    root.toggleAttribute('data-black',bg==='#000000');
+    root.dataset.accentMode=accentFor(p);
     root.dataset.scenery=String(p.scenery);
-    const vars={'--bg':bg,'--header-bg':header,'--card':card,'--fg':fg,'--muted':muted,
-      '--acc':(mode==='dark'?bright:deep)||accent,'--action':deep||action,
-      '--horizon':horizon,'--sun':sun};
-    for(const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
+    const colors=colorsFor(p,id);
+    for(const [key,value] of Object.entries(colors)) root.style.setProperty(key,value);
+    if(changed || accentChanged){
+      const fill=colors['--action'];
+      const mark=mode==='dark'?colors['--acc']:'#fff';
+      const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+        <rect width="64" height="64" rx="16" fill="${fill}"/>
+        <path fill="white" d="M13 14h10v20a9 9 0 0 0 18 0v-8h10v8a19 19 0 0 1-38 0z"/>
+        <path fill="${mark}" d="m29 21 9-10h17L45 21z"/></svg>`;
+      const icon='data:image/svg+xml,'+encodeURIComponent(svg);
+      document.querySelector('.brand img').src=icon;
+      document.querySelector('link[rel=icon][type="image/svg+xml"]').href=icon;
+    }
+    if(changed){
+      const scene=document.querySelector('.daily-heading .landscape');
+      if(scene) scene.innerHTML=scenery(id);
+    }
+    if(!preview){
+      // Standalone screens can use the same colors without requesting the DB.
+      const cache={mode:p.mode,light:colorsFor(p,p.light),dark:colorsFor(p,p.dark)};
+      try{
+        const json=JSON.stringify(cache);
+        if(localStorage.getItem('un.colors')!==json) localStorage.setItem('un.colors',json);
+      }catch{}
+    }
     document.querySelector('meta[name="theme-color"]').content=header;
     document.getElementById('themeToggle').title='Appearance · '+name;
   }
 
-  // A shared silhouette keeps the theme thumbnails faithful to the Today banner.
-  function scenery() {
+  // Use identical art in the picker and on Today, including during live preview.
+  function scenery(id=document.documentElement.dataset.palette) {
+    if(['glacier','ember','canopy'].includes(id)){
+      const stars=Array.from({length:40},(_,i)=>`<circle cx="${i*97%480}" cy="${4+i*i*13%66}" r="${.45+i%3*.3}"/>`).join('');
+      const scene={
+        glacier:`<g stroke="var(--sun)" fill="none" stroke-linecap="round">
+          <ellipse cx="342" cy="52" rx="28" ry="28" fill="var(--horizon)"/>
+          <ellipse cx="342" cy="52" rx="62" ry="9" transform="rotate(-21 342 52)" stroke-width="3"/>
+          <path d="M185 57l43-20m-12 26 23-10m163-19 38-17" opacity=".6"/>
+          </g><path fill="var(--ridge)" opacity=".55" d="M0 80 188 48 247 80 301 58 339 88 396 64 480 93V136H0Z"/>
+          <path fill="var(--ridge)" d="M0 70 171 93 252 48 317 108 360 98 420 41 480 80V136H0Z"/>
+          <path d="M198 78 252 48 233 77 236 63M360 98 420 41 397 89 404 66M420 41 460 67 428 53" fill="var(--sun)"/>
+          <path d="M205 107H428L333 112 383 115 266 120 341 114Z" fill="var(--horizon)"/>`,
+        ember:`<circle cx="342" cy="72" r="48" fill="var(--sun)"/>
+          <path d="M278 67H408M282 74H403M285 82H413M288 92H407" stroke="var(--horizon)" stroke-width="3"/>
+          <path fill="var(--ridge)" opacity=".62" d="M0 65Q137 46 268 84T480 60V136H0Z"/>
+          <path fill="var(--ridge)" d="M0 98Q90 133 195 87T364 102Q414 73 480 79V136H0Z"/>
+          <path fill="var(--horizon)" d="M480 79Q411 72 313 122L260 136Q444 84 480 98M95 136Q233 45 311 80Q243 62 199 113Z"/>
+          <path d="M383 118Q431 94 480 99M167 97Q246 58 290 75" stroke="var(--sun)" opacity=".8" fill="none"/>`,
+        canopy:`<path d="M370 19a29 29 0 1 0 16 45 32 32 0 0 1-16-45" fill="var(--sun)"/>
+          <path d="M0 84Q151 12 280 87T480 58V136H0Z" fill="var(--ridge)" opacity=".45"/>
+          <path d="M0 66Q242 112 316 106T480 69V136H0Z" fill="var(--ridge)"/>
+          ${Array.from({length:26},(_,i)=>{
+            const x=130+14*i,y=109-Math.pow((x-320)/30,2);
+            return `<path transform="translate(${x} ${y}) scale(${.28+(i*7%11)/10})" fill="var(--ridge)" d="M0-57-10-31H-5L-16-14H-9L-20 0H20L9-14H16L5-31H10Z"/>`;
+          }).join('')}
+          <path fill="var(--horizon)" d="M338 103Q393 106 337 113T363 136H271Q273 123 320 115T338 103Z"/>`
+      };
+      return `<svg class="vista" viewBox="0 0 480 136" aria-hidden="true" preserveAspectRatio="xMaxYMid slice"><g fill="var(--sun)">${stars}</g>${scene[id]}</svg>`;
+    }
     return `<svg class="vista" viewBox="0 0 480 136" aria-hidden="true" preserveAspectRatio="xMaxYMid slice">
       <circle fill="var(--sun)" opacity=".10" cx="326" cy="62" r="61"/>
       <circle fill="var(--sun)" opacity=".16" cx="326" cy="62" r="42"/>
@@ -88,16 +157,16 @@ const Appearance = (() => {
     dialog.setAttribute('aria-labelledby','appearanceTitle');
     const cards=Object.entries(palettes).map(([id,[name,mode,bg,header,card,fg,muted,accent,action,horizon,sun]])=>
       `<button class="theme-card" data-choice="${id}" data-tone="${mode}" style="--sky:${header};--horizon:${horizon};--sun:${sun};--ridge:${mode==='dark'?bg:action}">
-        <span class="landscape">${scenery()}</span>
-        <span class="theme-caption">${name}<span class="inks" aria-hidden="true">${[card,horizon,action].map(c=>`<i style="background:${c}"></i>`).join('')}</span></span>
+        <span class="landscape">${scenery(id)}</span>
+        <span class="theme-caption">${name}<span class="inks" aria-hidden="true">${[card,horizon,accent].map(c=>`<i style="background:${c}"></i>`).join('')}</span></span>
       </button>`).join('');
     dialog.innerHTML=`<div class="appearance-head"><h2 id="appearanceTitle">Appearance</h2>
       <button class="theme-close" aria-label="Close appearance">×</button></div>
       <div class="appearance-body">
         <div class="appearance-line"><strong>Color theme</strong><label><input type="checkbox" id="followSystem"> Follow system</label></div>
         <div class="theme-grid">${cards}</div>
-        <div class="appearance-line"><strong>Accent</strong><div class="accent-grid" role="group" aria-label="Accent color">
-        ${Object.entries(accents).map(([id,[label,bright,deep]])=>`<button data-accent="${id}" title="${label}" aria-label="${label}" style="--swatch:${deep||'conic-gradient(#727cf8,#f984a8,#ffbf63,#54cbae,#727cf8)'}"></button>`).join('')}
+        <div class="appearance-line"><strong>Accent <small class="accent-name"></small></strong><div class="accent-grid" role="group" aria-label="Accent color">
+        ${Object.entries(accents).map(([id,[label,bright,deep]])=>`<button data-accent="${id}" title="${label}" aria-label="${label}" style="--swatch:${deep||'var(--default-ink)'}"></button>`).join('')}
         </div></div>
         <label class="scene-option"><input id="showScenery" type="checkbox"> Show landscape on Today</label>
       </div>
@@ -107,13 +176,16 @@ const Appearance = (() => {
     function refresh() {
       paint(db.settings);
       const id=active(preview);
+      const key=accentFor(preview);
+      find('.accent-name').textContent=key==='auto'?'Default':accents[key][0];
+      dialog.style.setProperty('--default-ink',palettes[id][7]);
       find('#followSystem').checked=preview.mode==='system';
       find('#showScenery').checked=preview.scenery;
       dialog.querySelectorAll('[data-choice]').forEach(b=>{
         const selected=preview.mode==='system'?preview[b.dataset.tone]===b.dataset.choice:b.dataset.choice===id;
         b.setAttribute('aria-pressed',String(selected));
       });
-      dialog.querySelectorAll('[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===preview.accent)));
+      dialog.querySelectorAll('[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===accentFor(preview))));
       find('[aria-live]').textContent=preview.mode==='system'?
         'Light: '+palettes[preview.light][0]+' · Dark: '+palettes[preview.dark][0]:palettes[id][0];
     }
@@ -123,14 +195,14 @@ const Appearance = (() => {
       if(preview.mode!=='system') preview.mode=tone;
       refresh();
     });
-    dialog.querySelectorAll('[data-accent]').forEach(b=>b.onclick=()=>{preview.accent=b.dataset.accent;refresh();});
+    dialog.querySelectorAll('[data-accent]').forEach(b=>b.onclick=()=>{preview.accents[active(preview)]=b.dataset.accent;refresh();});
     find('#followSystem').onchange=ev=>{preview.mode=ev.target.checked?'system':palettes[active(preview)][1];refresh();};
     find('#showScenery').onchange=ev=>{preview.scenery=ev.target.checked;refresh();};
     function finish(commit=false) {
       if (commit) {
         const {mode,...options}=preview;
         db.settings.theme=mode==='system'?'system':active(preview);
-        db.settings.appearance=options;
+        db.settings.appearance={...options,accent:accentFor(preview)};
       }
       preview=null;
       system.removeEventListener('change',refresh);

@@ -292,13 +292,13 @@
           #research-modal .rm-input, #research-modal .rm-textarea{width:100%;box-sizing:border-box;background:rgba(127,127,127,0.10);
             color:var(--text,inherit);border:1px solid var(--border,#333);border-radius:8px;padding:10px 12px;font-size:14px;
             font-family:inherit;outline:none;}
-          #research-modal .rm-input:focus, #research-modal .rm-textarea:focus{border-color:var(--accent,#4a90e2);}
+          #research-modal .rm-input:focus, #research-modal .rm-textarea:focus{border-color:var(--acc);}
           #research-modal .rm-textarea{min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:13px;}
           #research-modal .rm-hint{font-size:11px;color:var(--muted,#999);margin-top:8px;display:flex;justify-content:space-between;gap:8px;}
           #research-modal .rm-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
           #research-modal .rm-actions button{padding:8px 14px;border-radius:8px;border:1px solid var(--border,#333);
             background:transparent;color:var(--text,inherit);font-size:13px;cursor:pointer;}
-          #research-modal .rm-actions .rm-primary{background:var(--accent,#4a90e2);color:#fff;border-color:var(--accent,#4a90e2);font-weight:600;}
+          #research-modal .rm-actions .rm-primary{background:var(--action);color:#fff;border-color:var(--acc);font-weight:600;}
           #research-modal .rm-actions button:hover{filter:brightness(1.1);}
         </style>
         <div class="rm-box" role="dialog" aria-modal="true">
@@ -368,15 +368,15 @@
           #research-modal .rm-input{width:100%;box-sizing:border-box;background:rgba(127,127,127,0.10);
             color:var(--text,inherit);border:1px solid var(--border,#333);border-radius:8px;padding:10px 12px;font-size:14px;
             font-family:inherit;outline:none;}
-          #research-modal .rm-input:focus{border-color:var(--accent,#4a90e2);}
+          #research-modal .rm-input:focus{border-color:var(--acc);}
           #research-modal .rm-list{margin-top:10px;max-height:260px;overflow-y:auto;border:1px solid var(--border,#333);
             border-radius:8px;background:rgba(127,127,127,0.04);}
           #research-modal .rm-item{padding:8px 12px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;
             border-bottom:1px solid rgba(127,127,127,0.08);}
           #research-modal .rm-item:last-child{border-bottom:none;}
-          #research-modal .rm-item.active,#research-modal .rm-item:hover{background:rgba(74,144,226,0.18);}
+          #research-modal .rm-item.active,#research-modal .rm-item:hover{background:var(--work-accent);}
           #research-modal .rm-item-icon{opacity:0.7;font-size:12px;width:16px;text-align:center;}
-          #research-modal .rm-item-create{color:var(--accent,#4a90e2);font-weight:600;}
+          #research-modal .rm-item-create{color:var(--acc);font-weight:600;}
           #research-modal .rm-empty{padding:18px;text-align:center;color:var(--muted,#999);font-size:12px;}
           #research-modal .rm-hint{font-size:11px;color:var(--muted,#999);margin-top:10px;display:flex;justify-content:space-between;gap:8px;}
           #research-modal .rm-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;}
@@ -1004,7 +1004,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         .research-hero h1{margin:0;font-size:22px;}
         .research-hero p{margin:2px 0 0;color:var(--muted);font-size:13px;}
         .research-actions{display:flex;gap:8px;flex-wrap:wrap;}
-        .research-actions button{background:var(--accent,#4a90e2);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;}
+        .research-actions button{background:var(--action);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;}
         .research-actions button:hover{filter:brightness(1.1);}
         .research-actions .kbd{opacity:.85;font-weight:400;margin-left:6px;font-size:11px;}
         .research-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start;}
@@ -1013,14 +1013,14 @@ Things outside UltraNote that compound. Adopt one at a time.
         .research-card-title .research-count{font-size:11px;font-weight:500;color:var(--muted);background:rgba(127,127,127,0.12);border-radius:10px;padding:1px 8px;}
         .research-card-body{font-size:13px;min-width:0;}
         .research-card-footer{margin-top:10px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
-        .research-link{background:transparent;border:none;color:var(--link,#3b82f6);cursor:pointer;padding:2px 0;text-align:left;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+        .research-link{background:transparent;border:none;color:var(--acc);cursor:pointer;padding:2px 0;text-align:left;font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
         .research-link:hover{text-decoration:underline;}
         /* Action chip: clearly a button. Square-ish, bordered, bold. */
         .research-chip{display:inline-flex;align-items:center;gap:4px;background:var(--card,#fff);color:var(--text,inherit);border:1px solid var(--border,#555);border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;text-decoration:none;line-height:1.2;white-space:nowrap;}
-        .research-chip:hover{background:rgba(74,144,226,0.12);border-color:var(--accent,#4a90e2);color:var(--accent,#4a90e2);text-decoration:none;}
+        .research-chip:hover{background:var(--work-accent);border-color:var(--acc);color:var(--acc);text-decoration:none;}
         /* Document reference: a thing, not an action. Rounded pill, no border. */
         .research-doc{display:inline-flex;align-items:center;gap:4px;background:rgba(127,127,127,0.14);color:var(--text,inherit);border:none;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:400;cursor:pointer;font-family:inherit;text-decoration:none;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-        .research-doc:hover{background:rgba(127,127,127,0.24);color:var(--link,#3b82f6);text-decoration:none;}
+        .research-doc:hover{background:rgba(127,127,127,0.24);color:var(--acc);text-decoration:none;}
         .research-doc::before{content:'•';opacity:.55;margin-right:2px;}
         .research-list{list-style:none;padding:0;margin:0;}
         .research-list li{padding:3px 0;display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0;}
@@ -1109,7 +1109,7 @@ Things outside UltraNote that compound. Adopt one at a time.
                     ? `<button class="research-link" ${openAttr} style="font-weight:600;font-size:12px;">${noteTitle}</button>`
                     : `<span style="font-weight:600;font-size:12px;color:var(--muted);">${noteTitle}</span>`;
                   const rows = g.tasks.map(t => {
-                    const colors = { high: '#ff6b6b', medium: '#8b6dff', low: '#64748b' };
+                    const colors = { high: '#ff6b6b', medium: 'var(--acc)', low: 'var(--priority-low)' };
                     const col = colors[t.priority || 'medium'];
                     return `<label class="row" style="gap:8px;align-items:flex-start;padding:3px 0 3px 14px;cursor:pointer;border-left:3px solid ${col};margin-left:4px;">
                       <input type="checkbox" data-followup-toggle="${esc(t.id)}">
@@ -1246,24 +1246,24 @@ Things outside UltraNote that compound. Adopt one at a time.
         .triage-head h1{margin:0;font-size:20px;}
         .triage-head p{margin:2px 0 0;color:var(--muted);font-size:12px;}
         .triage-head .triage-back{background:transparent;color:var(--text,inherit);border:1px solid var(--border,#444);padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer;}
-        .triage-head .triage-capture{background:var(--accent,#4a90e2);color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600;}
+        .triage-head .triage-capture{background:var(--action);color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600;}
         .triage-empty{padding:40px 20px;text-align:center;color:var(--muted);background:rgba(127,127,127,0.06);border-radius:12px;}
         .triage-list{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 180px);overflow-y:auto;border:1px solid var(--border,#333);border-radius:12px;padding:8px;background:rgba(127,127,127,0.04);}
         .triage-row{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;padding:8px 10px;background:var(--card,transparent);border:1px solid var(--border,transparent);border-radius:8px;min-width:0;}
         @media(max-width:700px){.triage-list .triage-row{grid-template-columns:minmax(0,1fr)}.triage-actions{justify-content:flex-end}}
-        .triage-row:hover{border-color:var(--accent,#4a90e2);}
-        .triage-row-filed{opacity:0.72;border-left:3px solid var(--accent,#4a90e2);}
+        .triage-row:hover{border-color:var(--acc);}
+        .triage-row-filed{opacity:0.72;border-left:3px solid var(--acc);}
         .triage-row-filed:hover{opacity:1;}
         .triage-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
         .triage-body{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;}
-        .triage-tag{font-size:11px;background:rgba(74,144,226,0.18);color:var(--accent,#4a90e2);border:1px solid rgba(74,144,226,0.35);padding:1px 7px;border-radius:10px;white-space:nowrap;font-weight:500;}
+        .triage-tag{font-size:11px;background:var(--work-accent);color:var(--acc);border:1px solid var(--pill-border);padding:1px 7px;border-radius:10px;white-space:nowrap;font-weight:500;}
         .triage-text{font-size:13px;outline:none;padding:4px 6px;border-radius:4px;min-width:0;word-break:break-word;flex:1;}
         .triage-text:focus{background:rgba(127,127,127,0.10);}
         .triage-actions{display:flex;gap:4px;}
         .triage-actions button{background:transparent;color:var(--text,inherit);border:1px solid var(--border,#444);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:14px;padding:0;}
         .triage-actions button:hover{background:rgba(127,127,127,0.18);}
         .triage-actions button[data-act="delete"]:hover{background:rgba(239,68,68,0.20);border-color:#ef4444;}
-        .triage-actions button[data-act="paper"]:hover{background:rgba(74,144,226,0.22);border-color:var(--accent,#4a90e2);}
+        .triage-actions button[data-act="paper"]:hover{background:var(--work-accent);border-color:var(--acc);}
         .triage-filed-toggle{background:transparent;color:var(--muted);border:1px dashed var(--border,#444);padding:4px 10px;border-radius:8px;font-size:11px;cursor:pointer;}
         .triage-filed-toggle:hover{color:var(--text,inherit);border-style:solid;}
       </style>
@@ -1539,11 +1539,11 @@ Things outside UltraNote that compound. Adopt one at a time.
         .triage-head h1{margin:0;font-size:20px;}
         .triage-head p{margin:2px 0 0;color:var(--muted);font-size:12px;}
         .triage-head .triage-back{background:transparent;color:var(--text,inherit);border:1px solid var(--border,#444);padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer;}
-        .triage-head .triage-capture{background:var(--accent,#4a90e2);color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600;}
+        .triage-head .triage-capture{background:var(--action);color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;cursor:pointer;font-weight:600;}
         .triage-empty{padding:40px 20px;text-align:center;color:var(--muted);background:rgba(127,127,127,0.06);border-radius:12px;}
         .triage-list{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 180px);overflow-y:auto;border:1px solid var(--border,#333);border-radius:12px;padding:8px;background:rgba(127,127,127,0.04);}
         .triage-row{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;padding:8px 10px;background:var(--card,transparent);border:1px solid var(--border,transparent);border-radius:8px;min-width:0;}
-        .triage-row:hover{border-color:var(--accent,#4a90e2);}
+        .triage-row:hover{border-color:var(--acc);}
         .triage-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
         .triage-text{font-size:13px;outline:none;padding:4px 6px;border-radius:4px;min-width:0;word-break:break-word;}
         .triage-text:focus{background:rgba(127,127,127,0.10);}
@@ -1551,7 +1551,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         .triage-actions button{background:transparent;color:var(--text,inherit);border:1px solid var(--border,#444);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:14px;padding:0;}
         .triage-actions button:hover{background:rgba(127,127,127,0.18);}
         .triage-actions button[data-act="delete"]:hover{background:rgba(239,68,68,0.20);border-color:#ef4444;}
-        .triage-actions button[data-act="open"]:hover{background:rgba(74,144,226,0.22);border-color:var(--accent,#4a90e2);}
+        .triage-actions button[data-act="open"]:hover{background:var(--work-accent);border-color:var(--acc);}
       </style>
       <div class="triage-wrap">
         <div class="triage-head">

@@ -451,7 +451,7 @@
           const tracked = !!t;
           const done = tracked && t.status === 'DONE';
           const badge = tracked
-            ? `<span class="pill" style="background:${done?'#4caf9e':'#8b6dff'};color:#fff;font-size:10px;margin-left:6px;">${done?'\u2713 done':'\u2192 tracked'}</span>`
+            ? `<span class="pill" style="background:${done?'#4caf9e':'var(--action)'};color:#fff;font-size:10px;margin-left:6px;">${done?'\u2713 done':'\u2192 tracked'}</span>`
             : '';
           const rowStyle = it.checked ? 'opacity:.55;text-decoration:line-through;' : '';
           return `<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid var(--btn-border);">

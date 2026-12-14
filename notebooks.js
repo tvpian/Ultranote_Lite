@@ -52,8 +52,8 @@ const Notebooks=(()=>{
     return createPage({title:title+' · '+todayKey(),notebookId:book.id,content,tags:[tag]});
   }
   function cover(book){
-    const tone=Object.hasOwn(colors,book.color)?colors[book.color]:Object.values(colors)[book.title.length%6];
-    return `<span class="book-cover" aria-hidden="true" style="--tone:${tone}"><i></i></span>`;
+    const tone=Object.hasOwn(colors,book.color)?colors[book.color]:null;
+    return `<span class="book-cover" aria-hidden="true"${tone?` data-custom style="--tone:${tone}"`:''}><i></i></span>`;
   }
   const recentKey='un.recentPages';
   function historyIds(){
@@ -89,12 +89,12 @@ const Notebooks=(()=>{
     return list.map(b=>`<option value="${e(b.id)}" ${b.id===selected?'selected':''}>${e(names.get(b.id))}</option>`).join('');
   }
   function edit(book,parentId){
-    const color=book?.color||Object.keys(colors)[(book?.title.length||0)%6];
+    const color=book?.color||'';
     const choices=Object.keys(colors).map(name=>`<option ${color===name?'selected':''}>${name}</option>`).join('');
     dialog(book?'Edit notebook':'New notebook',`
       <label>Title<input name="title" required maxlength="200" autofocus value="${e(book?.title)}" placeholder="e.g. Robot learning"></label>
       <label>Description<textarea rows="2" name="description" placeholder="What are you studying?">${e(book?.description)}</textarea></label>
-      <label>Cover color<select name="color" data-no-fancy>${choices}</select></label>
+      <label>Cover color<select name="color" data-no-fancy><option value="">Theme accent</option>${choices}</select></label>
       ${book?'':`<label>Start with<select name="starter" data-no-fancy><option value="">Empty notebook</option>
         <option value="research">Research project · 3 pages</option></select></label>
         <small>The research starter includes a question, paper review and experiment log.</small>`}`,
@@ -320,7 +320,7 @@ const Notebooks=(()=>{
       ${sub.length?`<div class="work-row"><strong>Inside</strong>${sub.map(b=>`<button class="btn" data-book="${e(b.id)}">${e(label(b))}</button>`).join('')}</div>`:''}
       <div class="book-templates"><div class="book-flex"><h3>Start from a template</h3>
         ${tpl?`<small>New page uses ${e(label(tpl))}</small>`:''}</div>
-        <div class="book-choices">${Object.entries(templates).map(([key,[name]],i)=>`<button data-template="${key}" style="--tone:${Object.values(colors)[i]}"><span>+</span>${name}</button>`).join('')}</div>
+        <div class="book-choices">${Object.entries(templates).map(([key,[name]])=>`<button data-template="${key}"><span>+</span>${name}</button>`).join('')}</div>
       </div>
       <div class="book-jump book-actions">
         <button class="btn" data-jump="bookPagesPanel">Pages</button>

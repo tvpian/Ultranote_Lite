@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Save to UltraNote</title>
 <link rel="icon" href="/ultranote.svg">
+<script>/* THEME_CACHE */</script>
 <style>
 :root{color-scheme:dark;--bg:#0c1120;--panel:#171e32;--text:#f5f7ff;--hint:#abb7d3;--edge:#303b55;--accent:#a8baff;--button:#202940;--ok:#66e2c2}
 @media(prefers-color-scheme:light){
  :root{color-scheme:light;--bg:#eef2fa;--panel:white;--text:#19223b;--hint:#556482;--edge:#d7deec;--accent:#384fbe;--button:#f5f7fd;--ok:#09755b}
 }
+[data-theme]{--panel:var(--card);--text:var(--fg);--hint:var(--muted);--accent:var(--acc);--ok:var(--acc);
+ --edge:color-mix(in srgb,var(--muted) 55%,var(--card));--button:color-mix(in srgb,var(--acc) 8%,var(--card))}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;min-height:100svh;padding:18px;display:grid;place-items:center}
 button,textarea,a{font:inherit;color:inherit}

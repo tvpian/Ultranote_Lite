@@ -73,6 +73,7 @@
     }
   </style>
   -->
+  <script src="/theme-cache.js" data-startup></script>
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- highlight.js theme (GitHub Dark) for fenced code-block syntax colors -->
@@ -122,7 +123,7 @@
         <div class="muted">Today: <span id="todayStr"></span></div>
         <div class="row" id="dailyDateControls" style="margin-top:8px;gap:6px;align-items:center;flex-wrap:wrap;">
           <button class="btn" id="prevDay" aria-label="Previous day" style="flex:0 0 auto;padding:4px 10px;font-size:14px;">‹</button>
-          <input id="dailyDateNav" type="date" aria-label="Daily note date" style="flex:1;min-width:0;background:#14101f;border:1px solid #2a2245;color:var(--fg);padding:6px 8px;border-radius:8px;" />
+          <input id="dailyDateNav" type="date" aria-label="Daily note date" style="flex:1;min-width:0;background:var(--input-bg);border:1px solid var(--input-border);color:var(--fg);padding:6px 8px;border-radius:8px;" />
           <button class="btn" id="nextDay" aria-label="Next day" style="flex:0 0 auto;padding:4px 10px;font-size:14px;">›</button>
         </div>
         <button id="newDaily" class="btn" style="margin-top:8px;width:100%;">Open/Create Daily</button>

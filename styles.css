@@ -2226,16 +2226,12 @@ a {
   color-scheme: dark;
 }
 
-/* Ensure the calendar picker icon is visible and clickable with blue color */
+/* Let the native calendar glyph follow the selected color scheme. */
 #taskDueDate::-webkit-calendar-picker-indicator,
 #projTaskDueDate::-webkit-calendar-picker-indicator,
 #taskEditDue::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.8;
-  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%234ea1ff'%3e%3cpath fill-rule='evenodd' d='M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z' clip-rule='evenodd'/%3e%3c/svg%3e");
-  background-size: 16px 16px;
-  background-repeat: no-repeat;
-  background-position: center;
   width: 20px;
   height: 20px;
 }
@@ -2282,7 +2278,7 @@ a {
 #taskEditDue::-webkit-datetime-edit-month-field:focus,
 #taskEditDue::-webkit-datetime-edit-day-field:focus,
 #taskEditDue::-webkit-datetime-edit-year-field:focus {
-  background: var(--acc);
+  background: var(--action);
   color: white;
   outline: none;
 }
@@ -2300,7 +2296,7 @@ input[type="date"]::-webkit-clear-button {
 
 /* Simplified approach for calendar popup styling */
 input[type="date"] {
-  accent-color: #8b6dff;
+  accent-color: var(--action);
 }
 
 /* --- Notebook styles --- */
@@ -4034,9 +4030,9 @@ body.is-routing #content > * {
    ui-polish.js adds .pulse-once when a pill's text changes (task count etc.).
    Class auto-removes via animationend so it can re-fire. */
 @keyframes pillPulse {
-  0%   { transform: scale(1);    box-shadow: 0 0 0 0 rgba(139,109,255,0.50); }
-  35%  { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(139,109,255,0.00); }
-  100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(139,109,255,0.00); }
+  0%   { transform: scale(1);    box-shadow: 0 0 0 0 var(--pill-border); }
+  35%  { transform: scale(1.18); box-shadow: 0 0 0 6px transparent; }
+  100% { transform: scale(1);    box-shadow: 0 0 0 0 transparent; }
 }
 .pill.pulse-once,
 .badge.pulse-once {
@@ -4064,7 +4060,7 @@ body.is-routing #content > * {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(139,109,255,0.08) 50%,
+    var(--work-accent) 50%,
     transparent 100%
   );
   transform: translateX(-100%);
@@ -4076,7 +4072,7 @@ body.is-routing #content > * {
 [data-theme="light"] .skeleton { background: rgba(15,12,30,0.05); }
 [data-theme="light"] .skeleton::after {
   background: linear-gradient(
-    90deg, transparent 0%, rgba(107,70,229,0.10) 50%, transparent 100%
+    90deg, transparent 0%, var(--work-accent) 50%, transparent 100%
   );
 }
 
@@ -4202,7 +4198,7 @@ body.is-routing #content > * {
   overflow-y: auto;
   flex: 1;
   scrollbar-width: thin;
-  scrollbar-color: rgba(139,109,255,0.30) transparent;
+  scrollbar-color:var(--muted) var(--card);
 }
 .cmdk-item {
   display: flex;
@@ -4665,7 +4661,7 @@ a.wikilink {
   cursor: pointer;
   padding: 0 1px;
 }
-a.wikilink:hover { background: rgba(78, 161, 255, 0.12); border-bottom-style: solid; }
+a.wikilink:hover { background:var(--work-accent); border-bottom-style: solid; }
 a.wikilink.missing {
   color: #a5a5a5;
   border-bottom: 1px dashed #777;
@@ -5127,11 +5123,11 @@ body.focus-mode .editor-pane-wrap > .pane-preview {
   font-size: 11px;
   font-weight: 600;
 }
-.note-outline-tab:hover { background: rgba(139,109,255,0.1); }
+.note-outline-tab:hover { background: var(--work-accent); }
 .note-outline-tab.active {
   color: var(--fg);
-  background: rgba(139,109,255,0.18);
-  border-color: rgba(139,109,255,0.35);
+  background: var(--work-accent);
+  border-color: var(--pill-border);
 }
 .note-outline-item {
   display: block;
@@ -5150,7 +5146,7 @@ body.focus-mode .editor-pane-wrap > .pane-preview {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.note-outline-item:hover { background: rgba(139,109,255,0.14); }
+.note-outline-item:hover { background: var(--work-accent); }
 .note-outline-item[data-level="1"] { font-weight: 700; }
 .note-outline-item[data-level="2"] { padding-left: 18px; }
 .note-outline-item[data-level="3"] { padding-left: 30px; font-size: 11.5px; opacity: 0.92; }
@@ -5257,7 +5253,7 @@ body.focus-mode .editor-pane-wrap > .pane-preview {
   border-radius: 8px;
   white-space: nowrap;
 }
-.note-pin-toggle:hover { background: rgba(139,109,255,0.1); color: var(--fg); }
+.note-pin-toggle:hover { background: var(--work-accent); color: var(--fg); }
 .note-pin-toggle input { margin: 0; accent-color: var(--acc); }
 
 /* View-controls row: mode cycle + outline toggle grouped together; the
@@ -5735,30 +5731,7 @@ select option:hover {
   color: #5b3dd1;
 }
 
-/* --- Date inputs: visible calendar icon hint so the dropdown intent
-   reads correctly. Browsers still own the actual picker popover, but
-   at least the input now LOOKS like a date picker that matches the
-   rest of the dropdowns. --- */
-input[type="date"] {
-  position: relative;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' viewBox='0 0 24 24' stroke='%238b6dff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2' ry='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>") !important;
-  background-position: calc(100% - 10px) 50% !important;
-  background-size: 14px 14px !important;
-  background-repeat: no-repeat !important;
-  padding-right: 32px !important;
-  cursor: pointer;
-}
-input[type="date"]::-webkit-calendar-picker-indicator {
-  opacity: 0;
-  cursor: pointer;
-  position: absolute;
-  right: 0;
-  width: 32px;
-  height: 100%;
-}
-[data-theme="light"] input[type="date"] {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' viewBox='0 0 24 24' stroke='%236b46e5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2' ry='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>") !important;
-}
+input[type=date] { cursor:pointer; }
 
 /* ==========================================================
    Phase 6: Fancy autocomplete popup (reuses .fancy-select-popup look).
@@ -5771,88 +5744,23 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   gap: 12px;
 }
 .fancy-autocomplete-popup .fancy-ac-count {
-  font-size: 10px;
-  opacity: 0.55;
-  background: rgba(139, 109, 255, 0.18);
-  border-radius: 999px;
-  padding: 1px 7px;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
+  font-size:10px; background:var(--work-accent); color:var(--fg);
+  border-radius:999px; padding:1px 7px; font-variant-numeric:tabular-nums; flex-shrink:0;
 }
-.fancy-autocomplete-popup .fancy-select-opt.is-selected .fancy-ac-count {
-  opacity: 0.85;
-}
-[data-theme="light"] .fancy-autocomplete-popup .fancy-ac-count {
-  background: rgba(139, 109, 255, 0.14);
-  color: #5b3dd1;
-}
-
-/* ==========================================================
-   Phase 7: Smart tag suggestion chips (.tag-sugg-chip).
-   Styles the row of chips below tag inputs. Existing-corpus tags
-   look "proven" (solid pale-purple); newly-extracted candidates
-   look "tentative" (dashed accent border with sparkle prefix).
-   ========================================================== */
 .tag-sugg-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--muted);
-  opacity: 0.7;
-  margin-right: 4px;
-  flex-shrink: 0;
-  align-self: center;
+  font-size:10px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);
+  margin-right:4px; flex-shrink:0; align-self:center;
 }
 .tag-sugg-chip {
-  font-size: 11px;
-  border-radius: 999px;
-  padding: 2px 9px;
-  cursor: pointer;
-  background: rgba(139, 109, 255, 0.10);
-  border: 1px solid rgba(139, 109, 255, 0.22);
-  color: var(--fg);
-  opacity: 0.85;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease, transform 0.12s ease;
-  font-family: inherit;
-  line-height: 1.4;
+  font-size:11px; border-radius:999px; padding:2px 9px; cursor:pointer;
+  background:var(--work-accent); border:1px solid var(--pill-border); color:var(--fg);
+  transition:background .12s ease,border-color .12s ease,transform .12s ease;
+  font-family:inherit; line-height:1.4;
 }
+.tag-sugg-chip.is-new { background:transparent; border-style:dashed; color:var(--acc); }
 .tag-sugg-chip:hover {
-  background: rgba(139, 109, 255, 0.22);
-  border-color: rgba(139, 109, 255, 0.5);
-  color: #efe9ff;
-  opacity: 1;
-  transform: translateY(-1px);
-}
-.tag-sugg-chip.is-new {
-  background: transparent;
-  border: 1px dashed rgba(139, 109, 255, 0.45);
-  color: var(--acc);
-  opacity: 0.78;
-}
-.tag-sugg-chip.is-new:hover {
-  background: rgba(139, 109, 255, 0.14);
-  border-style: solid;
-  color: #efe9ff;
-  opacity: 1;
-}
-[data-theme="light"] .tag-sugg-chip {
-  background: rgba(107, 70, 229, 0.08);
-  border: 1px solid rgba(107, 70, 229, 0.2);
-  color: #334155;
-}
-[data-theme="light"] .tag-sugg-chip:hover {
-  background: rgba(107, 70, 229, 0.18);
-  border-color: rgba(107, 70, 229, 0.45);
-  color: #5b3dd1;
-}
-[data-theme="light"] .tag-sugg-chip.is-new {
-  background: transparent;
-  border: 1px dashed rgba(107, 70, 229, 0.4);
-  color: #5b3dd1;
-}
-[data-theme="light"] .tag-sugg-chip.is-new:hover {
-  background: rgba(107, 70, 229, 0.1);
-  border-style: solid;
+  background:var(--btn-active-bg); border:1px solid var(--acc); color:var(--fg);
+  transform:translateY(-1px);
 }
 
 /* ==================================================================
@@ -6228,7 +6136,7 @@ input[type="checkbox"] { accent-color: var(--action); }
 .studio button:disabled { opacity:.6; cursor:default; }
 .lanes section { border-radius:14px; padding:14px; background:var(--header-bg); border:1px solid var(--border); min-height:160px; }
 .lanes h3::before { content:''; width:9px; height:9px; display:inline-block; margin-right:8px; border-radius:50%; background:var(--muted); }
-[data-lane=TODO] h3::before { background:#848cff; }
+[data-lane=TODO] h3::before { background:var(--acc); }
 [data-lane=DONE] h3::before { background:#30b793; }
 .studio .work-task, .studio button.work-task {
   padding:15px; border:1px solid var(--border); border-radius:12px; margin:10px 0;
@@ -6275,6 +6183,9 @@ body:has(.studio) { overflow-anchor:none; }
 /* Shared palette surfaces. data-theme controls native form color schemes. */
 :root[data-palette] {
   --card-bg: var(--card);
+  --link:var(--acc);
+  --acc-dim:var(--work-accent);
+  --priority-low:color-mix(in srgb,var(--muted) 80%,var(--card));
   --border: color-mix(in srgb,var(--fg) 13%,var(--card));
   --btn-border: color-mix(in srgb,var(--fg) 20%,var(--card));
   --btn-bg: color-mix(in srgb,var(--fg) 4%,var(--card));
@@ -6358,7 +6269,7 @@ body:has(#appearance[open]) { overflow:hidden; }
 .appearance-body { overflow:auto; overscroll-behavior:contain; padding:6px 24px 24px; }
 #appearance label { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; }
 #appearance input[type=checkbox] { width:17px; height:17px; margin:0; }
-.theme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin:14px 0 22px; }
+.theme-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin:14px 0 22px; }
 #appearance button.theme-card {
   text-align:left; background:var(--header-bg); border:1px solid var(--border);
   border-radius:12px; overflow:hidden;
@@ -6391,7 +6302,7 @@ body:has(#appearance[open]) { overflow:hidden; }
   #mobileAppearance .theme-orb { width:23px; height:23px; }
 }
 @media(max-width:665px) {
-  .theme-grid { gap:8px; margin:12px 0; }
+  .theme-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
   .theme-caption .inks { display:none; }
   #appearance .theme-caption { justify-content:center; font-size:12px; padding:8px 2px; }
   .theme-card .landscape { height:56px; }
@@ -6987,10 +6898,10 @@ dialog.lab .lab-fields textarea:focus { min-height:150px; }
 .book-choices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:10px 0 22px; }
 .books .book-choices button {
   padding:14px; font-weight:620; font-size:14px; display:flex; gap:10px; align-items:center; border:1px solid var(--border);
-  background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 13%,transparent),transparent),var(--card); border-radius:13px;
+  background:var(--card); border-radius:13px;
 }
-.book-choices span { display:grid; place-items:center; width:25px; height:25px; flex:none; color:white; font-size:17px; background:var(--tone); border-radius:8px; }
-.books .book-choices button:hover { border-color:var(--tone); }
+.book-choices span { display:grid; place-items:center; width:25px; height:25px; flex:none; color:white; font-size:17px; background:var(--action); border-radius:8px; }
+.books .book-choices button:hover { border-color:var(--acc); background:var(--work-accent); }
 .book-columns { display:grid; grid-template-columns:minmax(0,2fr) minmax(235px,1fr); gap:16px; align-items:start; }
 .books .book-filters { margin:14px 0 8px; gap:7px; }
 .books .book-filters select { max-width:145px; }
@@ -7051,50 +6962,98 @@ dialog.book-dialog { width:min(450px,94vw); margin:auto; padding:22px; }
   .books .book-jump button { flex:1; }
 }
 
+/* Both desktop and phone use these shared surfaces. */
+:root[data-palette] :is(.cmdk-overlay,.shk-overlay,.modal-overlay) { background:#0007; }
+:root[data-palette] :is(.shk-head h3,.shk-row span,.shk-close,.cmdk-hint,.shk-foot,.shk-row kbd,.shk-foot kbd) {
+  color:var(--fg); border-color:var(--border);
+}
+:root[data-palette] :is(.cmdk-hint,.shk-foot,.shk-row kbd,.shk-foot kbd) { background:var(--btn-bg); }
+:root[data-palette] :focus-visible { box-shadow:none; outline-color:var(--acc) !important; }
+:root[data-palette] body select:not([size]):not([multiple]) {
+  background-image:linear-gradient(45deg,transparent 50%,var(--acc) 50%),
+    linear-gradient(135deg,var(--acc) 50%,transparent 50%) !important;
+  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50% !important;
+  background-size:5px 5px !important; background-repeat:no-repeat !important;
+}
+:root[data-palette] .skeleton-card { background:var(--card); border-color:var(--border); }
+:root[data-palette] .status-pill { color:var(--fg); background:var(--work-accent); }
+:root[data-palette] #appearance .accent-name { color:var(--muted); font-weight:500; font-size:12px; }
+:root[data-palette] #appearance .appearance-line strong { display:grid; gap:3px; }
+:root[data-palette] #appearance .appearance-line strong .accent-name { min-width:48px; }
+:root[data-palette] #appearance .appearance-line:has(.accent-grid) { gap:6px; }
+:root[data-palette] #appearance .accent-grid { gap:2px; }
+:root[data-palette] :is(#taskDueDate,#projTaskDueDate,#taskEditDue,input[type=date]) { color-scheme:inherit; }
+:root[data-palette] .projBtn {
+  background:var(--btn-bg) !important; border-color:var(--btn-border) !important;
+  color:var(--fg) !important; box-shadow:none !important;
+}
+:root[data-palette] .projBtn:is(:hover,.active) {
+  background:var(--btn-active-bg) !important; border-color:var(--pill-border) !important;
+  color:var(--acc) !important;
+}
+:root[data-palette] .projBtn.active { box-shadow:inset 3px 0 var(--acc) !important; }
+:root[data-palette] .projBtn .projDel:hover { background:var(--card); color:var(--fg); }
+:root[data-palette] body > footer { color:var(--muted) !important; }
+:root[data-palette] body > footer a { color:var(--acc) !important; }
+:root[data-palette] .btn.mood-btn--active { background:var(--btn-active-bg) !important; border-color:var(--acc) !important; }
+:root[data-palette] :is(.fancy-select-popup,.fancy-autocomplete-popup) { scrollbar-color:var(--muted) var(--card); }
+:root[data-palette] select option { background:var(--card) !important; color:var(--fg) !important; }
+:root[data-palette] select option:checked { background:var(--action) !important; color:white !important; }
+:root[data-palette] .markdown-preview a { color:var(--acc) !important; }
+:root[data-palette] .title { background:none; color:var(--fg); -webkit-text-fill-color:currentColor; filter:none; }
+:root[data-palette] .research-actions button:hover { filter:none; text-decoration:underline; }
+:root[data-palette] :is(.person-avatar,.rv-numbers button:first-child) { background:var(--work-accent); }
+:root[data-palette] .markdown-preview blockquote { border-left-color:var(--acc) !important; }
+:root[data-palette] :is(.kbd,.pill,.markdown-preview :not(pre) > code) {
+  color:var(--fg) !important; border-color:var(--pill-border) !important; background:var(--btn-bg) !important;
+}
+:root[data-palette] :is(.tools-panel,.cmdk-panel,.shk-panel,.fancy-select-popup,.modal-inner,.modal-content,.save-toast) {
+  box-shadow:0 16px 44px #0003 !important;
+}
+:root[data-palette] dialog::backdrop { background:#0008; }
+:root[data-palette] .book-cover:not([data-custom]) { --tone:var(--action); }
+:root[data-palette] .book-cover:not([data-custom]) i { background:var(--acc); }
+:root[data-palette] .theme-card[data-choice] .inks i { border-color:var(--border); }
+@media(max-width:350px) {
+  .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
 /* True black keeps the canvas and writing surfaces unlit. Separate controls
    with edges, reserving the brightest fills for primary actions. */
-:root[data-palette=black] {
-  --link:var(--acc);
-  --accent:var(--acc);
-  --acc-dim:var(--work-accent);
+:root[data-black] {
   --border:#414141;
   --btn-border:#808080;
   --btn-bg:#121212;
-  --btn-active-bg:#292929;
+  --btn-active-bg:color-mix(in srgb,var(--acc) 16%,black);
   --input-bg:#000;
   --pill-border:#858585;
+  --primary-fill:var(--acc);
   --panel-shadow:none;
   scrollbar-color:var(--btn-border) var(--bg);
   background:#000;
 }
-:root[data-palette=black] body { background:var(--bg) !important; }
+:root[data-black] body { background:var(--bg) !important; }
 /* Avoid fading through the previous palette with the new text color. */
-:root[data-palette=black] body :is(.btn,.card,input,textarea,select,.fancy-select-btn) {
+:root[data-black] body :is(.btn,.card,input,textarea,select,.fancy-select-btn) {
   transition-property:border-color,box-shadow !important;
 }
-:root[data-palette=black] .daily-heading { background:#090909; }
-:root[data-palette=black] :is(.markdown-preview,#dailyPreview,.radar,.person) a:not(.btn) {
+:root[data-black] .daily-heading { background:#090909; }
+:root[data-black] :is(.markdown-preview,#dailyPreview,.radar,.person) a:not(.btn) {
   color:var(--acc) !important; text-decoration:underline; text-underline-offset:3px;
 }
-:root[data-palette=black] body :is(input,textarea,select):focus-visible {
+:root[data-black] body :is(input,textarea,select):focus-visible {
   border-color:var(--acc) !important;
 }
-/* Legacy editor and Research controls predate the shared palette. */
-:root[data-palette=black] .markdown-preview blockquote { border-left-color:var(--acc) !important; }
-:root[data-palette=black] :is(.kbd,.pill,.markdown-preview :not(pre) > code) {
-  color:var(--fg) !important; border-color:var(--pill-border) !important; background:var(--btn-bg) !important;
+:root[data-palette=black][data-accent-mode=auto] { --primary-fill:var(--fg); }
+:root[data-black] .tools-panel { background:var(--card); }
+:root[data-black] :is(.person-avatar,.rv-numbers button:first-child) { background:var(--btn-bg); }
+:root[data-black] .book-choices button span { background:var(--primary-fill); color:#000; }
+:root[data-black] #dueBanner [data-focus=late][aria-expanded=true] { background:var(--btn-bg); }
+:root[data-black] #nbToc :is(.nb-toc-star,.nb-toc-chevron) { opacity:1 !important; color:var(--fg) !important; }
+:root[data-black] #appearance::backdrop { background:#0009; }
+:root[data-black] body :is(.btn.acc,#mbCaptureFab,.research-actions button,.triage-capture,.rm-primary) {
+  background:var(--primary-fill) !important; color:#000 !important;
 }
-:root[data-palette=black] :is(.research-actions button,.triage-head .triage-capture,#research-modal .rm-actions .rm-primary) {
-  background:var(--action); color:white;
-}
-:root[data-palette=black] .research-actions button:hover { filter:none; text-decoration:underline; }
-:root[data-palette=black] .research-chip:hover { background:var(--btn-active-bg); }
-:root[data-palette=black] :is(.book-choices button,.person-avatar,.rv-numbers button:first-child) { background:var(--btn-bg); }
-:root[data-palette=black] #nbToc :is(.nb-toc-star,.nb-toc-chevron) { opacity:1 !important; color:var(--fg) !important; }
-:root[data-palette=black] #appearance::backdrop { background:#0009; }
-:root[data-palette=black][data-accent-mode=auto] body :is(.btn.acc,#mbCaptureFab) {
-  background:#f5f5f5 !important; color:#000 !important;
-}
-:root[data-palette=black][data-accent-mode=auto] body :is(.btn.acc,#mbCaptureFab):hover:not(:disabled) {
-  background:#dedede !important;
+:root[data-black] body :is(.btn.acc,#mbCaptureFab,.research-actions button,.triage-capture,.rm-primary):hover:not(:disabled) {
+  background:color-mix(in srgb,var(--primary-fill) 90%,black) !important;
 }

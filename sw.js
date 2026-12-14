@@ -1,7 +1,7 @@
 // Only the standalone draft editor belongs in Cache Storage. Never cache
 // authenticated pages, login redirects, attachments, or the database.
-const CACHE = 'ultranote-lite-drafts-1';
-const files = ['/offline.html', '/offline.js'];
+const CACHE = 'ultranote-lite-drafts-2';
+const files = ['/offline.html', '/offline.js', '/theme-cache.js'];
 self.addEventListener('install', event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);

@@ -15,7 +15,7 @@ def check_appearance(page):
     page.emulate_media(color_scheme='dark')
     palette = lambda: page.get_attribute('html', 'data-palette')
     page.click('#themeToggle')
-    for choice in ['dark', 'black', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
+    for choice in ['dark', 'black', 'glacier', 'ember', 'canopy', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
         page.click('[data-choice='+choice+']')
         assert palette() == choice
         assert page.evaluate("db.settings.theme") == 'dark'
@@ -51,6 +51,47 @@ def check_appearance(page):
       return focus.outlineWidth==='2px' && focus.outlineColor==='rgb(255, 255, 255)' &&
         primary.color==='rgb(0, 0, 0)' && primary.backgroundColor==='rgb(245, 245, 245)';
     }''')
+    # Reproduce the fixed purple accents on an already populated Today view.
+    # These unsaved in-memory records go away on reload.
+    page.evaluate("""()=>{
+      const daily=db.notes.find(n=>n.type==='daily');
+      db.projects.push({id:'theme-project',name:'Test colors'});
+      currentProjectId='theme-project';
+      db.tasks.push({id:'theme-task',noteId:daily.id,title:'Check palette',priority:'medium',status:'TODO'});
+      db.monthly.push({id:'theme-habit',title:'Read a paper',month:todayKey().slice(0,7)});
+      render();drawProjectsSidebar();
+    }""")
+    page.click('#themeToggle')
+    art=set()
+    for choice in ['glacier','ember','canopy','black','tide','sage']:
+        page.click('[data-choice='+choice+']')
+        page.wait_for_function("""() => {
+          const css=s=>getComputedStyle(document.querySelector(s));
+          const acc=css('#nav button.active').color;
+          return css('.projBtn.active').color===acc &&
+            css('#taskList [data-id="theme-task"] + span').borderLeftColor===acc &&
+            css('#taskList [data-rec-id="theme-habit"] + span').borderLeftColor===acc &&
+            css('#dailyDateNav').accentColor===css('input[type=checkbox]').accentColor &&
+            css('#resetApp').color===acc;
+        }""")
+        if choice in ['glacier','ember','canopy','black']:
+            assert page.evaluate("""()=>document.documentElement.hasAttribute('data-black') &&
+              ['body','header','#content .card','#dailyPreview'].every(s=>getComputedStyle(document.querySelector(s)).backgroundColor==='rgb(0, 0, 0)')""")
+            scene=page.inner_html('.daily-heading .landscape')
+            assert scene==page.inner_html('[data-choice='+choice+'] .landscape')
+            art.add(scene)
+    assert len(art)==4
+    page.click('[data-cancel]')
+    page.reload()
+    page.wait_for_selector('html[data-palette=black]')
+    assert page.locator('[data-id=theme-task]').count()==0
+    # Standalone pages inherit colors on this device without an API request.
+    standalone=page.context.new_page()
+    for path in ['login','offline.html','?dest=ask#capture=Theme%20sample']:
+        standalone.goto(page.url.split('?')[0].split('#')[0].rstrip('/')+'/'+path)
+        assert standalone.evaluate("""()=>document.documentElement.hasAttribute('data-black') &&
+          getComputedStyle(document.body).backgroundColor==='rgb(0, 0, 0)'"""),path
+    standalone.close()
     page.click('#themeToggle')
     page.click('[data-choice=tide]')
     page.click('#followSystem')
@@ -65,6 +106,7 @@ def check_appearance(page):
     assert page.evaluate("db.settings.appearance.accent") == 'violet'
     page.emulate_media(color_scheme='light')
     page.wait_for_selector('html[data-palette=sage]')
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--acc')") == '#21624f'
     page.set_viewport_size({'width': 360,'height': 720})
     page.click('#mobileAppearance')
     assert page.evaluate("""() => {
@@ -74,7 +116,11 @@ def check_appearance(page):
     page.click('#followSystem')
     page.click('[data-choice=black]')
     assert palette() == 'black'
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--acc')") == '#ffffff'
+    page.click('[data-choice=tide]')
     assert page.evaluate("document.documentElement.style.getPropertyValue('--acc')") == '#cab4ff'
+    page.click('[data-choice=canopy]')
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--acc')") == '#7aeab2'
     assert page.locator('.theme-grid').evaluate('el=>el.scrollWidth<=el.clientWidth')
     page.click('[data-cancel]')
     assert palette() == 'sage'

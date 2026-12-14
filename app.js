@@ -3928,7 +3928,7 @@ function renderToday(){
         <div id="taskList" class="list" style="margin-top:8px;"></div>
         <div id="prevTaskList" class="list"></div>
         <div id="projectTaskList" class="list" style="margin-top:8px;display:none;"></div>
-        <div id="backlogList" class="list" style="margin-top:8px;display:none;border-top:1px solid #281f3e;padding-top:8px;"></div>
+        <div id="backlogList" class="list" style="margin-top:8px;display:none;border-top:1px solid var(--border);padding-top:8px;"></div>
       </div>
       <div class="card">
         <div class="muted">Quick Capture (today only)</div>
@@ -4307,7 +4307,7 @@ function renderToday(){
     const recArrow = recCollapsed ? '▶' : '▼';
     const tasksArrow = tasksCollapsed ? '▶' : '▼';
     const recurringHtml = recurring.length ? `
-      <div style='margin:0 0 8px;padding:6px 8px;background:rgba(139,109,255,0.06);border:1px solid rgba(139,109,255,0.25);border-radius:6px;'>
+      <div style='margin:0 0 8px;padding:6px 8px;background:var(--work-accent);border:1px solid var(--pill-border);border-radius:6px;'>
         <div id='recurringHeader' class='muted' style='font-size:11px;margin-bottom:${recCollapsed?'0':'4px'};cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px;'>
           <span>${recArrow}</span>
           <span>🔁 Recurring (${recurring.filter(r=>!r.completed).length} open of ${recurring.length})</span>
@@ -4316,7 +4316,7 @@ function renderToday(){
           <div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;padding:2px 0;'>
             <label class='row' style='gap:8px;cursor:pointer;flex:1;min-width:0;'>
               <input type='checkbox' ${r.completed?'checked':''} data-rec-id='${r.m.id}' style='flex-shrink:0;margin-top:2px;'/>
-              <span class='${r.completed?'muted':''}' style='border-left:3px solid #8b6dff;padding-left:8px;font-size:13px;word-break:break-word;flex:1;min-width:0;'>${htmlesc(r.m.title)}</span>
+              <span class='${r.completed?'muted':''}' style='border-left:3px solid var(--acc);padding-left:8px;font-size:13px;word-break:break-word;flex:1;min-width:0;'>${htmlesc(r.m.title)}</span>
             </label>
           </div>`).join('')}
       </div>` : '';
@@ -4327,7 +4327,7 @@ function renderToday(){
           <span>🗒️ Tasks (${tasks.filter(t=>t.status!=='DONE').length} open of ${tasks.length})</span>
         </div>
         ${tasksCollapsed ? '' : tasks.map(t=> {
-      const colors={high:'#ff6b6b',medium:'#8b6dff',low:'#64748b'};
+      const colors={high:'#ff6b6b',medium:'var(--acc)',low:'var(--priority-low)'};
       const ds = dueStatus(t.due);
       const borderColor = ds==='overdue'?'#ff4444':ds==='due-today'?'#f59e0b':ds==='due-soon'?'#ca8a04':colors[t.priority||'medium'];
       let duePill = '';
@@ -4508,7 +4508,7 @@ function renderToday(){
     list.innerHTML = tasks
       .map(t => {
         const proj = db.projects.find(p => p.id === t.projectId);
-        const colors = { high: '#ff6b6b', medium: '#8b6dff', low: '#64748b' };
+        const colors = { high: '#ff6b6b', medium: 'var(--acc)', low: 'var(--priority-low)' };
         const ds = dueStatus(t.due);
         const borderColor = ds==='overdue'?'#ff4444':ds==='due-today'?'#f59e0b':ds==='due-soon'?'#ca8a04':colors[t.priority||'medium'];
         let duePill = '';
@@ -4822,7 +4822,7 @@ function renderProjects(){
     const tasks = getProjectTasks().sort((a,b)=>{ if(a.status !== b.status) return a.status==="DONE"?1:-1; const priorities={high:3,medium:2,low:1}; return (priorities[b.priority]||2)-(priorities[a.priority]||2); });
     const list = document.getElementById("taskList");
     list.innerHTML = tasks.map(t=>{
-      const colors={high:"#ff6b6b",medium:"#8b6dff",low:"#64748b"};
+      const colors={high:"#ff6b6b",medium:"var(--acc)",low:"var(--priority-low)"};
       return `<div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
         <label class="row" style="gap:8px;flex:1;min-width:0;">
           <input type="checkbox" ${t.status==="DONE"?"checked":''} data-id="${t.id}" style="flex-shrink:0;"/>
@@ -5404,7 +5404,7 @@ function renderReview(){
   const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate()-7);
   const realDone = db.tasks.filter(t=>t.status==='DONE' && !t.deletedAt);
   // Progress bar helper
-  const pbar = (val, max, color='#8b6dff') => `<div style="background:var(--btn-bg);border-radius:4px;height:6px;flex:1;min-width:60px;"><div style="background:${color};width:${max?Math.round(val/max*100):0}%;height:100%;border-radius:4px;"></div></div>`;
+  const pbar = (val, max, color='var(--acc)') => `<div style="background:var(--btn-bg);border-radius:4px;height:6px;flex:1;min-width:60px;"><div style="background:${color};width:${max?Math.round(val/max*100):0}%;height:100%;border-radius:4px;"></div></div>`;
   const projectStats = db.projects.filter(p=>!p.deletedAt).map(p=>{
     const tasks = db.tasks.filter(t=> t.projectId === p.id && !t.deletedAt);
     const completed = tasks.filter(t=> t.status === 'DONE').length;
@@ -5554,11 +5554,11 @@ function renderReview(){
       return false;
     };
     const _openFollowups = (db.tasks||[]).filter(t => !t.deletedAt && t.status !== 'DONE' && (t.tags||[]).includes('paper-followup') && _isResearchSrc(t.noteId)).length;
-    const _followupColor = _openFollowups === 0 ? '#4caf9e' : _openFollowups > 15 ? '#ff6b6b' : _openFollowups > 6 ? '#f0c040' : '#8b6dff';
+    const _followupColor = _openFollowups === 0 ? '#4caf9e' : _openFollowups > 15 ? '#ff6b6b' : _openFollowups > 6 ? '#f0c040' : 'var(--acc)';
     researchHtml = `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
         <div style="background:var(--btn-bg);border-radius:8px;padding:8px 10px;">
-          <div style="font-size:20px;font-weight:700;color:#8b6dff;">${_inboxLines}</div>
+          <div style="font-size:20px;font-weight:700;color:var(--acc);">${_inboxLines}</div>
           <div style="font-size:11px;color:var(--muted);">📥 inbox items</div>
         </div>
         <div style="background:var(--btn-bg);border-radius:8px;padding:8px 10px;">
@@ -5605,7 +5605,7 @@ function renderReview(){
         return `<div class='row' style='justify-content:space-between;align-items:center;gap:8px;'>
           <span style='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;' title='${htmlesc(s.nb.title)}'>${htmlesc(s.nb.title)} ${recentBadge}</span>
           <div class='row' style='gap:6px;align-items:center;flex-shrink:0;'>
-            ${pbar(s.total, _maxNbCount, '#8b6dff')}
+            ${pbar(s.total, _maxNbCount, 'var(--acc)')}
             <span class='muted' style='font-size:11px;min-width:80px;text-align:right;'>${s.total}p · ${ageStr}</span>
             <button class='btn' data-open-nb='${s.nb.id}' style='font-size:11px;'>Open →</button>
           </div>
@@ -5871,7 +5871,7 @@ function renderMap() {
   const notes = (db.notes || []).filter(n => !n.deletedAt && n.type !== 'page');
 
   // Project colour palette — cycled by project index
-  const PROJECT_COLORS = ['#8b6dff','#6ecb6e','#f0a14e','#c97dd4','#f06e6e','#4ec9c0','#e8d96e'];
+  const PROJECT_COLORS = ['var(--acc)','#6ecb6e','#f0a14e','#60b6db','#f06e6e','#4ec9c0','#e8d96e'];
   const projectColorMap = {};
   (db.projects || []).forEach((p, i) => { projectColorMap[p.id] = PROJECT_COLORS[i % PROJECT_COLORS.length]; });
 
@@ -5921,7 +5921,7 @@ function renderMap() {
     const cnt      = connCount(note);
     const badge    = cnt > 1 ? `<span class="map-badge">${cnt}</span>` : '';
     const proj     = note.projectId ? (db.projects || []).find(p => p.id === note.projectId) : null;
-    const projTag  = proj ? `<span class="map-proj-tag" style="background:${color}22;color:${color};">${htmlesc(proj.name)}</span>` : '';
+    const projTag  = proj ? `<span class="map-proj-tag" style="background:color-mix(in srgb,${color} 13%,var(--card));color:${color};">${htmlesc(proj.name)}</span>` : '';
     const toggle   = hasKids
       ? `<button class="map-toggle map-toggle--open" data-target="mc-${note.id}" aria-label="collapse">▾</button>`
       : `<span class="map-toggle-ph"></span>`;
@@ -6859,7 +6859,7 @@ function renderVault(){
       taskMatches = db.tasks.filter(t=> !t.deletedAt && tagFilters.every(tag=>t.tags?.some(x=>x.toLowerCase()===tag)) && (t.title||'').toLowerCase().includes(text)).slice(0,50); // cap to avoid huge lists
     }
   }
-  const highlight = (s)=>{ if(!text) return htmlesc(s); return htmlesc(s).replace(new RegExp(text.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&'),'ig'), m=>`<mark style='background:#3a2a5a;color:inherit;'>${m}</mark>`); };
+  const highlight = (s)=>{ if(!text) return htmlesc(s); return htmlesc(s).replace(new RegExp(text.replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&'),'ig'), m=>`<mark style='background:var(--work-accent);color:inherit;'>${m}</mark>`); };
   content.innerHTML = `
     <section class="studio vault-head">
       <div class="work-row"><h2>Notes</h2><button id="newNote" class="btn acc">New note</button></div>
@@ -7546,8 +7546,8 @@ function openPageInNotebook(pageId, nbId){
         const nb = (db.notebooks || []).find(x => x.id === nbId);
         if (!nb || !nb.system) return '';
         return `<div style='font-size:11px;padding:6px 10px;margin-bottom:8px;
-                  background:rgba(139,109,255,0.08);border:1px solid rgba(139,109,255,0.25);
-                  border-radius:6px;color:var(--muted,#8b6dff);'>
+                  background:var(--work-accent);border:1px solid var(--pill-border);
+                  border-radius:6px;color:var(--muted);'>
                   🔬 Managed by Research — this page is surfaced by the Research dashboard.
                   Editing here works, but the dashboard expects its current structure.
                 </div>`;
@@ -7651,7 +7651,7 @@ function openPageInNotebook(pageId, nbId){
           const tracked = !!t;
           const done = tracked && t.status==='DONE';
           const badge = tracked
-            ? `<span class='pill' style='background:${done?'#4caf9e':'#8b6dff'};color:#fff;font-size:10px;margin-left:6px;'>${done?'\u2713 done':'\u2192 tracked'}</span>`
+            ? `<span class='pill' style='background:${done?'#4caf9e':'var(--action)'};color:#fff;font-size:10px;margin-left:6px;'>${done?'\u2713 done':'\u2192 tracked'}</span>`
             : '';
           const rowStyle = it.checked ? 'opacity:.55;text-decoration:line-through;' : '';
           return `<div class='row' style='justify-content:space-between;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid var(--btn-border);'>
@@ -8207,8 +8207,8 @@ function openNote(id){
         const nb = n.notebookId ? (db.notebooks || []).find(x => x.id === n.notebookId) : null;
         if (!nb || !nb.system) return '';
         return `<div style='font-size:11px;padding:6px 10px;margin-bottom:8px;
-                  background:rgba(139,109,255,0.08);border:1px solid rgba(139,109,255,0.25);
-                  border-radius:6px;color:var(--muted,#8b6dff);'>
+                  background:var(--work-accent);border:1px solid var(--pill-border);
+                  border-radius:6px;color:var(--muted);'>
                   🔬 Managed by Research — this page is surfaced by the Research dashboard.
                   Editing here works, but the dashboard expects its current structure.
                 </div>`;
