@@ -1220,7 +1220,7 @@ migrateAttachmentsToDisk();
 const browserFiles = new Set([
   '/', '/index.html', '/manifest.json', '/sw.js', '/themes.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
-  '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
+  '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);
 const serveBrowserFile = express.static(__dirname);
 app.use('/fonts', express.static(path.join(__dirname, 'fonts')));

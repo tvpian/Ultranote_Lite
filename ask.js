@@ -14,6 +14,10 @@ const Ask=(()=>{
       const [note,file,page]=id.split(':');
       return Library.openPage(decodeURIComponent(note),file,Number(page));
     }
+    if(type==='notes'){
+      const page=db.notes.find(n=>n.id===id && !n.deletedAt && n.type==='page');
+      if(page && db.notebooks.some(b=>b.id===page.notebookId && Notebooks.regular(b))) return Notebooks.visit(page);
+    }
     if(type==='lab') return ResearchLab.visit('paper',id);
     if(type==='links'){
       _navPush();route='links';render();
@@ -149,5 +153,5 @@ const Ask=(()=>{
       }
     }catch{status('Could not load model settings. Check the server.');}
   }
-  return {draw,start};
+  return {draw,start,openSource:open};
 })();

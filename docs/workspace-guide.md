@@ -42,6 +42,22 @@ Choose your local model in **Ask UltraNote**. Leave **All sources** selected to 
 - To constrain the search, use the source dropdown or start from a note, a person, Reading, Library, a selection in Vault or a Lab record. Lab also includes connected work, up to six records. Use Find sources again to search the selected material for a particular passage. Search everywhere clears this restriction.
 - The local search uses saved records. Save changes before asking. Each question stands alone. The model may misread excerpts. Verify its sources before acting. Extra research sources are excluded from the optional cloud and MCP projections. Notes and annotations remain available through their existing controls.
 
+## Notebooks
+
+Use one notebook per research question or project. Keep your working notes and reasoning here, the original papers in Library and structured experiment records in Research Lab.
+
+[Notebooks home](screenshots/notebook-home.png) · [Robot learning example](screenshots/notebook-overview.png) · [Phone layout](screenshots/notebook-overview-phone.png)
+
+1. Open **Notebooks → + New notebook**. Name it *Robot learning*. Under **Start with**, choose **Research project · 3 pages**. For an existing notebook, use the individual template buttons on its overview.
+2. Write your question on the first page. For example, “Do human corrections improve grasp success on unseen objects?” In **Paper review**, record the baseline and the page number supporting the claim. In **Experiment log**, write down the setup and what would count as an improvement.
+3. Return to **Overview → + Link source**. Find a paper, Reading link, note or Lab record. You can remove a link later without changing the original. On a phone, use **Pages**, **Sources** and **Tasks** to jump between sections.
+4. Select your review, an experiment log and the linked paper. Choose **Ask** and try “Which differences in the baseline or test objects could explain my result? Cite the evidence and flag missing details.” You can select up to six pages and records together. Use **Find sources** with specific terms to locate relevant passages in attached PDFs. The local model receives up to six excerpts, so check the cited passages before drawing a conclusion. A Reading link contributes its saved details, not the full website.
+5. Add `- [ ] Repeat the baseline with unseen objects` to a page. Choose **→ Task** in the checklist below the editor. **Open tasks** on the overview lets you return to the source page or mark the task done. The Markdown checkbox is separate.
+
+**Finding your place.** Search by title, page text or `#tag` from Notebooks home, including collapsed subpages. **Continue writing** and **Resume** use the pages you opened in this browser. Pins are saved in the workspace. The star in the page list designates a reusable template.
+
+**Reorganizing.** **Move** takes subpages along and keeps tasks linked. **Duplicate** copies the page text and tags. **Export .md** downloads that notebook’s pages and tags in page order. Linked records, nested notebooks, tasks and attachments stay in UltraNote.
+
 ## Writing
 
 Open **Vault → Notes** for cards, pinning, status filters and multi-note selection. **Notebooks** organizes longer documents and nested pages. In editors use **Format** for Markdown, **Find** for exact search and replacement, and **Aa** to adjust font, size and line spacing on this browser. Use **Focus** where available. On phones, swipe along the Format row to reach all tools. In a note, expand **Tags, project, templates and attachments** for organization, sketch, voice and files. History and offline drafts remain below the editor.

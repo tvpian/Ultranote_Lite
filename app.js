@@ -7104,117 +7104,7 @@ async function unlockAndEditPrompt(p){
 
 // --- Notebooks view ---
 function renderNotebooks(){
-  if(!db.notebooks) db.notebooks=[];
-  // Hide system-managed / feature-owned notebooks from the generic list —
-  // they're surfaced by their own dedicated tools (🔬 Research, 👥 People)
-  // and would just look like duplicates here. The People container uses a
-  // {name, emoji} schema instead of {title}, so it has no `title` field;
-  // listing it would also crash htmlesc(nb.title). Guard against any other
-  // title-less record the same way.
-  const nbs=db.notebooks
-    .filter(nb=>!nb.deletedAt && !nb.system && nb.name!=='People' && nb.title)
-    .sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
-  const parents=new Map(nbs.map(nb=>[nb.id,nb]));
-  function path(nb) {
-    const seen=new Set(), names=[];
-    while(nb && !seen.has(nb.id)){
-      seen.add(nb.id); names.unshift(nb.title); nb=parents.get(nb.parentId);
-    }
-    return names.join(' / ');
-  }
-  const paths=new Map(nbs.map(nb=>[nb.id,path(nb)]));
-  nbs.sort((a,b)=>paths.get(a.id).localeCompare(paths.get(b.id)));
-  content.innerHTML=`
-    ${renderReferencePromptsCard('notebooks')}
-    <div class='card'>
-      <div class='row' style='justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;'>
-        <strong style='font-size:16px;'>\ud83d\udcd3 Notebooks</strong>
-        <button id='newNotebook' class='btn acc'>+ New Notebook</button>
-      </div>
-      ${nbs.length===0?`<div class='muted' style='margin-top:20px;text-align:center;font-size:14px;'>No notebooks yet — create one to start building your knowledge base.</div>`:''}
-      <div style='margin-top:14px;display:flex;flex-direction:column;gap:10px;'>
-        ${nbs.map(nb=>{
-          const pages=getNotebookPages(nb.id);
-          const updated=(nb.updatedAt||nb.createdAt||'').slice(0,10);
-          return `<div class='nb-card' data-open-nb='${nb.id}'
-            style='border:1px solid var(--btn-border);border-left:3px solid var(--acc);border-radius:8px;
-                   padding:14px;cursor:pointer;background:var(--card-bg);transition:opacity 0.15s;'>
-            <div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;'>
-              <div style='flex:1;min-width:0;'>
-                <strong style='font-size:15px;word-break:break-word;'>${htmlesc(paths.get(nb.id))}</strong>
-                ${nb.description?`<div class='muted' style='font-size:12px;margin-top:3px;'>${htmlesc(nb.description)}</div>`:''}
-                <div class='muted' style='font-size:11px;margin-top:5px;'>
-                  ${pages.length} page${pages.length!==1?'s':''}${updated?` &nbsp;&middot;&nbsp; Updated ${updated}`:''}
-                </div>
-              </div>
-              <div class='row' style='gap:6px;flex-shrink:0;' onclick='event.stopPropagation()'>
-                <button class='btn' data-parent="${htmlesc(nb.id)}">Move</button>
-                <button class='btn' data-rename-nb='${nb.id}' style='font-size:12px;'>Rename</button>
-                <button class='btn' style='border-color:#ff6b6b;color:#ff6b6b;font-size:12px;' data-delete-nb='${nb.id}'>Delete</button>
-              </div>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>`;
-  content.querySelectorAll('[data-parent]').forEach(button=>button.onclick=()=>{
-    const id=button.dataset.parent;
-    const dialog=document.createElement('dialog');
-    dialog.className='studio reader';
-    const available=nbs.filter(nb=>{
-      const seen=new Set([id]);
-      while(nb){
-        if(seen.has(nb.id)) return false;
-        seen.add(nb.id);nb=parents.get(nb.parentId);
-      }
-      return true;
-    });
-    dialog.innerHTML=`<form method="dialog" class="work-row"><label>Move inside <select><option value="">Top level</option>
-      ${available.map(nb=>`<option value="${htmlesc(nb.id)}">${htmlesc(paths.get(nb.id))}</option>`).join('')}</select></label>
-      <button class="btn acc" value="move">Move</button><button class="btn" value="cancel">Cancel</button></form>`;
-    dialog.onclose=()=>{
-      if(dialog.returnValue==='move'){
-        updateNotebook(id,{parentId:dialog.querySelector('select').value||null});renderNotebooks();
-      }
-      dialog.remove();
-    };
-    document.body.append(dialog);dialog.showModal();
-  });
-  document.getElementById('newNotebook').onclick=async()=>{
-    const title=await showPrompt('Notebook title:','New Notebook');
-    if(!title||!title.trim()) return;
-    const desc=await showPrompt('Description (optional):','');
-    const nb=createNotebook({title:title.trim(), description:(desc||'').trim()});
-    // Push nav state BEFORE entering the new notebook's detail view — same as
-    // the data-open-nb click handler below — so "← All" correctly pops back
-    // to this notebooks list instead of whatever view was open before the
-    // Notebooks tool itself was opened (the bug: without this push, the nav
-    // stack's top entry was stale/unrelated, so Back landed somewhere wrong).
-    _navPush();
-    currentNotebookId=nb.id; currentPageId=null;
-    renderNotebookDetail(nb.id);
-  };
-  wireReferencePromptsCard();
-  content.querySelectorAll('[data-open-nb]').forEach(el=>{
-    el.onclick=()=>openNotebookContext(el.dataset.openNb);
-  });
-  content.querySelectorAll('[data-rename-nb]').forEach(b=>b.onclick=async()=>{
-    const nb=db.notebooks.find(x=>x.id===b.dataset.renameNb); if(!nb) return;
-    const t=await showPrompt('New title:',nb.title); if(!t||!t.trim()) return;
-    const d=await showPrompt('Description:',nb.description||'');
-    updateNotebook(nb.id,{title:t.trim(), description:(d||'').trim()}); renderNotebooks();
-  });
-  content.querySelectorAll('[data-delete-nb]').forEach(b=>b.onclick=async()=>{
-    const nb=db.notebooks.find(x=>x.id===b.dataset.deleteNb); if(!nb) return;
-    const pages=getNotebookPages(nb.id);
-    const ok=await showConfirm(
-      `Delete notebook "${nb.title}"? ${pages.length} page${pages.length!==1?'s':''} will be moved to Trash.`,
-      'Delete','Cancel');
-    if(!ok) return;
-    deleteNotebook(nb.id);
-    if(currentNotebookId===nb.id){ currentNotebookId=null; currentPageId=null; }
-    renderNotebooks();
-  });
+  Notebooks.home();
 }
 
 // Read-only viewer for a built-in "agentPrompts" entry — rendered markdown
@@ -7339,7 +7229,17 @@ async function showPromptEditor(p){
   };
 }
 
+function leavePageEditor(){
+  window._pgFlush?.();
+  window._pgFlush=null;
+  if(window._pgKeyHandler){
+    document.removeEventListener('keydown',window._pgKeyHandler,true);
+    window._pgKeyHandler=null;
+  }
+}
+
 function renderNotebookDetail(nbId){
+  leavePageEditor();
   try { window.scrollTo({top:0, left:0, behavior:'instant'}); } catch(_) { window.scrollTo(0,0); }
   if (content) content.scrollTop = 0;
   if(!db.notebooks) db.notebooks=[];
@@ -7348,6 +7248,9 @@ function renderNotebookDetail(nbId){
   const pages=getNotebookPages(nbId);
   // Validate currentPageId still belongs to this notebook
   if(currentPageId && !pages.find(p=>p.id===currentPageId)) currentPageId=null;
+
+  _navSaveSession();
+  if(!currentPageId && Notebooks.regular(nb)) return Notebooks.overview(nb,pages);
 
   // The "Pages" panel (← All / + New Page / Export .md / search / TOC list)
   // sits beside the page editor on tablet/desktop but stacks ABOVE it on
@@ -7360,16 +7263,15 @@ function renderNotebookDetail(nbId){
   // tablet (collapsing there is a deliberate, less urgent choice — see
   // styles.css for how collapse behaves differently there: a slim icon
   // rail that reclaims horizontal space, vs. mobile where it just hides
-  // the list and keeps the header's full width). Once the user manually
-  // toggles it, that explicit choice sticks for the rest of the session
-  // regardless of which page is open.
+  // the list and keeps the header's full width). On phones a page selection
+  // closes the list so that the page stays in view.
   const isMobileNb = (() => { try { return window.matchMedia('(max-width:700px)').matches; } catch(_) { return false; } })();
-  const nbTocCollapsed = (window._nbTocCollapsed !== undefined) ? window._nbTocCollapsed : !!(isMobileNb && currentPageId);
+  const nbTocCollapsed = isMobileNb ? !!currentPageId : !!window._nbTocCollapsed;
 
   content.innerHTML=`
     <div id='nbDetailWrap' style='display:flex;height:calc(100vh - 70px);min-height:400px;overflow:hidden;'>
       <!-- TOC sidebar -->
-      <div id='nbToc' class='${nbTocCollapsed?'nb-toc-collapsed':''}' style='width:230px;min-width:160px;flex-shrink:0;overflow-y:auto;
+      <div id='nbToc' class='${nbTocCollapsed?'nb-toc-collapsed':''}' style='width:clamp(220px,22vw,290px);min-width:160px;flex-shrink:0;overflow-y:auto;
            border-right:1px solid var(--btn-border);padding:10px;box-sizing:border-box;
            display:flex;flex-direction:column;gap:6px;'>
         <div id='nbTocHeaderRow' class='row' style='align-items:center;gap:6px;flex-wrap:wrap;'>
@@ -7383,56 +7285,27 @@ function renderNotebookDetail(nbId){
         <button id='newPage' class='btn acc' style='font-size:12px;width:100%;'>+ New Page</button>
         <button id='nbExportMd' class='btn' style='font-size:11px;width:100%;'
                 title='Download every page in this notebook as one Markdown file'>⬇ Export .md</button>
-        <input id='nbTocFilter' type='text' placeholder='Search titles & content…' autocomplete='off'
+        <input id='nbTocFilter' type='text' placeholder='Find text or #tags' aria-label='Search all pages' autocomplete='off'
                style='width:100%;font-size:12px;padding:5px 7px;margin-top:2px;box-sizing:border-box;' />
         <div id='tocList' style='display:flex;flex-direction:column;gap:3px;margin-top:4px;'>
           ${(() => {
-            // Build a display order that interleaves each top-level page with
-            // its direct sub-pages (one level of nesting only — a sub-page
-            // cannot itself have sub-pages, enforced at reparent-time below).
-            // Sort within each group by sortOrder, same as the old flat list.
-            const bySort = (a,b)=>(a.sortOrder||0)-(b.sortOrder||0);
-            const topPages = pages.filter(p=>!p.parentPageId).sort(bySort);
-            const childrenByParent = new Map();
-            pages.forEach(p=>{
-              if(!p.parentPageId) return;
-              if(!childrenByParent.has(p.parentPageId)) childrenByParent.set(p.parentPageId, []);
-              childrenByParent.get(p.parentPageId).push(p);
-            });
-            childrenByParent.forEach(arr=>arr.sort(bySort));
-            const collapsed = new Set(nb.collapsedPageIds||[]);
-            const rows = [];
-            const seen = new Set();
-            topPages.forEach(p=>{
-              const kids = childrenByParent.get(p.id) || [];
-              rows.push({ page:p, depth:0, hasChildren: kids.length>0, collapsed: collapsed.has(p.id) });
-              seen.add(p.id);
-              // Mark children as accounted-for regardless of collapse state
-              // (only whether they're actually pushed as visible rows should
-              // depend on collapse) — otherwise the orphan safety-net below
-              // mistakes a collapsed child for one whose parent vanished and
-              // re-adds it as an un-indented top-level row.
-              kids.forEach(c=>seen.add(c.id));
-              if(kids.length && !collapsed.has(p.id)){
-                kids.forEach(c=>{ rows.push({ page:c, depth:1, hasChildren:false, collapsed:false }); });
-              }
-            });
-            // Safety net: pages whose parentPageId points at a page that no
-            // longer exists (deleted elsewhere without the orphan-promotion
-            // below running) would otherwise silently vanish from the TOC.
-            pages.forEach(p=>{ if(!seen.has(p.id)) rows.push({ page:p, depth:0, hasChildren:false, collapsed:false }); });
-
-            return rows.map(({page:p, depth, hasChildren, collapsed:isCollapsed})=>{
+            const parents=new Set(pages.filter(p=>!p.parentPageId).map(p=>p.id));
+            const branches=new Set(pages.map(p=>p.parentPageId));
+            const collapsed=new Set(nb.collapsedPageIds||[]);
+            return Notebooks.ordered(pages).map(p=>{
+              const depth=parents.has(p.parentPageId)?1:0;
+              const hasChildren=!depth && branches.has(p.id);
+              const isCollapsed=collapsed.has(p.id);
               const _raw = (p.content||'').replace(/^---[\s\S]*?---\s*/, '').replace(/`{1,3}[^`]*`{1,3}/g,' ').replace(/[#>*_~`\-]+/g,' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\s+/g,' ').trim();
               const _snippet = _raw ? _raw.slice(0, 220) + (_raw.length > 220 ? '…' : '') : '(empty page)';
               const _isTpl = nb.templatePageId === p.id;
               const _tip = `${(p.title||'Untitled')}\n\n${_snippet}\n\nDouble-click to rename${_isTpl ? '\n\n★ Used as the template for new pages' : ''}`;
               const chevron = hasChildren
-                ? `<span class='nb-toc-chevron' data-page-id='${p.id}' style='flex-shrink:0;cursor:pointer;font-size:11px;width:12px;display:inline-block;color:var(--muted);'>${isCollapsed?'\u25b8':'\u25be'}</span>`
+                ? `<span class='nb-toc-chevron' data-page-id='${htmlesc(p.id)}' style='flex-shrink:0;cursor:pointer;font-size:11px;width:12px;display:inline-block;color:var(--muted);'>${isCollapsed?'\u25b8':'\u25be'}</span>`
                 : (depth>0 ? `<span style='flex-shrink:0;width:12px;'></span>` : '');
               return `
-              <div class='nb-toc-item' draggable='true' data-page-id='${p.id}' data-page-title='${htmlesc(p.title||'')}'
-                   data-parent-page-id='${p.parentPageId||''}' data-depth='${depth}'
+              <div class='nb-toc-item' draggable='true' data-page-id='${htmlesc(p.id)}' data-page-title='${htmlesc(p.title||'')}'
+                   data-parent-page-id='${htmlesc(p.parentPageId||'')}' data-depth='${depth}' tabindex='0'
                    title='${htmlesc(_tip)}'
                    style='padding:7px 9px 7px ${9+depth*18}px;border-radius:5px;cursor:pointer;font-size:13px;word-break:break-word;
                           display:flex;align-items:center;gap:6px;
@@ -7441,7 +7314,7 @@ function renderNotebookDetail(nbId){
                           color:${currentPageId===p.id?'#fff':'var(--fg)'};'>
                 ${chevron}
                 <span class='nb-toc-title' style='display:inline-block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;'>${htmlesc(p.title||'Untitled')}</span>
-                <span class='nb-toc-star' data-page-id='${p.id}' title='${_isTpl ? 'Template for new pages — click to unset' : 'Use as template for new pages'}'
+                <span class='nb-toc-star' data-page-id='${htmlesc(p.id)}' title='${_isTpl ? 'Template for new pages — click to unset' : 'Use as template for new pages'}'
                       style='flex-shrink:0;cursor:pointer;font-size:13px;opacity:${_isTpl?'1':'0.35'};'>${_isTpl?'\u2605':'\u2606'}</span>
               </div>`;
             }).join('');
@@ -7458,12 +7331,21 @@ function renderNotebookDetail(nbId){
       </div>
     </div>`;
 
+  function setPageList(hidden){
+    const toggle=document.getElementById('nbTocToggle');
+    document.getElementById('nbToc').classList.toggle('nb-toc-collapsed',hidden);
+    document.getElementById('nbTocBody').style.display=hidden?'none':'flex';
+    toggle.textContent=hidden?'▸ Pages':'▾ Hide';
+    toggle.title=hidden?'Show pages list':'Hide pages list';
+    toggle.setAttribute('aria-expanded',String(!hidden));
+  }
+  setPageList(nbTocCollapsed);
   document.getElementById('nbTocToggle').onclick=()=>{
-    window._nbTocCollapsed = !nbTocCollapsed;
-    renderNotebookDetail(nbId);
+    const hide=!document.getElementById('nbToc').classList.contains('nb-toc-collapsed');
+    if(!isMobileNb) window._nbTocCollapsed=hide;
+    setPageList(hide);
   };
   document.getElementById('backToNbs').onclick=()=>{
-    if(typeof window._pgFlush === 'function'){ try { window._pgFlush(); } catch(_) {} window._pgFlush=null; }
     // "All" always means "the Notebooks list" — that's the one and only
     // parent of this view, so jump there directly instead of trusting
     // _navPop()/the history stack. The stack approach is fragile: any single
@@ -7480,6 +7362,7 @@ function renderNotebookDetail(nbId){
     // No modal — user just starts typing. If a template page is set for this
     // notebook (starred in the TOC), seed the new page from its content/tags
     // instead of starting blank.
+    window._pgFlush?.();
     const tplPage = nb.templatePageId ? pages.find(x=>x.id===nb.templatePageId) : null;
     const p=createPage({
       title:'Untitled', notebookId:nbId,
@@ -7495,45 +7378,28 @@ function renderNotebookDetail(nbId){
     }, 0);
   };
 
-  // --- TOC filter (purely client-side, doesn't persist) ---
-  // Searches both page titles AND page body content (notebook-wide content
-  // search), not just titles. Content is plain-text-stripped once up front
-  // (same stripping used for the tooltip snippet above) and cached by page
-  // id so filtering on every keystroke stays cheap.
-  const _pageTextById = new Map(pages.map(p => [p.id, ((p.title||'') + ' ' + (p.content||''))
-    .replace(/^---[\s\S]*?---\s*/, '')
-    .replace(/`{1,3}[^`]*`{1,3}/g, ' ')
-    .replace(/[#>*_~`\-]+/g, ' ')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase()]));
+  // Search all pages, including collapsed subpages, without changing the
+  // saved expansion state. Read current text so freshly edited pages match.
   const filterEl=document.getElementById('nbTocFilter');
-  if(filterEl){
-    filterEl.addEventListener('input', ()=>{
-      const q=filterEl.value.trim().toLowerCase();
-      let visibleCount = 0;
-      content.querySelectorAll('.nb-toc-item').forEach(el=>{
-        const text = _pageTextById.get(el.dataset.pageId) || '';
-        const match = !q || text.includes(q);
-        el.style.display = match ? '' : 'none';
-        if(match) visibleCount++;
-      });
-      const emptyEl = document.getElementById('nbTocFilterEmpty');
-      if(q && visibleCount===0 && pages.length>0){
-        if(!emptyEl){
-          const div=document.createElement('div');
-          div.id='nbTocFilterEmpty';
-          div.className='muted';
-          div.style.cssText='font-size:12px;text-align:center;margin-top:10px;';
-          div.textContent='No pages match your search.';
-          document.getElementById('tocList').after(div);
-        }
-      } else if(emptyEl){
-        emptyEl.remove();
-      }
+  const byId=new Map(pages.map(p=>[p.id,p]));
+  const empty=document.createElement('small');
+  empty.textContent='No pages match your search.';
+  document.getElementById('tocList').after(empty);
+  const filterPages=()=>{
+    window._pgFlush?.();
+    const q=filterEl.value.trim();
+    let visible=0;
+    const collapsed=new Set(nb.collapsedPageIds||[]);
+    content.querySelectorAll('.nb-toc-item').forEach(el=>{
+      const p=byId.get(el.dataset.pageId);
+      const show=q ? Notebooks.match(p,q) : el.dataset.depth==='0'||!collapsed.has(p.parentPageId);
+      el.style.display=show?'flex':'none';
+      if(show) visible++;
     });
-  }
+    empty.hidden=!q || !!visible;
+  };
+  filterEl.oninput=filterPages;
+  filterPages();
 
   // --- Inline rename on double-click ---
   // Replaces the title span with an input. Enter commits, Esc cancels.
@@ -7560,29 +7426,16 @@ function renderNotebookDetail(nbId){
     });
   });
 
-  const exportMdBtn = document.getElementById('nbExportMd');
-  if (exportMdBtn) {
-    exportMdBtn.onclick = () => {
-      const lines = [`# ${nb.title}`];
-      if (nb.description) lines.push('', `> ${nb.description}`);
-      lines.push('', `_Exported ${new Date().toISOString().slice(0,10)} · ${pages.length} page${pages.length!==1?'s':''}_`, '');
-      pages.forEach((p, i) => {
-        lines.push('', '---', '', `# ${p.title || 'Untitled'}`);
-        if ((p.tags||[]).length) lines.push('', '_Tags:_ ' + p.tags.map(t=>'`#'+t+'`').join(' '));
-        lines.push('', (p.content || '').trim() || '_(empty page)_');
-      });
-      const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${(nb.title||'notebook').replace(/[^a-z0-9]+/gi,'_')}.md`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    };
-  }
-
-  // TOC item clicks
+  document.getElementById('nbExportMd').onclick=()=>Notebooks.exportBook(nb);
   content.querySelectorAll('.nb-toc-item').forEach(el=>{
-    el.onclick=()=>{ currentPageId=el.dataset.pageId; openPageInNotebook(el.dataset.pageId, nbId); };
+    el.onclick=ev=>{
+      if(ev.target.matches('input')) return;
+      openPageInNotebook(el.dataset.pageId,nbId);
+      if(isMobileNb) setPageList(true);
+    };
+    el.onkeydown=ev=>{
+      if(ev.target===el && (ev.key==='Enter'||ev.key===' ')){ev.preventDefault();el.click();}
+    };
   });
 
   // --- Expand/collapse chevron for pages with sub-pages ---
@@ -7593,7 +7446,8 @@ function renderNotebookDetail(nbId){
       const set = new Set(nb.collapsedPageIds||[]);
       if(set.has(pid)) set.delete(pid); else set.add(pid);
       updateNotebook(nbId, { collapsedPageIds:[...set] });
-      renderNotebookDetail(nbId);
+      ch.textContent=set.has(pid)?'▸':'▾';
+      filterPages();
     });
   });
 
@@ -7619,7 +7473,7 @@ function renderNotebookDetail(nbId){
       if(idx>=0) insertAt = position==='before' ? idx : idx+1;
     }
     groupPages.splice(insertAt, 0, p);
-    groupPages.forEach((x,i)=>{ x.sortOrder=i; });
+    groupPages.forEach((x,i)=>{ if(x.sortOrder!==i){x.sortOrder=i;x.updatedAt=nowISO();} });
     save();
   }
   content.querySelectorAll('.nb-toc-item').forEach(el=>{
@@ -7671,21 +7525,17 @@ function renderNotebookDetail(nbId){
 }
 
 function openPageInNotebook(pageId, nbId){
-  // Flush any pending autosave from the previously-open page before swapping
-  // editors out — this guarantees no debounced keystrokes are lost when the
-  // user clicks another TOC entry.
-  if(typeof window._pgFlush === 'function'){
-    try { window._pgFlush(); } catch(_) {}
-    window._pgFlush = null;
-  }
-  const p=db.notes.find(x=>x.id===pageId && !x.deletedAt);
+  leavePageEditor();
+  const p=db.notes.find(x=>x.id===pageId && x.notebookId===nbId && !x.deletedAt);
   if(!p){ currentPageId=null; renderNotebookDetail(nbId); return; }
   const editor=document.getElementById('nbPageEditor');
   if(!editor) return;
   currentPageId=pageId;
+  editor.scrollTop=0;
   // Highlight active TOC item
   content.querySelectorAll('.nb-toc-item').forEach(el=>{
     const isActive=el.dataset.pageId===pageId;
+    el.setAttribute("aria-current",String(isActive));
     el.style.background=isActive?'var(--acc)':'var(--card-bg)';
     el.style.color=isActive?'#fff':'var(--fg)';
     el.style.borderColor=isActive?'var(--acc)':'var(--btn-border)';
@@ -7710,7 +7560,7 @@ function openPageInNotebook(pageId, nbId){
         return parent ? `<div class='muted' style='font-size:11px;margin:-4px 0 8px;'>\u21b3 Sub-page of <strong>${htmlesc(parent.title||'Untitled')}</strong></div>` : '';
       })()}
       <input id='pgTags' type='text' placeholder='Tags (e.g. #ml #ros2)'
-             value='${(p.tags||[]).map(t=>'#'+t).join(' ')}'
+             value='${htmlesc((p.tags||[]).map(t=>'#'+t).join(' '))}'
              style='width:100%;margin-bottom:8px;font-size:13px;box-sizing:border-box;' />
       <div class='note-toolbar note-toolbar-view'>
         <button id='pgToggleModeBtn' class='btn acc' style='font-size:12px;' title='Cycle Edit → Split → Preview'>Split</button>
@@ -7735,14 +7585,15 @@ function openPageInNotebook(pageId, nbId){
         <span class='muted' id='pgSaveStatus' style='font-size:12px;'></span>
       </div>
       <div class='muted' style='font-size:11px;margin-top:8px;'>
-        Ctrl+S to save &nbsp; Created ${p.createdAt.slice(0,10)} &nbsp; Updated ${p.updatedAt.slice(0,10)}
+        Ctrl+S to save &nbsp; Created ${htmlesc(p.createdAt?.slice(0,10))} &nbsp; Updated ${htmlesc(p.updatedAt?.slice(0,10))}
       </div>
     </div>`;
 
   const titleEl=document.getElementById('pgTitle');
   const contentEl=document.getElementById('pgContent');
   const tagsEl=document.getElementById('pgTags');
-  const statusEl=()=>document.getElementById('pgSaveStatus');
+  const savedStatus=document.getElementById('pgSaveStatus');
+  Notebooks.editorTools(p);
 
 
   // --- Checklist promoter, scoped to notebook pages -------------------
@@ -7845,10 +7696,10 @@ function openPageInNotebook(pageId, nbId){
   let _autosaveTimer = null;
   let _statusClearTimer = null;
   const setStatus = (msg, fade=false) => {
-    const s=statusEl(); if(!s) return;
+    const s=savedStatus; if(!s) return;
     s.textContent = msg;
     if(_statusClearTimer){ clearTimeout(_statusClearTimer); _statusClearTimer=null; }
-    if(fade) _statusClearTimer = setTimeout(()=>{ const ss=statusEl(); if(ss && ss.textContent===msg) ss.textContent=''; }, 1800);
+    if(fade) _statusClearTimer = setTimeout(()=>{ const ss=savedStatus; if(ss && ss.textContent===msg) ss.textContent=''; }, 1800);
   };
   const markDirty = () => {
     setStatus('Saving\u2026');
@@ -7891,7 +7742,7 @@ function openPageInNotebook(pageId, nbId){
     clearTimeout(_pgPreviewDebounce);
     _pgPreviewDebounce = setTimeout(() => { _pgPreviewDebounce = 0; renderPgPreview(); }, 180);
   }
-  function applyPgMode(mode) {
+  function applyPgMode(mode,initial=false) {
     if (!PG_MODES.includes(mode)) mode = 'edit';
     if (mode === 'split' && pgNarrow()) mode = 'preview';
     pgCurrentMode = mode;
@@ -7899,6 +7750,7 @@ function openPageInNotebook(pageId, nbId){
     if (pgToggleModeBtn) pgToggleModeBtn.textContent = PG_NEXT_LABEL[mode];
     if (mode !== 'edit') renderPgPreview();
     syncPgSplitHeight();
+    if (initial) return;
     if (mode === 'edit') contentEl.focus();
     else if (mode === 'preview') pgPreviewEl.focus();
     if (db && db.settings) {
@@ -7915,7 +7767,7 @@ function openPageInNotebook(pageId, nbId){
   // Must be wired before applyPgMode() runs, since it calls
   // syncPgSplitHeight() to size the preview correctly right away.
   const syncPgSplitHeight = _wireSplitScrollSync(contentEl, pgPreviewEl, pgPaneWrap);
-  applyPgMode(pgCurrentMode);
+  applyPgMode(pgCurrentMode,true);
   contentEl.addEventListener('input', schedulePgPreview);
   if (pgToggleModeBtn) pgToggleModeBtn.onclick = cyclePgMode;
   if (pgPreviewEl) pgPreviewEl.setAttribute('tabindex', '0');
@@ -7942,7 +7794,7 @@ function openPageInNotebook(pageId, nbId){
   }
   const doSavePage = (fromAutosave=false) => {
     if(_autosaveTimer){ clearTimeout(_autosaveTimer); _autosaveTimer=null; }
-    const tags=(document.getElementById('pgTags').value||'')
+    const tags=(tagsEl.value||'')
       .split(/\s+/).map(t=>t.startsWith('#')?t.slice(1):t).filter(Boolean);
     const nextTitle = titleEl.value.trim()||'Untitled';
     updateNote(p.id,{
@@ -8012,22 +7864,20 @@ function openPageInNotebook(pageId, nbId){
     const warn = childCount ? ` Its ${childCount} sub-page${childCount===1?'':'s'} will be promoted to top-level pages.` : '';
     const ok=await showConfirm(`Delete page "${p.title}"?${warn} It can be restored from Review.`,'Delete','Cancel');
     if(!ok) return;
-    // Cancel any pending autosave so it doesn't resurrect the row we just nuked.
-    if(_autosaveTimer){ clearTimeout(_autosaveTimer); _autosaveTimer=null; }
-    window._pgFlush = null;
-    document.removeEventListener('keydown', window._pgKeyHandler, true);
-    document.removeEventListener('keydown', window._pgKeyHandler);
-    window._pgKeyHandler = null;
+    // Keep the latest edits in the Trash copy.
+    leavePageEditor();
     // Promote any sub-pages to top-level rather than cascade-deleting them —
     // deleting a parent shouldn't silently take its children down with it.
     db.notes.filter(x=>x.notebookId===nbId && !x.deletedAt && x.type==='page' && x.parentPageId===p.id)
       .forEach(x=>{ x.parentPageId=null; x.updatedAt=nowISO(); });
+    const book=db.notebooks.find(b=>b.id===nbId);
+    if(book?.templatePageId===p.id) updateNotebook(nbId,{templatePageId:null});
     softDeleteNote(p.id);
     currentPageId=null;
     renderNotebookDetail(nbId);
   };
 
-  contentEl.focus();
+  if(!pgNarrow() && pgCurrentMode==='edit') contentEl.focus({preventScroll:true});
 }
 // --- End added views ---
 
@@ -8313,6 +8163,7 @@ function renderLinks(){
 
 // --- Note editor ---
 function openNote(id){
+  leavePageEditor();
   // Clear any competing keyboard handlers from other views before installing
   // the note editor's own handler. Without this, navigating from Today or
   // Notebooks to a note stacks multiple capture-phase Ctrl+S listeners and
@@ -8321,11 +8172,6 @@ function openNote(id){
     document.removeEventListener('keydown', window._todayKeyHandler, true);
     window.removeEventListener('keydown', window._todayKeyHandler, true);
     window._todayKeyHandler = null;
-  }
-  if(window._pgKeyHandler){
-    document.removeEventListener('keydown', window._pgKeyHandler, true);
-    document.removeEventListener('keydown', window._pgKeyHandler);
-    window._pgKeyHandler = null;
   }
   if(window._draftKeyHandler){
     document.removeEventListener('keydown', window._draftKeyHandler, true);
@@ -9100,6 +8946,7 @@ function openSketchModal(noteId) {
 
 // --- Global app logic ---
 function render(){
+  leavePageEditor();
   // Always scroll to top when switching views — prevents the new page from
   // inheriting the scroll position of the previous one.
   try { window.scrollTo({top:0, left:0, behavior:'instant'}); } catch(_) { window.scrollTo(0,0); }
@@ -9122,13 +8969,6 @@ function render(){
     document.removeEventListener('keydown', window._todayKeyHandler, true);
     window._todayKeyHandler = null;
   }
-  // Clean up notebook page Ctrl+S handler when navigating away from Notebooks
-  if(window._pgKeyHandler) {
-    document.removeEventListener('keydown', window._pgKeyHandler, true);
-    document.removeEventListener('keydown', window._pgKeyHandler);
-    window._pgKeyHandler = null;
-  }
-  
   // Apply current theme before rendering UI elements
   applyTheme();
   renderNav();

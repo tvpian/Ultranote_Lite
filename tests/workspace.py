@@ -764,6 +764,122 @@ def check_upgrades(page,go):
 
 
 
+def check_notebooks(page,go):
+    def shot(name):
+        page.evaluate("window.scrollTo(0,0);content.scrollTop=0")
+        page.wait_for_timeout(200)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),name
+        if os.getenv('ULTRA_SHOTS'):
+            page.screenshot(path='/tmp/nb-'+name+'.png')
+    def mobile(name):
+        page.set_viewport_size({'width':375,'height':812})
+        shot(name+'-phone')
+        page.set_viewport_size({'width':1360,'height':900})
+    go('notebooks')
+    page.click('#newNotebook')
+    page.fill('.book-dialog [name=title]','Robot learning')
+    page.fill('.book-dialog [name=description]','Corrections, retention and policy evaluation')
+    page.select_option('.book-dialog [name=color]','Ocean')
+    page.select_option('.book-dialog [name=starter]','research')
+    page.click('.book-dialog .acc')
+    page.wait_for_selector('#bookOverview')
+    assert page.locator('.book-entry').count()==3
+    page.click('.book-entry:has-text("Experiment log") [data-visit]')
+    page.fill('#pgTitle','Intervention study')
+    page.fill('#pgContent','## Trial 01\nCompare 12 trajectories with human corrections.\n\n## Next steps\n- [ ] Measure retention\n- [ ] Repeat the baseline')
+    page.click('#pgFollowupsSection [data-pg-fup-promote]')
+    page.click('[data-pg-fup-promote]')
+    page.click('#pgAddSubpage')
+    page.fill('#pgTitle','Notes from the lab')
+    page.fill('#pgTags','#pilot #bimanual')
+    page.fill('#pgContent','Recovery took two attempts. Compare the left gripper.')
+    page.click('.nb-toc-chevron')
+    assert not page.is_visible('.nb-toc-item[data-depth="1"]')
+    page.fill('#nbTocFilter','#bimanual')
+    page.wait_for_selector('.nb-toc-item[data-depth="1"]')
+    page.fill('#nbTocFilter','')
+    assert not page.is_visible('.nb-toc-item[data-depth="1"]')
+    page.click('.nb-toc-chevron')
+    page.click('.nb-toc-item:has-text("Intervention study") .nb-toc-title')
+    assert 'Measure retention' in page.input_value('#pgContent')
+    page.fill('#pgTags','#learning #policy')
+    page.click('[data-overview]')
+    page.click('.book-entry:has-text("Intervention study") [data-pin-page]')
+    page.select_option('#bookTags','policy')
+    assert page.locator('.book-entry').count()==1
+    page.check('#bookPages [data-pick-page]')
+    page.select_option('#bookTags','')
+    page.check('.book-entry:has-text("Notes from the lab") [data-pick-page]')
+    page.click('#bookLink')
+    page.fill('.book-dialog [name=search]','Orbit')
+    page.select_option('.book-dialog [name=source]','notes:orbit')
+    page.click('.book-dialog .acc')
+    page.check('#linkedSources [data-pick-page]')
+    shot('overview')
+    mobile('overview')
+    page.set_viewport_size({'width':375,'height':812})
+    page.click('[data-jump=bookSourcePanel]')
+    assert page.locator('#sourceAsk').is_visible()
+    page.click('[data-jump=bookTaskPanel]')
+    assert page.is_visible('.book-task-list')
+    page.set_viewport_size({'width':1360,'height':900})
+    page.click('#bookAsk')
+    page.wait_for_selector('#excerpts input')
+    assert page.locator('#excerpts input:checked').count()==3
+    assert 'left gripper' in page.locator('#excerpts').text_content()
+    go('notebooks')
+    page.click('.book-card:has-text("Robot learning") [data-pin-book]')
+    shot('home')
+    mobile('home')
+    page.fill('#bookSearch','left gripper')
+    page.click('.book-hits [data-visit]')
+    page.click('[data-copy]')
+    assert page.input_value('#pgTitle')=='Notes from the lab (copy)'
+    page.fill('#pgTitle','Follow-up')
+    page.click('[data-overview]')
+    assert page.is_visible('.book-entry:has-text("Follow-up")')
+    page.click('#bookOverview [data-done]')
+    assert page.locator('.book-task').count()==1
+    with page.expect_download() as download:
+        page.click('#nbExportMd')
+    md=Path(download.value.path()).read_text()
+    assert '### Follow-up' in md and '## Intervention study' in md
+    page.click('[data-template=meeting]')
+    assert '## Decisions' in page.input_value('#pgContent')
+    page.fill('#pgTitle','Reading group')
+    page.fill('#pgContent','## Decisions\nTrack generalization across changes in viewpoint.')
+    go('notebooks')
+    page.fill('#bookSearch','')
+    page.click('.book-card:has-text("Robot learning") [data-open-nb]')
+    assert 'Orbit' in page.inner_text('#linkedSources')
+    page.click('#linkedSources [data-unlink]')
+    assert page.evaluate("db.notes.some(n=>n.id==='orbit' && !n.deletedAt)")
+    page.click('.book-entry:has-text("Reading group") [data-visit]')
+    assert 'generalization' in page.input_value('#pgContent')
+    page.click('.nb-toc-item:has-text("Reading group") .nb-toc-star')
+    page.click('#newPage')
+    assert 'generalization' in page.input_value('#pgContent')
+    page.fill('#pgTitle','Reading group 2')
+    page.click('.nb-toc-item:has-text("Intervention study") .nb-toc-title')
+    page.set_viewport_size({'width':375,'height':812})
+    page.click('#nbTocToggle')
+    shot('editor-phone')
+    page.click('[data-move]')
+    page.select_option('.book-dialog [name=book]','a')
+    page.click('.book-dialog .acc')
+    assert page.input_value('#pgTitle')=='Intervention study'
+    assert page.evaluate("getNotebookPages('a').filter(p=>p.parentPageId===currentPageId).length")==2
+    page.click('[data-overview]')
+    assert page.locator('.book-task').count()==1
+    assert page.evaluate('async()=>await persistDB()')
+    page.reload()
+    page.wait_for_selector('#bookOverview')
+    assert page.locator('.book-entry').count()==3
+    page.set_viewport_size({'width':1360,'height':900})
+    print('Notebooks passed')
+
+
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -888,6 +1004,7 @@ def exercise(browser, url):
     page.goto(url)
     check_lab(page,go)
     check_upgrades(page,go)
+    check_notebooks(page,go)
     assert not errors, errors
     print('Workspace passed')
     context.close()

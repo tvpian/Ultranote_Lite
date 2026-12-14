@@ -226,10 +226,14 @@ A capture-first inbox for things you stumble on while reading.
 ### Notebooks, wiki-links, and the Map
 
 <p align="center">
-  <img src="docs/screenshots/03-notebook-wikilinks.png" width="780" alt="Notebook page with wiki-links, LaTeX, and code">
+  <img src="docs/screenshots/notebook-overview.png" width="780" alt="Robot learning notebook with two pages and a paper selected for Ask, plus open tasks">
 </p>
 
-- **Notebooks** are folders of pages — useful for course notes, books, project journals.
+[Notebooks home](docs/screenshots/notebook-home.png) · [Phone layout](docs/screenshots/notebook-overview-phone.png) · [Research notebook walkthrough](docs/workspace-guide.md#notebooks)
+
+- **Notebooks** lets you search page text and tags across notebooks, pin active work and resume recently opened pages.
+- Start a **Research project** with a question, a paper review and an experiment log. Add meeting notes, link saved sources and track tasks from each page.
+- Select up to six pages and linked records together for **Ask UltraNote**. Export your pages and tags to Markdown with **Export .md**.
 - Anywhere in markdown you can write `[[Another Note]]` or `[[Another Note|shown text]]` and it renders as a real link. Missing notes render in a distinct style so dead links are visible.
 - The **🗺️ Map** view shows the graph of `[[wiki-links]]` between notes — collapsible, filterable, with an orphan section.
 
@@ -508,7 +512,8 @@ Now you have versioned history of every change to your notes, separate from the 
 |---|---|
 | `server.js` | Express server: static files, `/api/db`, login, sessions, IP allowlist |
 | `index.html` | HTML shell — header, main grid, modals, bottom mobile bar, FAB |
-| `app.js` | All client-side state & rendering — every view, every modal, every keyboard handler |
+| `app.js` | Client state, navigation, shared editors and core views |
+| `notebooks.js` | Notebook search, overview, templates, linked sources and page actions |
 | `styles.css` | Theme tokens, responsive layout, mobile drawer + FAB, component styles |
 | `sw.js` | Service worker — versioned offline cache |
 | `manifest.json` | PWA manifest (install + share-target) |
