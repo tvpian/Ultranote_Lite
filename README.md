@@ -115,6 +115,15 @@ The **Today** view is the front page of the app. Open it and you see, in one scr
 - **Journal**: an in-page section that quick-capture's `j` prefix appends to
 - **Quick-add** field with priority/date selectors
 
+**Review deadlines** directly below the daily title. Select **Overdue**, **Due today** or **Upcoming** to see open tasks across projects, notes and daily pages. Select the active count again to collapse the list. The first three are shown by date. Switch to **High priority first**, choose **Show more**, or open **Planner** for the full filtered timeline.
+
+- Tap a source name to return to its project, day or note.
+- Use the circle to complete a task. The calendar opens date shortcuts, a custom date field and **Edit task**. Rescheduling records the change in the task journal and keeps the task in its original location.
+- **Undo** is available for 15 seconds after the latest completion or date change in this panel. It also reverses creation of an unchanged follow-up for a repeating task.
+
+[Desktop preview](docs/screenshots/deadlines.png) · [Phone preview](docs/screenshots/deadlines-mobile.png)
+
+
 Incomplete tasks roll over automatically when you cross midnight (toggleable). Per-project tasks can auto-carry between days too.
 
 <p align="center">

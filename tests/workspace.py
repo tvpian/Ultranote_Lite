@@ -242,6 +242,81 @@ def check_phone(context,url):
     phone.close()
 
 
+def check_deadlines(page,go):
+    go('today')
+    page.evaluate("""()=>{
+        const shift=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')};
+        const daily=createDailyNoteFor(todayKey());
+        db.projects.push({id:'river',name:'Field research',updatedAt:nowISO()});
+        const tasks=[
+          ['Outline the next study',-2,{priority:'high',noteId:daily.id}],
+          ['Review the fieldwork budget',-8,{projectId:'river',subtasks:[{status:'DONE'},{status:'TODO'}]}],
+          ['[Mapping coastal rivers](https://example.org/article)',-4,{noteId:'orbit'}],
+          ['Send the slides',-1,{}],['Email workshop dates',0,{repeat:'weekly'}],
+          ['Backlog item',-3,{status:'BACKLOG'}],['Deleted',-2,{deletedAt:nowISO()}]
+        ];
+        for(const [title,n,opts] of tasks) db.tasks.push({id:'due'+n,title,due:shift(n),status:'TODO',updatedAt:nowISO(),...opts});
+        window.fixtureDue=shift(-8);
+        render();
+    }""")
+    if page.get_attribute('[data-focus=late]','aria-expanded')!='true':
+        page.click('[data-focus=late]')
+    assert page.inner_text('[data-focus=late] strong')=='4'
+    assert page.locator('.deadline').count()==3
+    assert '8 days late' in page.locator('.deadline').first.inner_text()
+    assert 'Field research' in page.locator('.deadline').first.inner_text()
+    assert page.get_attribute('.deadline .web-ref a','href')=='https://example.org/article'
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(500)
+        page.locator('#dueBanner').screenshot(path='/tmp/deadlines.png')
+    page.set_viewport_size({'width':375,'height':812})
+    page.wait_for_timeout(400)
+    if os.getenv('ULTRA_SHOTS'):
+        page.evaluate('window.scrollTo(0,0)')
+        page.wait_for_timeout(500)
+        page.screenshot(path='/tmp/deadlines-mobile.png')
+    page.click('[data-more]')
+    assert page.locator('.deadline').count()==4
+    page.click('[data-less]')
+    page.click('[data-sort]')
+    assert 'Outline' in page.locator('.deadline').first.inner_text()
+    page.click('[data-deadline="due-8"] [data-schedule]')
+    page.set_viewport_size({'width':320,'height':760})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.locator('.deadline-presets button').first.click()
+    assert page.inner_text('[data-focus=late] strong')=='3'
+    assert page.inner_text('[data-focus=today] strong')=='2'
+    page.click('#dueBanner [data-undo]')
+    assert page.evaluate("db.tasks.find(t=>t.id==='due-8').due===fixtureDue")
+    page.click('[data-deadline="due-8"] [data-schedule]')
+    page.fill('.deadline-editor input','2032-06-10')
+    page.evaluate('save()')
+    page.click('.deadline-editor form button')
+    assert page.evaluate("db.tasks.find(t=>t.id==='due-8').due==='2032-06-10'")
+    page.click('[data-due-done="due-2"]')
+    assert page.is_checked('#taskList [data-id="due-2"]')
+    page.click('#dueBanner [data-undo]')
+    assert not page.is_checked('#taskList [data-id="due-2"]')
+    page.click('[data-focus=today]')
+    assert 'Email workshop' in page.inner_text('#deadlineList')
+    page.click('[data-due-done="due0"]')
+    follow=page.evaluate("db.tasks.find(t=>t.id==='due0').nextTaskId")
+    assert follow
+    page.click('[data-undo]')
+    assert page.evaluate("id=>!!db.tasks.find(t=>t.id===id).deletedAt",follow)
+    assert page.evaluate("!db.tasks.find(t=>t.id==='due0').nextTaskId")
+    page.click('[data-collapse]')
+    assert not page.is_visible('#deadlineList')
+    page.click('[data-focus=late]')
+    page.click('[data-timeline]')
+    assert page.get_attribute('[data-time=late]','aria-pressed')=='true'
+    assert 'Email workshop' not in page.inner_text('.studio')
+    page.set_viewport_size({'width':1360,'height':900})
+    go('today')
+    page.click('[data-due-open="due-4"]')
+    page.wait_for_function("window._openNoteId==='orbit'")
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -335,6 +410,7 @@ def exercise(browser, url):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name
         page.set_viewport_size({'width':1360,'height':900})
     check_links(page, go)
+    check_deadlines(page,go)
     page.evaluate("updateNote('orbit',{content:'A new version'})")
     save()
     page.evaluate("openNote('orbit')")

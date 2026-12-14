@@ -23,6 +23,10 @@ const Planner = (() => {
 
   function startReminders() {
     const check = () => {
+      if(view && view.day!==todayKey() && document.getElementById('dueBanner')){
+        summary();
+        renderNav();
+      }
       if (localStorage.getItem('ultraRemind') !== 'on' || window.Notification?.permission !== 'granted') return;
       const day = todayKey();
       const sent = new Set(JSON.parse(localStorage.getItem('ultraSent:'+day) || '[]'));
@@ -39,25 +43,228 @@ const Planner = (() => {
     setInterval(check, 60000);
   }
 
-  function summary() {
-    document.querySelector('.agenda')?.remove();
-    const heading = document.querySelector('.daily-heading');
-    if (!heading || selectedDailyDate !== todayKey()) return;
-    const pending = db.tasks.filter(t => !t.deletedAt && t.status === 'TODO' && t.due);
-    const day = todayKey();
-    const stats = [
-      ['Overdue',pending.filter(t=>t.due<day).length,'late'],
-      ['Due today',pending.filter(t=>t.due===day).length,'today'],
-      ['Upcoming',pending.filter(t=>t.due>day).length,'next']
-    ];
-    heading.insertAdjacentHTML('afterend', '<div class="agenda">'+stats.map(([label,n,id])=>
-      `<button data-focus="${id}"><strong>${n}</strong> ${label}</button>`).join('')+'</div>');
-    document.querySelectorAll('.agenda button').forEach(b => b.onclick = () => {
-      filter = b.dataset.focus;
-      mode = 'Timeline';
-      project = '';
-      _navPush(); route = 'planner'; render();
-    });
+  const labels={late:'Overdue',today:'Due today',next:'Upcoming'};
+  const weight={high:0,medium:1,low:2};
+  const stamp=value=>Date.parse(value+'T00:00:00Z');
+  function shortDate(value,day){
+    return date(value).toLocaleDateString(undefined,{month:'short',day:'numeric',
+      year:value.slice(0,4)!==day.slice(0,4)?'numeric':undefined});
+  }
+
+  // A single set of counts and rows, always based on the local calendar day.
+  // Keep view state across saves, including the in-progress date picker.
+  const arrow='<svg class="deadline-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M4 12l8-8M5 4h7v7"/></svg>';
+  const snapshots=new WeakMap();
+  let view;
+  function summary(force=false) {
+    const box=document.getElementById('dueBanner');
+    if(!box) return;
+    const day=todayKey(), e=htmlesc;
+    const groups={late:[],today:[],next:[]};
+    const projects=new Map(db.projects.filter(p=>!p.deletedAt).map(p=>[p.id,p]));
+    const notes=new Map(db.notes.filter(n=>!n.deletedAt).map(n=>[n.id,n]));
+    function source(t){
+      const p=projects.get(t.projectId), n=notes.get(t.noteId);
+      if(p) return {name:p.name,project:p.id};
+      if(n?.dateIndex) return {name:'Daily · '+shortDate(n.dateIndex,day),day:n.dateIndex};
+      if(n) return {name:n.title||'Note',note:n.id};
+    }
+    for(const t of db.tasks){
+      if(!t.deletedAt && t.status==='TODO' && t.due)
+        groups[t.due<day?'late':t.due===day?'today':'next'].push(t);
+    }
+    if(!view || view.day!==day || view.page!==selectedDailyDate){
+      view={day,page:selectedDailyDate,active:selectedDailyDate!==day?'':groups.late.length?'late':groups.today.length?'today':'',
+        limit:3,priority:false,edit:null,undo:null};
+    }
+    const state=view;
+    if(!state.active && !state.collapsed && selectedDailyDate===day){
+      state.active=groups.late.length?'late':groups.today.length?'today':'';
+    }
+    const active=state.active;
+    const rows=groups[active]||[];
+    const byDate=(a,b)=>a.due.localeCompare(b.due);
+    const byPriority=(a,b)=>(weight[a.priority]??1)-(weight[b.priority]??1);
+    rows.sort((a,b)=>state.priority?byPriority(a,b)||byDate(a,b):byDate(a,b)||byPriority(a,b));
+    const visible=rows.slice(0,state.limit);
+    const signature=JSON.stringify([day,Object.values(groups).map(g=>g.length),
+      visible.map(t=>[t.id,t.title,t.priority,t.due,t.repeat,source(t),t.subtasks?.map(s=>s.status)])]);
+    if(!force && snapshots.get(box)===signature) return;
+    snapshots.set(box,signature);
+    const offset=n=>{const d=date(day);d.setDate(d.getDate()+n);return key(d);};
+    function row(t){
+      const id=e(t.id), target=source(t), days=(stamp(day)-stamp(t.due))/86400000;
+      const due=shortDate(t.due,day);
+      const age=days>0?(days===1?'1 day late':days+' days late'):days===0?'Today':days===-1?'Tomorrow':due;
+      const detail=days>0?age+' · '+due:age;
+      const sub=t.subtasks||[];
+      const progress=sub.length?sub.filter(s=>s.status==='DONE').length+'/'+sub.length+' subtasks':'';
+      const editing=state.edit===t.id;
+      const title=e(LinkLabels.plain(t.title));
+      return `<article class="deadline" data-deadline="${id}">
+        <label class="deadline-check"><input type="checkbox" data-due-done="${id}" aria-label="Complete ${title}"></label>
+        <div class="deadline-copy">
+          <div class="deadline-title">${LinkLabels.html(t.title)}</div>
+          <div class="deadline-meta">
+            <time datetime="${e(t.due)}">${e(detail)}</time>
+            ${t.priority==='high'?'<b>High</b>':''}
+            ${target?`<button data-due-open="${id}" title="Open ${e(target.name)}">${e(target.name)} ${arrow}</button>`:''}
+            ${progress?`<span>${progress}</span>`:''}
+            ${t.repeat?`<span>↻ ${e(t.repeat)}</span>`:''}
+          </div>
+        </div>
+        <button class="deadline-toggle" data-schedule aria-expanded="${editing}" aria-label="Reschedule or edit ${title}">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/></svg>
+          <span>${editing?'Close':'Reschedule'}</span>
+        </button>
+        ${editing?`<div class="deadline-editor">
+          <div class="deadline-presets">
+            ${[[0,'Today'],[1,'Tomorrow'],[7,'In a week']].map(([n,name])=>`<button class="btn" data-shift="${offset(n)}" ${t.due===offset(n)?'disabled':''}>${name}</button>`).join('')}
+          </div>
+          <form><input aria-label="New due date" type="date" required value="${e(t.due)}">
+            <button class="btn acc">Set date</button></form>
+          <button class="deadline-link" data-task-edit>Edit task</button>
+        </div>`:''}
+      </article>`;
+    }
+    const undo=state.undo;
+    box.innerHTML=`
+      ${selectedDailyDate!==day?'<small>Current deadlines across all days</small>':''}
+      <div class="agenda" role="group" aria-label="Deadlines">
+        ${Object.entries(labels).map(([id,name])=>`<button data-focus="${id}" aria-expanded="${active===id}" aria-controls="deadlineList"><strong>${groups[id].length}</strong>${name}</button>`).join('')}
+      </div>
+      <div id="deadlineList" data-group="${active}" ${active?'':'hidden'}>
+        <div class="deadline-bar">
+          <button class="deadline-link" data-sort aria-pressed="${state.priority}" title="Change sort order">${state.priority?'High priority first':active==='late'?'Oldest first':'Earliest first'} ⇅</button>
+          <button class="deadline-link" data-timeline>Planner ${arrow}</button>
+          <button class="deadline-link" data-collapse>Hide</button>
+        </div>
+        ${visible.map(row).join('')||`<p class="muted">${active==='late'?'No overdue tasks.':active==='today'?'Nothing due today.':'No upcoming deadlines.'}</p>`}
+        ${rows.length>3?`<div class="deadline-foot">
+          <span>${visible.length} of ${rows.length}</span>
+          ${rows.length>visible.length?'<button class="deadline-link" data-more>Show more</button>':''}
+          ${visible.length>3?'<button class="deadline-link" data-less>Show less</button>':''}
+        </div>`:''}
+      </div>
+      <div class="deadline-feedback" role="status">${undo?`<span>${e(undo.message)}</span><button class="deadline-link" data-undo>Undo</button>`:''}</div>`;
+
+    function switchTo(group){
+      state.collapsed=!group;
+      state.active=group;
+      state.limit=3;
+      state.edit=null;
+      summary(true);
+      box.querySelector('[data-focus="'+(group||active)+'"]')?.focus({preventScroll:true});
+    }
+    function redraw(){
+      window.drawTasks?.();
+      window.drawBacklog?.();
+      window.drawProjectTasks?.();
+      renderNav();
+      summary(true);
+    }
+    function act(t,newDue){
+      if(t.status!=='TODO' || t.deletedAt) return summary(true);
+      const original={id:t.id,due:t.due,anchor:t.repeatDay,group:active};
+      state.edit=null;
+      if(newDue){
+        if(newDue===t.due) return summary(true);
+        t.due=newDue;
+        t.repeatDay=null;
+        appendTaskJournal(t.id,'reschedule','Due date changed from '+original.due+' to '+newDue);
+      } else {
+        const previousNext=t.nextTaskId;
+        setTaskStatus(t.id,'DONE');
+        if(!previousNext && t.nextTaskId){
+          const next=db.tasks.find(r=>r.id===t.nextTaskId);
+          original.generated={id:next.id,updated:next.updatedAt};
+        }
+      }
+      state.undo={...original,updated:t.updatedAt,completed:!newDue,
+        message:(newDue?'Due '+shortDate(newDue,day):'Completed')+' · '+LinkLabels.plain(t.title)};
+      const last=state.undo;
+      setTimeout(()=>{
+        if(view!==state || state.undo!==last) return;
+        state.undo=null;
+        document.querySelector('#dueBanner .deadline-feedback')?.replaceChildren();
+      },15000);
+      redraw();
+    }
+    box.onclick=event=>{
+      const b=event.target.closest('button');
+      if(!b) return;
+      const d=b.dataset;
+      if(d.focus) return switchTo(d.focus===active?'':d.focus);
+      if(b.hasAttribute('data-collapse')) return switchTo('');
+      if(b.hasAttribute('data-timeline')){
+        filter=active; mode='Timeline'; project='';
+        _navPush(); route='planner'; render(); return;
+      }
+      if(b.hasAttribute('data-undo') && undo){
+        const t=db.tasks.find(t=>t.id===undo.id);
+        state.undo=null;
+        if(!t || t.deletedAt || t.updatedAt!==undo.updated){
+          showQuickToast('Task changed. Open it to review.');
+          return summary(true);
+        }
+        // Reversing a completion should not leave an extra recurring task.
+        // Never remove a follow-up which someone has already changed.
+        if(undo.generated){
+          const follow=db.tasks.find(r=>r.id===undo.generated.id);
+          if(!follow || follow.updatedAt!==undo.generated.updated || follow.deletedAt || follow.status!=='TODO'){
+            showQuickToast('The next occurrence changed. Review both tasks in Planner.');
+            return summary(true);
+          }
+          delete t.nextTaskId;
+          deleteTask(follow.id);
+        }
+        state.active=undo.group;
+        state.edit=null;
+        if(undo.completed) setTaskStatus(t.id,'TODO');
+        else {
+          t.due=undo.due;
+          t.repeatDay=undo.anchor;
+          appendTaskJournal(t.id,'reschedule','Restored due date '+undo.due);
+        }
+        return redraw();
+      }
+      if(b.hasAttribute('data-sort')){
+        state.priority=!state.priority; state.edit=null;
+        summary(true);
+        box.querySelector('[data-sort]').focus({preventScroll:true});
+        return;
+      }
+      if(b.hasAttribute('data-more') || b.hasAttribute('data-less')){
+        state.limit=b.hasAttribute('data-more')?state.limit+5:3;
+        summary(true);
+        if(state.limit===3) box.scrollIntoView({block:'nearest'});
+        return;
+      }
+      const t=rows.find(t=>t.id===b.closest('[data-deadline]')?.dataset.deadline);
+      if(!t) return;
+      if(b.hasAttribute('data-schedule')){
+        state.edit=state.edit===t.id?null:t.id;
+        summary(true);
+        box.querySelectorAll('[data-schedule]')[visible.indexOf(t)]?.focus({preventScroll:true});
+      }
+      if(d.shift) act(t,d.shift);
+      if(b.hasAttribute('data-task-edit')) openTaskModal(t.id);
+      if(d.dueOpen){
+        const target=source(t);
+        if(target?.project){ _navPush(); route='projects'; currentProjectId=target.project; render(); }
+        else if(target?.day){ _navPush(); route='today'; selectedDailyDate=target.day; render(); }
+        else if(target?.note) openNote(target.note);
+      }
+    };
+    box.onchange=event=>{
+      const t=rows.find(t=>t.id===event.target.dataset.dueDone);
+      if(t && event.target.checked) act(t);
+    };
+    box.onsubmit=event=>{
+      event.preventDefault();
+      const t=rows.find(t=>t.id===event.target.closest('[data-deadline]').dataset.deadline);
+      if(t) act(t,event.target.querySelector('input').value);
+    };
   }
 
   function draw() {
