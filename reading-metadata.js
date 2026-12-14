@@ -16,20 +16,21 @@ function publicPage(raw){
 function allowed(address){
   return ip.IPv4.isValid(address) && ip.parse(address).range()==='unicast';
 }
-async function download(raw,remaining=3){
+async function download(raw,remaining=3,feed=false){
   const url=publicPage(raw);
   const [address]=await dns.resolve4(url.hostname);
   if(!allowed(address)) throw Error('Restricted address');
   const response=await new Promise((resolve,reject)=>{
     https.get(url,{agent:false,family:4,lookup:(_host,_opts,cb)=>cb(null,address,4),
       signal:AbortSignal.timeout(9000),headers:{'User-Agent':'UltraNote/1.0 (reading list preview)',
-        Accept:'text/html,application/xhtml+xml,application/json'}},resolve).on('error',reject);
+        Accept:feed?'application/rss+xml,application/atom+xml,application/xml,text/xml,*/*':'text/html,application/xhtml+xml,application/json'}},resolve).on('error',reject);
   });
   if(response.statusCode>=300 && response.statusCode<400 && remaining && response.headers.location){
     response.destroy();
-    return download(new URL(response.headers.location,url),remaining-1);
+    return download(new URL(response.headers.location,url),remaining-1,feed);
   }
-  if(response.statusCode!==200 || !/^(text\/html|application\/(xhtml\+xml|json))/i.test(response.headers['content-type']||'')){
+  const isFeed=feed && /^(application\/(rss\+xml|atom\+xml|xml)|text\/(xml|plain))/i.test(response.headers['content-type']||'');
+  if(response.statusCode!==200 || !isFeed && !/^(text\/html|application\/(xhtml\+xml|json))/i.test(response.headers['content-type']||'')){
     response.destroy();
     throw Error('No page');
   }
@@ -160,4 +161,4 @@ function install(app,read,write,worker=enrich){
   });
   return {auto(link){if(process.env.ULTRA_LINK_METADATA==='1') schedule(link);},idle:()=>tail};
 }
-module.exports={install,allowed,publicPage,enrich};
+module.exports={downloadFeed:url=>download(url,3,true),install,allowed,publicPage,enrich};

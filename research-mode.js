@@ -1076,7 +1076,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         <div class="research-hero">
           <div>
             <h1>🔬 Research</h1>
-            <p>Capture daily · triage weekly · synthesize monthly. Three shortcuts run the whole thing.</p>
+            <p>Discover, read and connect your findings.</p>
           </div>
           <div class="research-actions">
             <button data-action="capture">📥 Capture <span class="kbd">Alt+I</span></button>
@@ -1086,6 +1086,7 @@ Things outside UltraNote that compound. Adopt one at a time.
           </div>
         </div>
 
+        <section class="card radar" id="researchRadar" aria-label="Research Radar"></section>
         <div class="research-grid">
           ${card(`📥 Inbox<span class="research-count">${totalInbox}</span>`,
             totalInbox
@@ -1110,7 +1111,7 @@ Things outside UltraNote that compound. Adopt one at a time.
              ${papers.length ? `<button class="research-chip" data-action="manage-papers">Manage all →</button>` : ''}`
           )}
 
-          ${card(`� Follow-ups<span class="research-count">${followups.length}</span>`,
+          ${card(`Follow-ups<span class="research-count">${followups.length}</span>`,
             followups.length
               ? `<div class="research-scrollbox">${followupGroups.map(g => {
                   const noteTitle = g.note ? esc(g.note.title || '(untitled)') : '<span class="research-empty" style="font-style:normal;">(source note deleted)</span>';
@@ -1158,6 +1159,12 @@ Things outside UltraNote that compound. Adopt one at a time.
           )}
         </div>
       </div>`;
+
+    ResearchRadar.mount(content.querySelector('#researchRadar'),{
+      inbox:totalInbox,followups:followups.length,
+      triage:()=>{researchView='triage';renderTriage();},
+      follow:()=>content.querySelector('.research-grid .research-card:nth-child(4)')?.scrollIntoView({block:'center'})
+    });
 
     // Wire actions.
     content.querySelectorAll('[data-action]').forEach(btn => {

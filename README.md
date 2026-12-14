@@ -150,6 +150,32 @@ Hit `Alt+N` on desktop or tap the purple `+` FAB on mobile. A focused input pops
 
 No mode switching, no menus. One keystroke decides everything.
 
+### Research Radar
+
+Open **Research → + Follow**. Choose **Interest**, **Person** or **Lab** and enter a phrase or name. Tick only the sources you want to contact. Use **Accounts and profile links** to add exact handles or URLs. Select **Follow**, then **Check now**. No topics or accounts are preselected for you.
+
+| Source | What gets checked |
+|---|---|
+| arXiv | Recent submissions using a topic phrase or author name |
+| Crossref | Relevant titles, author names or lab affiliations from the last 90 days |
+| GitHub | Recently updated repositories matching a phrase or owned by a user or organization |
+| Hugging Face | Recently updated models by search term or exact account |
+| RSS / Atom | A public HTTPS feed, including lab news, technical blogs and conference updates. Each check reads the latest entries from the feed regardless of watch name. |
+| X | Optional recent search by topic or posts from a specified account. Requires an eligible X API plan and a bearer token. |
+| LinkedIn, Google Scholar and personal sites | Profile or search links in **Following**. Open manually in your browser. |
+
+**Following** lets you change the schedule, edit a watch, pause, resume or unfollow. Use separate entries for different feeds. Automatic checks run on your server while UltraNote is running, even with the browser closed. The default interval is 24 hours. Choose 6 hours, weekly or manual only as needed. The scheduler checks for due work every five minutes. Use **Check now** for immediate results. A scan reports counts or errors by source. Failed sources keep previous results.
+
+**New** lists discoveries that have not been saved or dismissed. Filter by watch or provider. Items matching several watches or sources come first, then the newest dated items. The same URL can show several match reasons. Name searches can match people with similar names and incomplete affiliation records. Check the original before attributing an item. Dates reflect the source, including update dates for feeds and repositories.
+
+Use **+ Reading list** to save a bookmark, **+ Today** to create a task, or **Dismiss** to hide an item. Restore it from **Dismissed**. A scheduled scan never adds tasks or bookmarks by itself. Unfollowing removes that watch's matches from the dashboard and keeps your saved work. The radar stores up to 40 watches and 300 recent results in data.json. It samples up to eight items per source per watch per check. It is intended for discovery and can miss updates on busy feeds.
+
+**Social platforms**. For manual follows, clear all source checkboxes, add the exact LinkedIn URL or X handle, and open the profile from **Following**. On Android, share a post with the [UltraNote shortcut](#android-clipboard-and-share-menu) and choose **Reading list**. LinkedIn and X bookmarks also appear under **Saved from LinkedIn and X** on Research. Restricted posts may require a separate browser sign-in.
+
+**Privacy and API costs**. Selected providers receive the relevant query, account name or feed request. Use public feeds without credentials. Radar never needs browser cookies. For optional X automation set the local server environment variable `X_BEARER_TOKEN`, restart, then select X on individual watches. Check your [X API access and pricing](https://docs.x.com/) first. Manual and scheduled X searches may incur charges. Keep the token out of Git and browser settings. No X token is required for the other sources.
+
+[Desktop example](docs/screenshots/radar.png) · [Phone example](docs/screenshots/radar-phone.png) · Both use sample data.
+
 ### 🔬 Research mode
 
 <p align="center">
@@ -451,6 +477,7 @@ Now you have versioned history of every change to your notes, separate from the 
 | `sw.js` | Service worker — versioned offline cache |
 | `manifest.json` | PWA manifest (install + share-target) |
 | `autosync.js` | Cross-tab polling sync layer |
+| `radar.js`, `radar-service.js` | Research Radar dashboard, watch settings, source checks and scheduling |
 | `research-mode.js` | Research dashboard, bookmarklet, `?capture=` handler, arXiv parser, topic-map picker |
 | `ui-extras.js`, `ui-polish.js` | Command palette, polish details, mobile niceties |
 | `editor-extras.js` | Editor toolbar, wiki-link autosuggest, etc. |

@@ -6664,3 +6664,69 @@ dialog.phone-capture {
   .deadline-title .web-ref bdi { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 }
 .deadline-arrow { width:13px; height:13px; vertical-align:-2px; stroke:currentColor; fill:none; stroke-width:1.6; }
+
+/* Research overview and source configuration */
+.research-wrap .radar { padding:20px 22px; margin-bottom:18px; min-width:0; overflow-wrap:anywhere; }
+.radar-line { display:flex; align-items:center; gap:9px; flex-wrap:wrap; min-width:0; }
+.radar-head > div,.radar-line h2,.radar-line strong,.radar-line small { margin-right:auto; min-width:0; }
+.radar-head h2,.radar-dialog h2 { font-size:21px; margin-block:0; letter-spacing:-.045em; display:flex; align-items:center; gap:8px; }
+.radar-head svg { width:25px; height:25px; stroke:var(--acc); stroke-width:1.6; fill:none; }
+.radar p,.radar-dialog p { margin:6px 0 10px; font-size:13px; line-height:1.55; color:var(--muted); }
+.radar-head p { font-size:12px; margin:4px 0 0; }
+.radar a { text-decoration:none; color:var(--acc); font-weight:600; }
+.radar a:hover,.radar-stats button:hover { text-decoration:underline; }
+.radar .btn,.radar select { font-size:13px; min-height:36px; }
+.radar :is(small,time) { font-size:12px; color:var(--muted); }
+.radar article small { color:var(--acc); font-weight:600; }
+.radar article { border-top:1px solid var(--border); padding:16px 0; }
+.radar article:last-child { padding-bottom:0; }
+.radar h3 { margin:6px 0 10px; font-size:17px; line-height:1.4; letter-spacing:-.02em; }
+.radar h3 a { color:var(--fg); }
+.radar-stats { margin:12px 0; gap:18px; }
+.radar-stats button,.radar-tabs button { padding:0; color:var(--muted); background:none; border:0; font:inherit; font-size:13px; cursor:pointer; min-height:32px; }
+.radar-stats button { color:var(--acc); }
+.radar-tabs { background:var(--input-bg); padding:4px; border:1px solid var(--border); border-radius:12px; gap:2px; }
+.radar-tabs button { flex:1; padding:6px; border-radius:8px; font-weight:600; }
+.radar-tabs button[aria-pressed=true] { background:var(--work-accent); color:var(--acc); }
+.radar-profiles { margin-bottom:14px; font-size:13px; gap:15px; }
+.radar-filter,.radar-schedule { margin:12px 0; }
+.radar-filter select { min-width:0; width: min(220px,48%); text-overflow:ellipsis; }
+.radar-schedule label { font-size:13px; margin-right:auto; }
+.radar-schedule select { margin-left:6px; }
+.radar [role=alert]:not(:empty),.radar-dialog [role=alert]:not(:empty) { padding:10px; background:var(--work-accent); margin:10px 0; }
+dialog.radar-dialog { width:min(95vw,580px); max-height:92dvh; border-radius:20px; border:1px solid var(--border); background:var(--card); color:var(--fg); padding:22px; }
+.radar-dialog::backdrop { background:#080d1ab3; backdrop-filter:blur(5px); }
+.radar-fields { display:grid; grid-template-columns:1fr 1.6fr; gap:10px; }
+.radar-dialog label,.radar-dialog legend { font-size:13px; font-weight:600; min-width:0; display:block; }
+.radar-dialog label:not(.radar-choice) { margin-top:14px; }
+.radar-dialog :is(input[type=text],select) { display:block; width:100%; margin-top:6px; min-height:42px; font-size:15px; }
+.radar-dialog fieldset { border-radius:12px; border:1px solid var(--border); margin:18px 0; padding:12px; min-width:0; }
+.radar-dialog .radar-choice { display:flex; align-items:center; gap:6px; padding:6px; cursor:pointer; }
+.radar-choice input { width:18px; height:18px; margin:0; }
+.radar-choice:has(:disabled) { color:var(--muted); }
+.radar-dialog summary { color:var(--acc); cursor:pointer; font-weight:600; margin-bottom:10px; }
+.radar-dialog [type=submit] { width:100%; min-height:44px; }
+@media(max-width:650px){
+  #content .research-wrap { padding:2px 0 64px; min-width:0; }
+  .research-wrap .research-grid { grid-template-columns:minmax(0,1fr); }
+  .research-wrap .research-actions { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+  .research-wrap .research-actions button { font-size:12px; padding:8px 4px; min-height:40px; }
+  .research-wrap .research-actions .kbd,.research-wrap .research-hero p { display:none; }
+  .research-wrap .radar,dialog.radar-dialog { padding:13px; }
+  .radar-head > div { width:100%; }
+  .radar-head .btn { flex:1; }
+  .radar .btn,.radar select,.radar-stats button,.radar-tabs button { min-height:40px; }
+  .radar-tabs button { font-size:11px; padding:3px; overflow-wrap:normal; }
+  .radar-stats { gap:10px; margin:3px 0; }
+  .radar-stats button { font-size:12px; }
+  .radar h3 { font-size:16px; }
+  .radar-filter { flex-wrap:nowrap; }
+  .radar-filter select { flex:1; }
+  .radar-dialog :is(input[type=text],select) { font-size:16px; }
+  .radar-dialog details .radar-fields { grid-template-columns:1fr; gap:0; }
+  .radar-dialog .radar-choice { min-height:40px; }
+}
+.radar a svg { width:14px; height:14px; vertical-align:-1px; stroke:currentColor; fill:none; stroke-width:1.6; }
+.radar-social { margin:0 0 14px; font-size:13px; }
+.radar-social summary { cursor:pointer; padding:6px 0; color:var(--fg); }
+.radar-social > div { max-height:180px; overflow:auto; }

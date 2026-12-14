@@ -317,6 +317,83 @@ def check_deadlines(page,go):
     page.wait_for_function("window._openNoteId==='orbit'")
 
 
+def check_radar(page,go):
+    if page.is_visible('.triage-back'):
+        page.click('.triage-back')
+    page.evaluate("createLink({title:'Field work',url:'https://www.linkedin.com/posts/example'})")
+    go('research')
+    page.click('.radar-social summary')
+    assert page.is_visible('.radar-social a')
+    page.click('.radar-social summary')
+    page.wait_for_selector('#researchRadar [data-r=add]')
+    page.click('#researchRadar [data-tab=watch]')
+    page.select_option('#researchRadar [data-interval]','0')
+    page.wait_for_function("document.querySelector('#researchRadar [data-interval]').value==='0'")
+    def follow(kind,name,extra=None):
+        page.click('#researchRadar [data-r=add]')
+        form=page.locator('.radar-dialog')
+        form.locator('[name=kind]').select_option(kind)
+        form.locator('[name=name]').fill(name)
+        if extra:
+            extra(form)
+        form.locator('[type=submit]').click()
+        page.wait_for_selector('.radar-dialog',state='detached')
+    def social(form):
+        form.locator('[name=linkedin]').fill('https://www.linkedin.com/in/example')
+        form.locator('[name=x]').fill('example')
+        assert form.locator('[value=x]').is_disabled()
+        form.locator('[value=arxiv]').uncheck()
+    follow('person','Ada Example',social)
+    assert page.is_visible('#researchRadar a[href="https://x.com/example"]')
+    assert page.is_visible('#researchRadar a[href="https://www.linkedin.com/in/example"]')
+    follow('lab','River Lab')
+    follow('topic','Remote sensing',lambda form:form.locator('[value=github]').check())
+    page.reload()
+    page.wait_for_selector('#nav [data-route=research]')
+    go('research')
+    page.wait_for_selector('[data-r=scan]')
+    assert 'Manual only' in page.inner_text('.radar-head')
+    page.click('[data-r=scan]')
+    page.wait_for_selector('[data-item]')
+    assert page.locator('[data-item]').count()==3
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(400)
+        page.locator('#researchRadar').screenshot(path='/tmp/radar.png')
+    page.set_viewport_size({'width':320,'height':790})
+    page.wait_for_timeout(350)
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('[data-r=add]')
+    assert page.evaluate("document.querySelector('.radar-dialog').scrollWidth<=document.querySelector('.radar-dialog').clientWidth")
+    page.click('.radar-dialog [data-close]')
+    page.set_viewport_size({'width':375,'height':812})
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(400)
+        page.evaluate('window.scrollTo(0,0)')
+        page.screenshot(path='/tmp/radar-phone.png')
+    page.select_option('[data-filter=source]','arxiv')
+    assert page.locator('[data-item]').count()==1
+    page.click('[data-r=task]')
+    page.wait_for_function("db.tasks.some(t=>t.tags?.includes('radar'))")
+    page.click('[data-r=read]')
+    page.wait_for_function("db.links.some(l=>l.tags?.includes('radar'))")
+    page.click('[data-tab=saved]')
+    page.wait_for_selector('[data-r=dismiss]')
+    page.click('[data-r=dismiss]')
+    page.wait_for_selector('[data-item]',state='detached')
+    page.click('[data-tab=hidden]')
+    page.click('[data-r=dismiss]')
+    page.wait_for_selector('[data-item]',state='detached')
+    page.click('[data-tab=watch]')
+    lab=page.locator('[data-watch]').filter(has_text='River Lab')
+    lab.locator('[data-r=pause]').click()
+    page.wait_for_selector('[data-watch] button:text("Resume")')
+    lab.locator('[data-r=edit]').click()
+    page.fill('.radar-dialog [name=name]','Coastal Lab')
+    page.click('.radar-dialog [type=submit]')
+    page.wait_for_selector('[data-watch]:has-text("Coastal Lab")')
+    page.set_viewport_size({'width':1360,'height':900})
+
+
 def exercise(browser, url):
     context = browser.new_context(viewport={"width": 1360, "height": 900})
     page = context.new_page()
@@ -410,6 +487,7 @@ def exercise(browser, url):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name
         page.set_viewport_size({'width':1360,'height':900})
     check_links(page, go)
+    check_radar(page,go)
     check_deadlines(page,go)
     page.evaluate("updateNote('orbit',{content:'A new version'})")
     save()
@@ -468,6 +546,10 @@ with tempfile.TemporaryDirectory() as directory:
         return stream;
       };
       global.fetch=async (url,opts)=>{
+        if(url.startsWith('https://export.arxiv.org/api/query')) return new Response('<feed><entry><title>Mapping seasonal changes in coastal wetlands</title><id>http://arxiv.org/abs/2612.01234v1</id><updated>2026-12-11</updated><summary>Comparing satellite observations across wet and dry seasons.</summary></entry></feed>');
+        if(url.startsWith('https://api.crossref.org/works?')) return Response.json({message:{items:[{title:['How rivers reshape urban floodplains'],DOI:'10.1000/sample',author:[{given:'A.',family:'Chen'}],published:{'date-parts':[[2026,12,10]]}}]}});
+        if(url.startsWith('https://api.github.com/search/repositories')) return Response.json({items:[{full_name:'river-lab / imagery',html_url:'https://github.com/example/imagery',pushed_at:'2026-12-09',description:'Tools for aligning and comparing remote sensing data.'}]});
+
         if (url!=='http://127.0.0.1:1234/v1/chat/completions') throw Error('unexpected URL');
         const data=JSON.parse(opts.body);
         if(data.messages[1].content.includes('Satellite imagery')){
