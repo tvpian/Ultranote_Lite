@@ -28,8 +28,7 @@
   // Scores by tightness (smaller span = better) and prefix bonus.
   function fuzzyScore(hay, needle) {
     if (!needle) return 0;
-    hay = hay.toLowerCase();
-    needle = needle.toLowerCase();
+
     let hi = 0, ni = 0, first = -1, last = -1;
     while (hi < hay.length && ni < needle.length) {
       if (hay[hi] === needle[ni]) {
@@ -53,9 +52,13 @@
   let paletteItems = [];
   let paletteActive = 0;
 
+  let scope = 'All';
+  const scopes = ['All', 'Note', 'Task', 'Project', 'Notebook', 'Command'];
+  document.getElementById('paletteTrigger')?.addEventListener('click', openPalette);
+
   function buildPalette() {
     if (paletteEl) return;
-    paletteEl = document.createElement('div');
+    paletteEl = document.createElement('dialog');
     paletteEl.className = 'cmdk-overlay';
     paletteEl.setAttribute('role', 'dialog');
     paletteEl.setAttribute('aria-modal', 'true');
@@ -64,10 +67,13 @@
       <div class="cmdk-panel" role="document">
         <div class="cmdk-search">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" class="cmdk-input" placeholder="Jump to a note, task, project, or page…" aria-label="Search" autocomplete="off" spellcheck="false">
-          <kbd class="cmdk-hint">esc</kbd>
+          <input type="text" class="cmdk-input" role="combobox" aria-controls="paletteResults" aria-expanded="true" aria-autocomplete="list" autofocus placeholder="Search titles and commands…" aria-label="Search" autocomplete="off" spellcheck="false">
+          <button class="cmdk-close" aria-label="Close palette">×</button>
         </div>
-        <ul class="cmdk-list" role="listbox"></ul>
+        <div class="cmdk-filters" role="group" aria-label="Filter results">
+          ${scopes.map(type => `<button data-scope="${type}">${type === 'All' ? type : type + 's'}</button>`).join('')}
+        </div>
+        <ul class="cmdk-list" id="paletteResults" role="listbox" aria-label="Results"></ul>
         <div class="cmdk-footer">
           <span><kbd>\u2191</kbd><kbd>\u2193</kbd> navigate</span>
           <span><kbd>\u21b5</kbd> select</span>
@@ -79,6 +85,15 @@
     paletteInput = paletteEl.querySelector('.cmdk-input');
     paletteList = paletteEl.querySelector('.cmdk-list');
 
+    paletteEl.querySelector('.cmdk-close').onclick = closePalette;
+    paletteEl.querySelectorAll('[data-scope]').forEach(button => {
+      button.onclick = () => {
+        scope = button.dataset.scope;
+        refreshPalette();
+        paletteInput.focus();
+      };
+    });
+    paletteEl.oncancel = closePalette;
     // Click outside panel closes.
     paletteEl.addEventListener('click', (e) => {
       if (e.target === paletteEl) closePalette();
@@ -92,9 +107,8 @@
     // Static pages from nav.
     document.querySelectorAll('#nav [data-route]').forEach((btn) => {
       const route = btn.dataset.route;
-      const label = (btn.firstChild && btn.firstChild.nodeType === 3)
-        ? btn.firstChild.textContent.trim()
-        : btn.textContent.trim();
+      const label = Array.from(btn.childNodes).filter(n => n.nodeType === 3)
+        .map(n => n.textContent).join('').trim();
       items.push({ type: 'Page', label: label || route, hint: 'Navigate',
         action: () => btn.click() });
     });
@@ -143,7 +157,7 @@
 
     const db = window.db;
     if (db && typeof db === 'object') {
-      (db.notes || []).filter(n => !n.deletedAt).slice(0, 500).forEach((n) => {
+      (db.notes || []).filter(n => !n.deletedAt).forEach((n) => {
         items.push({
           type: 'Note',
           label: n.title || '(untitled)',
@@ -160,43 +174,32 @@
           type: 'Project',
           label: p.name || '(unnamed project)',
           hint: 'Open project',
-          action: () => {
-            window.currentProjectId = p.id;
-            window.route = 'projects';
-            if (typeof window.render === 'function') window.render();
-          },
+          action: () => window.openProjectContext(p.id),
         });
       });
-      (db.notebooks || []).filter(nb => !nb.deletedAt).forEach((nb) => {
+      (db.notebooks || []).filter(nb => !nb.deletedAt && !nb.system && nb.title && nb.name !== 'People').forEach((nb) => {
         items.push({
           type: 'Notebook',
           label: nb.title || '(unnamed)',
           hint: 'Open notebook',
-          action: () => {
-            window.currentNotebookId = nb.id;
-            window.route = 'notebooks';
-            if (typeof window.render === 'function') window.render();
-          },
+          action: () => window.openNotebookContext(nb.id),
         });
       });
+      const recurring = window._allRecurringTitles?.();
       (db.tasks || [])
-        .filter((t) => t.status !== 'DONE' && !t.deletedAt && !(typeof window.isUndivergedRecurringTask === 'function' && window.isUndivergedRecurringTask(t)))
-        .slice(0, 300)
+        .filter((t) => t.status !== 'DONE' && t.status !== 'DROPPED' && !t.deletedAt && !(typeof window.isUndivergedRecurringTask === 'function' && window.isUndivergedRecurringTask(t, recurring)))
         .forEach((t) => {
           items.push({
             type: 'Task',
             label: t.title || '(untitled task)',
             hint: t.due ? ('Due ' + t.due) : (t.priority === 'high' ? 'High priority' : 'Task'),
-            action: () => {
-              if (t.noteId && typeof window.openNote === 'function') window.openNote(t.noteId);
-              else if (t.projectId) {
-                window.currentProjectId = t.projectId;
-                window.route = 'projects';
-                if (typeof window.render === 'function') window.render();
-              } else simulateRoute('today');
-            },
+            action: () => window.openTaskModal(t.id),
           });
         });
+    }
+    for (const item of items) {
+      item.key = String(item.label).toLowerCase();
+      item.scope = ['Action', 'Research', 'Page'].includes(item.type) ? 'Command' : item.type;
     }
     return items;
   }
@@ -216,47 +219,59 @@
   }
 
   function refreshPalette() {
-    const q = paletteInput.value.trim();
-    const all = gatherItemsCached();
-    let ranked;
-    if (!q) {
-      // No query: show pages first, then a sample of each type.
-      ranked = all
-        .map((it, i) => ({ it, score: it.type === 'Page' ? 2000 - i : 100 - i }))
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 40);
-    } else {
-      ranked = all
-        .map((it) => ({ it, score: fuzzyScore(it.label, q) }))
-        .filter((r) => r.score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 40);
+    const q = paletteInput.value.trim().toLowerCase();
+    paletteEl.querySelectorAll('[data-scope]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.scope === scope)));
+    // Keep only the best 40 matches, preserving source order on ties.
+    paletteItems = [];
+    const scores = [];
+    for (const item of gatherItemsCached()) {
+      if (scope !== 'All' && item.scope !== scope) continue;
+      if (!q) {
+        paletteItems.push(item);
+        if (paletteItems.length === 40) break;
+        continue;
+      }
+      const score = fuzzyScore(item.key, q);
+      if (score <= 0 || (scores.length === 40 && score <= scores[39])) continue;
+      let i = scores.length;
+      while (i && scores[i - 1] < score) i--;
+      scores.splice(i, 0, score);
+      paletteItems.splice(i, 0, item);
+      if (scores.length > 40) {
+        scores.pop();
+        paletteItems.pop();
+      }
     }
-    paletteItems = ranked.map((r) => r.it);
     paletteActive = 0;
     renderPaletteList(q);
   }
 
   function renderPaletteList(q) {
+    paletteList.scrollTop = 0;
     if (paletteItems.length === 0) {
-      paletteList.innerHTML = `<li class="cmdk-empty">No matches for "${esc(q)}"</li>`;
+      paletteInput.removeAttribute('aria-activedescendant');
+      paletteList.innerHTML = `<li class="cmdk-empty">${q ? `No matches for “${esc(q)}”` : `No ${scope.toLowerCase()}s available`}</li>`;
       return;
     }
+    paletteInput.setAttribute('aria-activedescendant', 'palette-0');
     paletteList.innerHTML = paletteItems.map((it, i) => `
-      <li class="cmdk-item${i === paletteActive ? ' is-active' : ''}" role="option" data-i="${i}" aria-selected="${i === paletteActive}">
+      <li class="cmdk-item${i === paletteActive ? ' is-active' : ''}" id="palette-${i}" role="option" data-i="${i}" aria-selected="${i === paletteActive}">
         <span class="cmdk-type cmdk-type-${esc(it.type.toLowerCase())}">${esc(it.type)}</span>
         <span class="cmdk-label">${esc(it.label)}</span>
         <span class="cmdk-hint-text">${esc(it.hint || '')}</span>
       </li>
     `).join('');
     paletteList.querySelectorAll('.cmdk-item').forEach((li) => {
-      li.addEventListener('mouseenter', () => setActive(Number(li.dataset.i)));
-      li.addEventListener('click', () => executeActive());
+      li.addEventListener('mousemove', () => setActive(Number(li.dataset.i)));
+      li.addEventListener('click', () => executeActive(Number(li.dataset.i)));
     });
   }
 
   function setActive(i) {
+    if (!paletteItems.length || i === paletteActive) return;
     paletteActive = Math.max(0, Math.min(paletteItems.length - 1, i));
+    paletteInput.setAttribute('aria-activedescendant', 'palette-' + paletteActive);
     const lis = paletteList.querySelectorAll('.cmdk-item');
     lis.forEach((li, idx) => {
       const on = idx === paletteActive;
@@ -266,14 +281,15 @@
     });
   }
 
-  function executeActive() {
-    const it = paletteItems[paletteActive];
+  function executeActive(index = paletteActive) {
+    const it = paletteItems[index];
     if (!it) return;
     closePalette();
     try { it.action(); } catch (e) { console.warn('[palette] action failed', e); }
   }
 
   function onPaletteKey(e) {
+    if (e.isComposing) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(paletteActive + 1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(paletteActive - 1); }
     else if (e.key === 'Enter') { e.preventDefault(); executeActive(); }
@@ -282,16 +298,20 @@
 
   function openPalette() {
     buildPalette();
-    _itemsCache = null; // fresh snapshot on each open
+    scope = 'All';
+    paletteEl.showModal();
     paletteEl.classList.add('is-open');
     paletteInput.value = '';
     refreshPalette();
-    // requestAnimationFrame to let CSS transition catch the open state
-    requestAnimationFrame(() => paletteInput.focus());
+    paletteInput.focus();
   }
 
   function closePalette() {
-    if (paletteEl) paletteEl.classList.remove('is-open');
+    paletteEl.classList.remove('is-open');
+    paletteEl.close();
+    _itemsCache = null;
+    paletteItems = [];
+    paletteList.replaceChildren();
   }
 
   // ---------- 2. Shortcut Cheat Sheet ----------

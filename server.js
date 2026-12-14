@@ -1153,8 +1153,21 @@ function migrateAttachmentsToDisk(){
 migrateAttachmentsToDisk();
 // ── End attachments store ───────────────────────────────────────────────────
 
-// Serve static files after the auth middleware so unauthorized users cannot fetch them
-app.use(express.static(__dirname));
+// Serve the browser bundle and reference prompts after authentication.
+// Storage, backups and server code are outside the browser bundle.
+const browserFiles = new Set([
+  '/', '/index.html', '/manifest.json', '/sw.js', '/styles.css', '/app.js',
+  '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
+  '/power-features.js', '/research-mode.js', '/openapi-agent-capture.json'
+]);
+const serveBrowserFile = express.static(__dirname);
+app.use('/fonts', express.static(path.join(__dirname, 'fonts')));
+app.use((req, res, next) => {
+  if (browserFiles.has(req.path) || /^\/[A-Za-z0-9_-]+\.md$/.test(req.path)) {
+    return serveBrowserFile(req, res, next);
+  }
+  next();
+});
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

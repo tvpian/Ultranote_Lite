@@ -78,7 +78,7 @@ If Notion feels too heavy, Obsidian too plugin-laden, and Markdown-in-VS-Code to
 - **📓 Notebooks** with multi-page markdown editing, **`[[wiki-links]]`** between notes (with alias support), and a **Map** view of the knowledge graph.
 - **� Monthly recurring habits + streak grid** — define a habit once (every day, weekdays only, Sundays, custom set), toggle it on Today, and the **Review** page renders a calendar heatmap of every ✅ / ❌ for the current month.
 - **�🔍 Vault** — fast global search across notes, tasks, projects, links, and tags.
-- **Command palette** (`Ctrl+K`) for instant fuzzy navigation, with materialized-recurring-task dedup so the list stays readable.
+- **Command palette** — press `Ctrl+K` or `Cmd+K`, or tap the shortcut in the search bar. Filter by notes, tasks, projects, notebooks or commands. The palette searches titles across all eligible records and displays the best 40 matches. Select a task to edit it directly.
 - **Mobile-first PWA** — install to home screen, bottom nav bar, side-drawer tools, browser back-button works in-app, share-target capture from any other Android app via [HTTP Shortcuts](#mobile--phone-capture).
 - **100% local-first** — all data lives in a single `data.json` on _your_ machine. No cloud, no telemetry, no account.
 - **🤖 Coding-agent knowledge base** — let an AI agent (Copilot / Claude / Cursor) read and write a project's tasks, decisions, and docs over the REST API, so UltraNote becomes the single source of truth for agent-assisted projects. [See the workflow ↓](#-coding-agent-projects--a-shared-knowledge-base)
@@ -621,6 +621,13 @@ First-time prereqs:
 npm install --no-save playwright ffmpeg-static
 npx playwright install chromium
 ```
+
+### Regression checks
+
+Run `node --test` for sync tests. For the browser checks, install the Python
+`playwright` package and run `python -m playwright install chromium` if Chromium
+isn't on your PATH. Run `python tests/palette.py` from the repository root.
+It serves the app in memory with synthetic records and blocks external requests.
 
 ### House rules
 

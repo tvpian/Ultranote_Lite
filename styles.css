@@ -4117,7 +4117,16 @@ body.is-routing #content > * {
 /* (.skeleton base + shimmer already defined in Phase 8) */
 
 /* ---- B. Command palette (Ctrl/Cmd+K) ---- */
+.cmdk-overlay:not([open]) { display: none; }
+.cmdk-overlay::backdrop { background: transparent; }
 .cmdk-overlay {
+  box-sizing: border-box;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
   position: fixed;
   inset: 0;
   z-index: 10000;
@@ -4284,6 +4293,35 @@ body.is-routing #content > * {
 [data-theme="light"] .cmdk-footer       { background: rgba(15,12,30,0.03); border-top-color: rgba(15,12,30,0.08); color: rgba(60,45,110,0.6); }
 [data-theme="light"] .cmdk-hint,
 [data-theme="light"] .cmdk-footer kbd   { background: rgba(15,12,30,0.05); border-color: rgba(15,12,30,0.10); color: rgba(60,45,110,0.7); }
+
+/* Palette controls follow the workspace theme. */
+.cmdk-panel { min-width: 0; }
+.cmdk-search .cmdk-input { min-width: 0; font-size: 16px; }
+.cmdk-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; }
+.cmdk-filters button, .cmdk-close {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cmdk-close { font-size: 22px; line-height: 1; }
+.cmdk-filters button:hover, .cmdk-close:hover { background: var(--border); }
+.cmdk-filters button[aria-pressed="true"] { background: var(--action); color: white; }
+.cmdk-list { overscroll-behavior: contain; flex: 1 1 auto; }
+.cmdk-empty { color: var(--muted); overflow-wrap: anywhere; }
+[data-theme="light"] .cmdk-type { color: #43388a; }
+@media (max-width: 600px) {
+  .cmdk-overlay { padding: 6dvh 10px 10px; }
+  .cmdk-panel { max-height: 85dvh; }
+  .cmdk-filters { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .cmdk-filters button { padding: 9px 0; }
+  .cmdk-item { min-height: 44px; }
+  .cmdk-footer, .cmdk-hint-text { display: none; }
+}
 
 /* ---- C. Keyboard shortcuts help overlay ---- */
 .shk-overlay {
@@ -6041,11 +6079,13 @@ header .search svg, #themeToggle svg, #nav svg {
   stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8;
   flex: none; pointer-events: none; vertical-align: middle;
 }
-header .search svg, header .search kbd {
+header .search svg, #paletteTrigger {
   position: absolute; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none;
 }
 header .search svg { left: 12px; }
-header .search kbd { right: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; font-size: 11px; }
+#paletteTrigger span { display: none; }
+#paletteTrigger kbd { font: inherit; }
+#paletteTrigger { pointer-events: auto; cursor: pointer; right: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; font-size: 11px; }
 #q { padding: 9px 68px 9px 38px !important; height: 39px; }
 #desktopActions { gap: 8px; white-space: nowrap; }
 #desktopActions > .btn, #workspaceTools summary { min-height: 37px; }
@@ -6137,8 +6177,10 @@ input[type="checkbox"] { accent-color: var(--action); }
   #nav button { min-height: 43px; }
   #mobileBar { padding-bottom: max(8px,env(safe-area-inset-bottom)); }
   #mobileBar .btn { min-height: 40px; }
-  header .search kbd, .brand small { display: none; }
-  #q { padding-right: 8px !important; font-size: 16px; }
+  #paletteTrigger { right: 2px; width: 36px; height: 36px; border: none; background: transparent; font-size: 18px; }
+  #paletteTrigger span { display: inline; }
+  #paletteTrigger kbd, .brand small { display: none; }
+  #q { padding-right: 38px !important; font-size: 16px; }
   #dailyTitle { width: 100%; }
   .daily-heading { padding: 12px; }
   .daily-heading svg { opacity: .24; }

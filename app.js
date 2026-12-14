@@ -168,16 +168,18 @@ async function persistDB(){
             // SAFETY: only update a local item from the server response if the server version is
             // strictly newer. This prevents a stale POST response (sent before a sketch/attachment
             // was added) from overwriting the freshly-mutated local item.
+            const byId = new Map(db[k].map(item => [item.id, item]));
             result.db[k].forEach(serverItem => {
-              const idx = db[k].findIndex(x => x.id === serverItem.id);
-              if (idx >= 0) {
-                const localTs  = Date.parse(db[k][idx].updatedAt  || db[k][idx].createdAt  || 0);
+              const local = byId.get(serverItem.id);
+              if (local) {
+                const localTs = Date.parse(local.updatedAt || local.createdAt || 0);
                 const serverTs = Date.parse(serverItem.updatedAt || serverItem.createdAt || 0);
                 if (serverTs > localTs) {
-                  Object.assign(db[k][idx], serverItem);
+                  Object.assign(local, serverItem);
                 }
               } else {
                 db[k].push(serverItem);
+                byId.set(serverItem.id, serverItem);
               }
             });
           });
@@ -843,8 +845,7 @@ function migrateDB() {
 
   // One-time: seed the "Coding-Agent API Guide" reference entry. Unlike the
   // lecture-agent prompt, this one is NOT embedded as a string — it points
-  // at AGENT_GUIDE.md (served as a static file by server.js, `express.
-  // static(__dirname)`) via `sourceFile`, so the in-app copy always reflects
+  // at AGENT_GUIDE.md via `sourceFile`, so the in-app copy always reflects
   // whatever is currently on disk instead of drifting out of sync with a
   // duplicated copy. Own flag (`_seededAgentGuidePrompt`) so this seed can
   // run independently of the lecture-agent one above.
@@ -2557,7 +2558,13 @@ const navIcons = {
 function renderNav(){
   nav.innerHTML = sections.map(({id, label}) => `<button data-route="${id}" ${route===id?'class="active" aria-current="page"':''}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${navIcons[id]}"/></svg>${label}</button>`).join('');
-  nav.querySelectorAll("button").forEach(b=> b.onclick = ()=>{ _navPush(); route=b.dataset.route; if(route==='today') selectedDailyDate = todayKey(); render(); });
+  nav.querySelectorAll("button").forEach(b => b.onclick = () => {
+    _navPush();
+    route = b.dataset.route;
+    if (route === 'today') selectedDailyDate = todayKey();
+    if (route === 'notebooks') currentNotebookId = currentPageId = null;
+    render();
+  });
   // Due/overdue count badge — shown on both the desktop sidebar nav AND the mobile bottom bar
   const _tStr = todayKey();
   const _dueN = (db.tasks||[]).filter(t => t.status==='TODO' && !t.deletedAt && t.due && t.due <= _tStr).length;
@@ -5543,6 +5550,14 @@ function openTaskContext(taskId){
   render();
 }
 
+function openNotebookContext(id){
+  _navPush();
+  currentNotebookId = id;
+  currentPageId = null;
+  route = 'notebooks';
+  render();
+}
+
 function openProjectContext(projectId){
   if(!projectId) return;
   _navPush();
@@ -6084,7 +6099,7 @@ function renderReview(){
   content.querySelectorAll('[data-open-task]').forEach(b=> b.onclick=()=> openTaskContext(b.dataset.openTask));
   content.querySelectorAll('[data-open-project]').forEach(b=> b.onclick=()=> openProjectContext(b.dataset.openProject));
   content.querySelectorAll('[data-goto-research]').forEach(b=> b.onclick=()=>{ _navPush(); route='research'; render(); });
-  content.querySelectorAll('[data-open-nb]').forEach(b=> b.onclick=()=>{ _navPush(); currentNotebookId = b.dataset.openNb; currentPageId = null; route='notebooks'; render(); });
+  content.querySelectorAll('[data-open-nb]').forEach(b=> b.onclick=()=>openNotebookContext(b.dataset.openNb));
   content.querySelectorAll('[data-done]').forEach(b=> b.onclick=()=>{ setTaskStatus(b.dataset.done,'DONE'); renderReview(); });
   // Virtual recurring undo (Option 2 trial)
   content.querySelectorAll('[data-rec-uncomplete]').forEach(b=> b.onclick=()=>{
@@ -7571,7 +7586,7 @@ function renderNotebooks(){
   };
   wireReferencePromptsCard();
   content.querySelectorAll('[data-open-nb]').forEach(el=>{
-    el.onclick=()=>{ _navPush(); currentNotebookId=el.dataset.openNb; renderNotebookDetail(el.dataset.openNb); };
+    el.onclick=()=>openNotebookContext(el.dataset.openNb);
   });
   content.querySelectorAll('[data-rename-nb]').forEach(b=>b.onclick=async()=>{
     const nb=db.notebooks.find(x=>x.id===b.dataset.renameNb); if(!nb) return;
@@ -9379,7 +9394,7 @@ function render(){
   else if(route==='projects') renderProjects();
   else if(route==='ideas') renderIdeas();
   else if(route==='links') renderLinks(); // NEW
-  else if(route==='notebooks') renderNotebooks();
+  else if(route==='notebooks') currentNotebookId ? renderNotebookDetail(currentNotebookId) : renderNotebooks();
   else if(route==='research') {
     if (typeof window.renderResearch === 'function') {
       window.renderResearch();
@@ -10059,6 +10074,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const btn = e.target.closest('button[data-nav]');
       if(!btn) return;
       route = btn.dataset.nav;
+      if (route === 'notebooks') currentNotebookId = currentPageId = null;
       if(route==='today') selectedDailyDate = todayKey();
       render();
     });

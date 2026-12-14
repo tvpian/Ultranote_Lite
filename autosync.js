@@ -45,22 +45,19 @@
       const localA = Array.isArray(db[k])? db[k]:[];
       const remoteA = Array.isArray(remote[k])? remote[k]:[];
       const merged = _mergeArrayById(localA, remoteA);
-      if(JSON.stringify(merged)!==JSON.stringify(localA)) changed=true;
+      if (JSON.stringify(merged) === JSON.stringify(localA) && Array.isArray(db[k])) return;
+      if (merged.length || localA.length) changed = true;
       // Update in-place to keep open-closure references (e.g. openNote's `n`) alive.
       // If we replace the array wholesale, the captured `n` detaches and further
       // attachment pushes / saves operate on an orphaned object.
       if (!Array.isArray(db[k])) { db[k] = merged; return; }
-      // Remove items that don't appear in merged (hard-deleted remotely)
-      const mergedIds = new Set(merged.map(x=>x.id));
-      for (let i = db[k].length - 1; i >= 0; i--) {
-        if (!mergedIds.has(db[k][i].id)) db[k].splice(i, 1);
-      }
-      // Update existing + add new
-      merged.forEach(m => {
-        const idx = db[k].findIndex(x => x.id === m.id);
-        if (idx >= 0) { Object.assign(db[k][idx], m); }
-        else { db[k].push(m); }
+      // Keep the array and surviving records stable for open editors.
+      const existing = new Map(localA.map(row => [row.id, row]));
+      merged.forEach((row, index) => {
+        const original = existing.get(row.id);
+        localA[index] = original ? Object.assign(original, row) : row;
       });
+      localA.length = merged.length;
     });
     const prevAuto = db.settings && Object.prototype.hasOwnProperty.call(db.settings,'autoReload') ? db.settings.autoReload : undefined;
     db.settings = { ...(remote.settings||{}), ...(db.settings||{}) };
@@ -115,11 +112,7 @@
     setTimeout(tick, 2000); // initial delayed tick
     clearInterval(timer);
     timer = setInterval(tick, 10000); // slower interval
-    const syncBtn = document.getElementById('syncNowBtn');
-    if(syncBtn && !syncBtn.dataset.boundByAutoSync){
-      syncBtn.dataset.boundByAutoSync='1';
-      syncBtn.addEventListener('click', ()=> manualSync());
-    }
+    // app.js owns the manual button and its busy state.
     document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) tick(); });
   }
   async function manualSync(){
