@@ -20,6 +20,7 @@
       if(hardDeleted.has(r.id)) return; // block resurrection
       const l = out.get(r.id);
       if(!l){ out.set(r.id,{...r}); return; }
+      if(l.url && l.url===r.url && r.metadata) l.metadata=r.metadata;
       if(l.deletedAt || r.deletedAt){
         const newer = _isNewer(l,r) ? r : l;
         out.set(r.id,{...newer, deletedAt: l.deletedAt || r.deletedAt || new Date().toISOString()});

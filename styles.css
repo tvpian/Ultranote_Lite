@@ -6522,3 +6522,69 @@ dialog.phone-capture {
 .phone-capture b { font-size:16px; }
 .phone-capture small { display:block; margin-top:4px; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
 .phone-capture [role=status]:not(:empty) { padding-top:10px; }
+
+:root body .phone-only { display:none; }
+.reading-author { font-size:13px; margin:3px 10px; color:var(--muted); }
+.reading-abstract { line-height:1.6; font-size:14px; }
+.reading-abstract strong { color:var(--acc); display:block; font-size:12px; }
+.reading-item .topics { padding:8px 10px; color:var(--muted); }
+.topics .btn { font-size:12px; color:var(--acc); }
+@media(max-width:900px) {
+  :root body #mobileBar { gap:2px; align-items:center; justify-content:space-around; padding-inline:6px; overflow:visible; }
+  #mobileBar::before,#mobileBar::after { display:none; }
+  :root body #mobileBar .btn {
+    flex:1 1 0 !important; min-width:0; padding:0 2px; min-height:44px; font-size:clamp(11px,3.25vw,14px);
+    border:0; background:transparent; color:var(--muted); position:relative;
+  }
+  :root body #mobileBar .btn.active { background:var(--work-accent); color:var(--acc); }
+  #mobileBar [data-nav=today] span { position:absolute; top:-5px; right:0; }
+  :root body #mbCaptureFab { position:static; flex:0 0 42px; width:42px; height:42px; box-shadow:none; font-size:26px; }
+  body:has(#mobileBar) main { padding-bottom:calc(78px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:650px) {
+  :root body .phone-only { display:inline-flex; justify-content:center; align-items:center; min-height:40px; }
+  .daily-hint, #dailyFold[aria-expanded=false] ~ :is(.daily-writing,.row) { display:none !important; }
+  #dailyFold { width:100%; }
+  :root[data-scenery=true] .daily-heading { padding:12px 10px; }
+  .daily-heading .landscape { inset:0 0 0 auto; height:100%; width:34%; mask-image:linear-gradient(90deg,transparent,#000); }
+  .agenda { margin:8px 0; gap:4px; }
+  .agenda button { flex-direction:row; min-height:44px; gap:4px; padding:6px 0; justify-content:center; }
+  .agenda strong { font-size:16px; }
+  .daily-heading label { font-size:11px; }
+  .card:has(> .daily-heading), .reading-library, .reading-item { padding:12px; }
+  .reading-library:not(.expanded) :is(#clearLinks,#exportLinks,#linkTagSuggestRow),
+  .reading-library:not(.expanded) .reading-line:has(> #linkTitle),
+  .reading-item:not(.expanded) .reading-more { display:none !important; }
+  .reading-library .reading-line:has(#linkUrl) { flex-wrap:nowrap; }
+  .reading-library #linkUrl { flex:1; width:0; font-size:16px; }
+  .reading-library #addLink { width:auto; min-height:44px; padding-inline:10px; }
+  .reading-library > :last-child { margin-top:10px; padding-top:10px; }
+  #readingShelves { width:100%; flex-wrap:nowrap; overflow-x:auto; }
+  #readingShelves .btn { flex:none; min-height:40px; padding:4px 6px; }
+  #readingShelves .btn span { display:none; }
+  .reading-title { flex:1 1 100%; }
+  .reading-title bdi { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; }
+  .reading-title .web-ref a { padding-left:0; }
+  .reading-item .reading-line { gap:5px; }
+  .reading-item .reading-line .btn { font-size:12px; min-height:40px; padding-inline:8px; }
+  .reading-item [data-fold] { margin-left:auto; }
+  .reading-state { font-size:11px; }
+  .reading-item:not(.expanded) .reading-author { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .reading-item :is(p,.topics,.reading-author) { margin-inline:0; padding-inline:0; }
+  .reading-more { margin-top:10px; border-top:1px solid var(--border); padding-top:8px; }
+  dialog.phone-capture { padding:16px; border-radius:20px; }
+  .phone-capture [data-place] { min-height:58px; padding:10px 14px; }
+}
+@media(max-width:650px) {
+  .card:has(> .row #quickCapture) > :nth-child(-n+2) { display:none; }
+  .row:has(> #taskSettings) { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  #taskTitle { width:100%; min-width:0; }
+  #taskAddBtn { grid-area:1/3; min-height:42px; }
+  #taskSettings { grid-area:1/2; }
+  #taskSettings[aria-expanded=false] ~ :is(.fancy-select,#taskPriority,#taskDueDate),
+  .task-actions .phone-only[aria-expanded=false] ~ button { display:none !important; }
+  #taskDueDate { grid-column:2/4; min-width:0; width:100%; }
+  #taskList .task-actions:has([aria-expanded=true]) { flex-wrap:wrap; width:100%; justify-content:flex-end; }
+  #taskList .task-actions .btn { min-width:38px; min-height:40px; }
+  #taskList label:has(.web-ref) { flex-basis:50% !important; }
+}

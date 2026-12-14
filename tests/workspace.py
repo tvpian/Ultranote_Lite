@@ -105,6 +105,7 @@ def check_links(page, go):
     assert 'utm_source' not in page.inner_text('#linksList')
     page.fill('#linkUrl','arXiv:2301.00001')
     page.press('#linkUrl','Enter')
+    page.wait_for_selector('.reading-author')
     page.fill('#linkUrl','https://arxiv.org/pdf/2301.00001.pdf')
     page.press('#linkUrl','Enter')
     page.click('[data-shelf=PAPERS]')
@@ -115,12 +116,30 @@ def check_links(page, go):
     page.click('#modalOk')
     page.click('[data-next=READING]')
     page.click('[data-shelf=READING]')
+    page.wait_for_selector('.reading-item .reading-author')
+    page.fill('#linkUrl','')
     page.fill('#linksFilter','section 3')
     assert 'Check section 3' in page.inner_text('#linksList')
-    page.set_viewport_size({'width':375,'height':812})
+    page.set_viewport_size({'width':320,'height':720})
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert not page.is_visible('[data-why]')
+    page.click('[data-fold=item]')
+    assert 'Local AI summary' in page.inner_text('.reading-abstract')
+    assert 'A. Chen' in page.inner_text('.reading-author')
+    assert 'Tracking river' in page.inner_text('.reading-title')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.click('[data-topic=hydrology]')
+    assert 'Check section 3' in page.inner_text('#linksList')
+    assert page.is_visible('[data-tag=hydrology]')
+    page.click('[data-fold=capture]')
+    assert page.is_visible('#linkTags')
+    page.click('[data-fold=capture]')
+    page.set_viewport_size({'width':375,'height':812})
+    page.fill('#linksFilter','')
+    page.evaluate('scrollTo(0,0)')
     if os.getenv('ULTRA_SHOTS'):
-        page.wait_for_timeout(1600)
+        page.locator('#linksFilter').blur()
+        page.wait_for_timeout(3200)
         page.screenshot(path='/tmp/reading-mobile.png')
     page.set_viewport_size({'width':1360,'height':900})
     page.fill('#linksFilter','')
@@ -168,6 +187,17 @@ def check_phone(context,url):
     def db():
         return context.request.get(url+'/api/db').json()
     address='https://example.org/open?ref=phone&v=3#study'
+    phone.goto(url)
+    phone.click('#dailyFold')
+    assert phone.is_visible('#dailyPreview')
+    phone.click('#dailyFold')
+    assert not phone.is_visible('#dailyPreview')
+    phone.click('#taskSettings')
+    assert phone.is_visible('#taskDueDate')
+    phone.click('#taskSettings')
+    assert not phone.is_visible('#taskDueDate')
+    phone.click('#mobileBar [data-nav=links]')
+    assert phone.is_visible('#addLink')
     share('Reading methods\n'+address)
     if os.getenv('ULTRA_SHOTS'):
         phone.wait_for_timeout(400)
@@ -350,12 +380,24 @@ with tempfile.TemporaryDirectory() as directory:
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port=sock.getsockname()[1]
-    env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='temporary-fixture',LM_STUDIO_MODEL='fixture')
+    env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='temporary-fixture',LM_STUDIO_MODEL='fixture',ULTRA_LINK_METADATA='1')
     (temp/'mock-local.cjs').write_text("""
-      const original=global.fetch;
+      require('node:dns').promises.resolve4=async()=>['8.8.8.8'];
+      require('node:https').get=(url,opts,cb)=>{
+        const html='<title>Tracking river changes from space</title><meta name="citation_author" content="A. Chen"><meta name="description" content="Satellite imagery reveals new river channels.">';
+        const stream=require('stream').Readable.from([Buffer.from(html)]);
+        stream.headers={'content-type':'text/html'};
+        stream.statusCode=200;
+        cb(stream);
+        return stream;
+      };
       global.fetch=async (url,opts)=>{
         if (url!=='http://127.0.0.1:1234/v1/chat/completions') throw Error('unexpected URL');
         const data=JSON.parse(opts.body);
+        if(data.messages[1].content.includes('Satellite imagery')){
+          const content=JSON.stringify({summary:'Satellite images show how river channels change over time.',tags:['Hydrology','Satellites']});
+          return Response.json({choices:[{message:{content}}]});
+        }
         if (data.model!=='fixture' || !data.messages[1].content.includes('Orbit')) throw Error('invalid context');
         return Response.json({choices:[{message:{content:'Blue [1]'}}]});
       };

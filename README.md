@@ -213,13 +213,29 @@ A capture-first inbox for things you stumble on while reading.
 - **Vault**: a single search box that ranks across all notes, tasks, projects, and links. Tag-aware (`#research`).
 - **Links** opens your reading list. Paste a URL, DOI such as `10.1000/182`, or arXiv ID such as `1706.03762` and press **Enter**. You can also click the bookmark icon on a task or Research link without changing the original entry.
 - Use **To read**, **Reading** and **Finished** to track progress. Existing bookmarks without a reading status appear under **To read**. Choose **Add note** to record why you saved something or where you paused. Search by title, address, note or #tag.
-- **Papers** shows DOI links, recognized arXiv papers and direct PDF URLs. **Open PDF** on an arXiv entry opens the paper online. Saving a reference stores the address locally and does not download the file or fetch metadata.
+- **Papers** shows DOI links, recognized arXiv papers and direct PDF URLs. **Open PDF** on an arXiv entry opens the paper online. Saving a reference stores the address locally. The optional preview service does not store a copy of the PDF.
 - Pasted URLs in tasks and Research show a short label and domain. Open the label or copy the full address with the adjacent button. For a URL-only task, choose **Name link** in the task editor to set your own title. UltraNote derives labels locally without fetching pages. [See Planner examples](docs/screenshots/link-labels.png)
 
 <p align="center">
   <img src="docs/screenshots/reading-list.png" width="780" alt="Reading list with an arXiv paper and saved articles"><br/>
   <em>The <strong>Links</strong> page: pin the ones you reread, tag for quick filtering, jot a note on why you saved it — inline Edit / Pin / Delete on every row.</em>
 </p>
+
+### Reading previews and local AI
+
+After updating, install the locked dependencies with `npm ci`. Set `ULTRA_LINK_METADATA=1` in the server environment and restart the service to enable automatic lookups on new or changed **Reading list** URLs. Automatic lookups are off by default. For individual bookmarks use **Get details** or **Refresh**. On phones, tap **More** first. Links saved only to tasks, Research inbox or notes remain local. Tap the bookmark icon to send one to Reading.
+
+Your server requests public HTTPS pages including their query strings, follows up to three redirects, uses arXiv abstract pages and sends DOI identifiers to Crossref. Sites can see your server's IP. Avoid enabling automatic lookup for sensitive or signed links. No cookies, browser sessions or private notes are sent. Private network addresses, plain HTTP, login-only content and arbitrary PDF files are unsupported. A failed lookup leaves the original bookmark intact. Jobs run in memory. After an interrupted job use **Get details**.
+
+If a model is already running locally, set its loaded model ID in one of these environment variables. UltraNote uses the first configured option below. Run `npm run ai:check` to check local availability.
+
+| Variable | Local service |
+|---|---|
+| `LM_STUDIO_MODEL` | LM Studio on port 1234 |
+| `LLAMA_CPP_MODEL` | llama.cpp on port 8080 |
+| `OLLAMA_MODEL` | Ollama on port 11434 |
+
+The model receives only the retrieved title and an excerpt. A **Local AI summary** may omit details or contain mistakes. With no usable model response, the preview displays a **Source excerpt** when available. Suggested topics combine local model output, page keywords and title terms. Tap a suggestion to accept it. Search the reading list by author, title, summary, note or tag.
 
 ### Editor niceties
 
@@ -253,12 +269,14 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
   <img src="docs/screenshots/11-mobile-drawer.png" width="240" alt="Mobile drawer">
 </p>
 
-- **Bottom nav bar** for the 7 most-used views (Today, Projects, Ideas, Vault, Monthly, Review, Assistant).
+- **Bottom bar** for Today, Planner, quick capture (+), Reading and Ask. On narrow screens use **Show daily note** to expand your writing and **•••** for priority, dates or task actions.
 - **Side drawer** (☰ top-left) for the full notes list, projects, and tools — auto-closes when you tap outside or pick something.
-- **Floating `+` FAB** opens the same prefix-aware quick capture.
+- **Reading** shows the main actions first. Tap **Options** for title, tags and export, or **More** on an item to see the summary, suggestions and editing tools.
 - **Browser back button** navigates through your in-app views one step at a time (no more swiping out of the app by accident).
 - **Reload preserves your current view** — refreshing while reading note X leaves you on note X, not Today.
 - **Install to home screen** — Chrome's `⋮ → Add to Home screen` adds a launcher icon that opens UltraNote in standalone mode.
+
+<img src="docs/screenshots/today-compact.png" width="250" alt="Today on a phone"> <img src="docs/screenshots/reading-compact.png" width="250" alt="Sample article with local summary and suggested tags">
 
 ### Android clipboard and Share menu
 

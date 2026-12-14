@@ -3948,7 +3948,8 @@ function renderToday(){
         <input id="dailyTitle" type="text" aria-label="Daily note title" value="${htmlesc(daily.title)}"/>
         <div class="landscape">${Appearance.scenery()}</div>
       </div>
-      <div style="margin-top:8px;">
+      <button id="dailyFold" class="btn phone-only" aria-expanded="false">Show daily note</button>
+      <div class="daily-writing" style="margin-top:8px;">
         <div id="dailyToolbarRow" style="display:none;">
           ${markdownToolbarHtml('dailyContent')}
         </div>
@@ -3981,6 +3982,7 @@ function renderToday(){
         </div>
         <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;">
           <input id="taskTitle" type="text" placeholder="Quick task (Enter to add)" ${key!==todayKey()? 'disabled title="Add tasks only on current day"':''}/>
+          <button id="taskSettings" class="btn phone-only" aria-expanded="false" aria-label="Priority and due date">•••</button>
           <select id="taskPriority" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;" ${key!==todayKey()? 'disabled':''}>
             <option value="low">Low</option>
             <option value="medium" selected>Medium</option>
@@ -4085,6 +4087,12 @@ function renderToday(){
   // matching "always preview except while actively editing".
   {
     const dailyPaneWrap = document.getElementById('dailyPaneWrap');
+    const fold=document.getElementById('dailyFold');
+    if(fold) fold.onclick=()=>{
+      const open=fold.getAttribute('aria-expanded')!=='true';
+      fold.setAttribute('aria-expanded',String(open));
+      fold.textContent=open?'Hide daily note':'Show daily note';
+    };
     const dailyPreviewEl = document.getElementById('dailyPreview');
     const dailyToolbarRowEl = document.getElementById('dailyToolbarRow');
     const dailyModeToggleBtn = document.getElementById('dailyModeToggle');
@@ -4284,6 +4292,8 @@ function renderToday(){
     });
   }
   // Add button click handler
+  const taskSettings=document.getElementById('taskSettings');
+  taskSettings.onclick=()=>taskSettings.setAttribute('aria-expanded',String(taskSettings.getAttribute('aria-expanded')!=='true'));
   const taskAddBtn = document.getElementById('taskAddBtn');
   if(taskAddBtn){
     taskAddBtn.onclick = ()=>{
@@ -4397,7 +4407,8 @@ function renderToday(){
         <input type='checkbox' ${t.status==='DONE'? 'checked':''} data-id='${t.id}' style='flex-shrink:0;margin-top:2px;'/>
         <span class='${t.status==='DONE'?'muted':''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)}${duePill ? ' '+duePill : ''}</span>
       </label>
-      <div class='row' style='gap:6px;flex-shrink:0;'>
+      <div class='row task-actions' style='gap:6px;flex-shrink:0;'>
+        <button class='btn phone-only' aria-label='Task actions' aria-expanded='false'>•••</button>
         <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
         ${t.status!=='DONE'?`<button class='btn' data-b='${t.id}' style='font-size:13px;padding:2px 6px;' title='Send to backlog (optional reason)'>📦</button>`:''}
         ${t.status!=='DONE'?`<button class='btn' data-drop='${t.id}' style='font-size:13px;padding:2px 6px;color:#f88;' title='Drop with required reason'>⊘</button>`:''}
@@ -4406,6 +4417,9 @@ function renderToday(){
     </div>`;
     }).join('')}
       </div>` : (recurring.length ? '' : '<div class="muted" style="padding:8px;text-align:center;font-size:12px;">No tasks yet</div>'));
+    list.querySelectorAll('.task-actions .phone-only').forEach(btn=>btn.onclick=()=>{
+      btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
+    });
     // bind handlers
     list.querySelector('#recurringHeader')?.addEventListener('click', () => {
       window._recurringCollapsed = !window._recurringCollapsed;
@@ -8443,6 +8457,7 @@ function renderLinks(){
     <section class="card reading-library">
       <div class="reading-line">
         <h2>Reading list</h2>
+        <button class="btn phone-only" data-fold="capture" aria-expanded="false">Options</button>
         <button id="exportLinks" class="btn">Export</button>
         <button id="clearLinks" class="btn">Clear all</button>
       </div>
@@ -8462,13 +8477,47 @@ function renderLinks(){
     </section>
     <div id="linksList" class="list"></div>`;
   const filterEl = document.getElementById('linksFilter');
+  const library=filterEl.closest('.reading-library');
+  function bindFolds(root){
+    root.querySelectorAll('[data-fold]').forEach(b=>b.onclick=()=>{
+      const parent=b.closest('.reading-library,.reading-item');
+      const open=parent.classList.toggle('expanded');
+      b.setAttribute('aria-expanded',String(open));
+      b.textContent=open?'Less':b.dataset.fold==='capture'?'Options':'More';
+    });
+  }
+  bindFolds(library);
+  let poll,revision=0;
+  async function loadDetails(){
+    if(!library.isConnected) return;
+    try {
+      const response=await fetch('/api/reading/status?after='+revision);
+      if(!response.ok || !library.isConnected) return;
+      const {pending,items,version}=await response.json();
+      revision=version;
+      if(!library.isConnected) return;
+      const byId=new Map(db.links.map(l=>[l.id,l]));
+      let changed=false;
+      for(const item of items){
+        const link=byId.get(item.id);
+        if(link?.url===item.url && JSON.stringify(link.metadata)!==JSON.stringify(item.metadata)){
+          link.metadata=item.metadata;
+          changed=true;
+        }
+      }
+      if(changed) draw();
+      if(pending) watch(3500);
+    } catch { /* Saving and reading work without previews. */ }
+  }
+  function watch(delay=1100){ clearTimeout(poll); poll=setTimeout(loadDetails,delay); }
+  watch();
   function draw(){
     const q = (filterEl.value||'').trim();
     const tagFilters = (q.match(/#[\w-]+/g)||[]).map(t=>t.slice(1).toLowerCase());
     const text = q.replace(/#[\w-]+/g,'').trim().toLowerCase();
     let links = db.links.filter(l => !l.deletedAt);
     if(tagFilters.length){ links = links.filter(l=> tagFilters.every(t=> (l.tags||[]).map(x=>x.toLowerCase()).includes(t))); }
-    if(text) links=links.filter(l=>[l.title,l.url,l.description].some(v=>v?.toLowerCase().includes(text)));
+    if(text) links=links.filter(l=>[l.title,l.url,l.description,l.metadata?.title,l.metadata?.authors,l.metadata?.summary].some(v=>v?.toLowerCase().includes(text)));
     const items=new Map(links.map(l=>[l,LinkLabels.readingItem(l.url||'')]));
     const matches=(l,key)=>key==='ALL'||(key==='PAPERS'?!!items.get(l)?.kind:state(l)===key);
     const tabs=document.getElementById('readingShelves');
@@ -8478,7 +8527,27 @@ function renderLinks(){
     links=links.filter(l=>matches(l,shelf));
     links.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
     const list = document.getElementById('linksList');
+    const open=new Set([...list.querySelectorAll('article.expanded')].map(el=>el.dataset.reading));
     list.innerHTML=links.map(l=>row(l,items.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
+    bindFolds(list);
+    list.querySelectorAll('article').forEach(el=>{
+      if(open.has(el.dataset.reading)) el.querySelector('[data-fold]').click();
+    });
+    list.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>{
+      const l=db.links.find(l=>l.id===b.closest('article').dataset.reading);
+      updateLink(l.id,{tags:[...new Set([...(l.tags||[]),b.dataset.topic])]});
+      draw();
+    });
+    list.querySelectorAll('[data-refresh]').forEach(b=>b.onclick=async()=>{
+      if(!await showConfirm('Visit this public HTTPS link from your server for details? A configured local model may summarize the excerpt.', 'Fetch','Cancel')) return;
+      try{
+        if(!await persistDB()) throw Error();
+        const response=await fetch('/api/reading/refresh',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify({id:b.dataset.refresh})});
+        if(!response.ok) throw Error();
+        showQuickToast('Fetching details in the background');
+        watch();
+      }catch{showQuickToast('Could not start lookup. Try again.');}
+    });
     list.querySelectorAll('[data-progress]').forEach(b=>b.onclick=()=>{
       updateLink(b.dataset.progress,{status:b.dataset.next});
       draw();
@@ -8502,23 +8571,35 @@ function renderLinks(){
     const id=htmlesc(l.id);
     const progress=state(l);
     const next={NEW:['READING','Start reading'],READING:['READ','Finish'],READ:['NEW','Read again']}[progress];
-    return `<article class="card reading-item">
+    const m=l.metadata||{};
+    const automatic=!l.title||l.title===l.url||l.title===item?.label;
+    const display=m.title && automatic?{...l,title:m.title}:l;
+    const topics=(m.suggestions||[]).filter(t=>!(l.tags||[]).includes(t));
+    return `<article class="card reading-item" data-reading="${id}">
       <div class="reading-line">
-        <div class="reading-title">${l.pinned?'📌 ':''}${LinkLabels.bookmark(l)}</div>
+        <div class="reading-title">${l.pinned?'📌 ':''}${LinkLabels.bookmark(display)}</div>
         ${item?.pdf?`<a class="btn" href="${item.pdf}" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>`:''}
         <span class="reading-state">${item?.kind?item.kind+' · ':''}${shelves[progress]}</span>
         <button class="btn" data-progress="${id}" data-next="${next[0]}">${next[1]}</button>
-        ${progress==='READING'?`<button class="btn" data-progress="${id}" data-next="NEW">To read</button>`:''}
+      <button class="btn phone-only" data-fold="item" aria-expanded="false">More</button>
       </div>
+      ${m.authors?`<div class="reading-author">${htmlesc(m.authors)}</div>`:''}
+      <div class="reading-more">
+      ${m.unavailable?'<p class="muted">No public preview available.</p>':''}
+      ${m.title && !automatic && l.title!==m.title?`<p>${htmlesc(m.title)}</p>`:''}
+      ${m.summary?`<p class="reading-abstract"><strong>${m.ai?'Local AI summary':'Source excerpt'}</strong> ${htmlesc(m.summary)}</p>`:''}
+      ${topics.length?`<div class="reading-line topics"><small>Suggested</small>${topics.map(t=>`<button class="btn" data-topic="${htmlesc(t)}">+ ${htmlesc(t)}</button>`).join('')}</div>`:''}
       ${l.description?`<p>${htmlesc(l.description)}</p>`:''}
       <div class="reading-line reading-tools">
         <div class="reading-tags">${(l.tags||[]).map(t=>`<button class="pill" data-tag="${htmlesc(t)}">#${htmlesc(t)}</button>`).join(' ')}</div>
+        ${progress==='READING'?`<button class="btn" data-progress="${id}" data-next="NEW">To read</button>`:''}
+        <button class="btn" data-refresh="${id}">${l.metadata?'Refresh':'Get details'}</button>
         <button class="btn" data-why="${id}">${l.description?'Edit note':'Add note'}</button>
         <button class="btn" data-edit="${id}">Edit</button>
         <button class="btn" data-pin="${id}">${l.pinned?'Unpin':'Pin'}</button>
         <button class="btn" data-del="${id}" aria-label="Delete link">✕</button>
       </div>
-    </article>`;
+    </div></article>`;
   }
   function editLink(id){
     const l = db.links.find(x => x.id === id); if(!l) return;
@@ -8536,6 +8617,8 @@ function renderLinks(){
         showQuickToast('⚠️ Link already saved');
         return;
       }
+      if(l.url!==item.href) delete l.metadata;
+      watch();
       updateLink(id, {title: newTitle.trim() || item.label, url: item.href, tags: newTags.split(/\s+/).map(t=> t.startsWith('#') ? t.slice(1) : t).filter(Boolean)});
       draw();
     })();
@@ -8553,8 +8636,10 @@ function renderLinks(){
     title.value=capture.value=tags.value=filterEl.value='';
     document.getElementById('linkTagSuggestRow').replaceChildren();
     shelf='NEW';
+    watch();
     draw();
-    capture.focus();
+    if(matchMedia('(max-width:650px)').matches) capture.blur();
+    else capture.focus();
   };
   for(const input of [capture,title]) input.onkeydown=e=>{
     if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); add.click(); }

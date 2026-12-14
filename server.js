@@ -547,6 +547,7 @@ app.get('/api/history/:id', async (req,res) => {
 });
 
 require('./assistant-api')(app,readData);
+const readingJobs=require('./reading-metadata').install(app,readData,writeData);
 
 app.get('/api/db', (req, res) => {
   res.set('Cache-Control','no-store');
@@ -668,6 +669,11 @@ app.post('/api/db', (req, res) => {
     //  6. Tie or server newer → keep server copy
     clientArr.forEach(r => {
       const s = map.get(r.id);
+      // Keep server-owned metadata independent of the user's edit timestamp.
+      if(collection==='links'){
+        if(s && s.url===r.url && s.metadata) r.metadata=s.metadata;
+        else delete r.metadata;
+      }
       if (!s) {
         map.set(r.id, r); return; // new record from client
       }
@@ -701,6 +707,8 @@ app.post('/api/db', (req, res) => {
   merged.version = Math.max(current.version || 1, incoming.version || 1);
 
   if (!writeData(merged)) return res.status(500).json({ error: 'Persist failed' });
+  const oldLinks=new Map((current.links||[]).map(l=>[l.id,l.url]));
+  for(const l of merged.links) if(oldLinks.get(l.id)!==l.url) readingJobs.auto(l);
   // The merged db is normally echoed so the posting client can pick up any
   // records other clients added since its last sync. With a multi-MB db that
   // doubles every save's payload. Clients can opt out via ?noEcho=1 and rely
@@ -1022,6 +1030,7 @@ app.post('/api/agent/capture', (req, res) => {
   if (data.activity.length > 2000) data.activity = data.activity.slice(-2000);
 
   if (!writeData(data)) return res.status(500).json({ error: 'Persist failed' });
+  if(collection==='links') readingJobs.auto(record);
   res.json({ ok: true, kind, collection, record });
 });
 // ── End agent endpoints ─────────────────────────────────────────────────────
