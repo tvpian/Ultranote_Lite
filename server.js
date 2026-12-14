@@ -5,6 +5,11 @@ const path     = require('path');
 const session  = require('express-session');
 const FileStore = require('session-file-store')(session);
 
+// PM2 supplies these through ecosystem.config.js. Direct starts on recent
+// Node releases can use the same ignored .env without shell interpolation.
+const envFile = path.join(__dirname,'.env');
+if (fs.existsSync(envFile) && process.loadEnvFile) process.loadEnvFile(envFile);
+
 const app      = express();
 const PORT     = process.env.PORT || 3366;
 const DATA_FILE = path.join(__dirname, 'data.json');
@@ -19,8 +24,12 @@ const MAX_ATTEMPTS = 5;          // tries before temporary lockout
 const LOCK_MS = 2 * 60 * 1000;   // 2 minutes lock
 
 
-// Password for first‑time visitors: set via env or fallback
-const APP_PASSWORD = process.env.APP_PASSWORD || 'change-me';
+// A password is required for a network listener.
+const APP_PASSWORD = process.env.APP_PASSWORD?.trim() || null;
+const HOST = process.env.HOST || (APP_PASSWORD ? '0.0.0.0' : '127.0.0.1');
+if (!APP_PASSWORD && !['127.0.0.1','::1'].includes(HOST)) {
+  throw Error('Set APP_PASSWORD before enabling network access.');
+}
 // Session secret: prefer env var; fall back to a stable file-based secret so
 // existing cookies still validate across restarts without forcing re-login.
 const SESSION_SECRET = process.env.SESSION_SECRET || (() => {
@@ -41,8 +50,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || (() => {
 // password+cookie login flow. Deliberately SEPARATE from APP_PASSWORD so
 // revoking one doesn't affect the other, and deliberately opt-in: with no
 // env var set, the whole /api/agent surface is disabled rather than falling
-// back to a guessable default (unlike APP_PASSWORD's 'change-me' fallback,
-// a placeholder token here would be a real, silent backdoor).
+// back to a guessable default.
 const AGENT_API_TOKEN = process.env.AGENT_API_TOKEN || null;
 function isValidAgentToken(req) {
   if (!AGENT_API_TOKEN) return false;
@@ -62,8 +70,8 @@ function isValidAgentToken(req) {
 // can never edit/delete existing records or overwrite the whole database.
 const AGENT_TOKEN_PATHS = new Set(['/api/agent/capture', '/api/search', '/api/query', '/api/context']);
 
-// Whitelisted IPs (always allow loopback)
-const allowedIps = new Set(['127.0.0.1', '::1', '26.57.15.177']);
+// Local-only installs may use loopback without a password.
+const allowedIps = new Set(APP_PASSWORD ? [] : ['127.0.0.1', '::1']);
 
 // Per-IP failed-login tracking. The existing per-session lockout in POST /login
 // can be bypassed by clearing cookies. This adds a second gate keyed on source
@@ -155,12 +163,11 @@ app.use((req, res, next) => {
   if (allowedIps.has(ip) || req.session.authorized) {
     return next();
   }
+  if (req.path.startsWith('/api/') && !AGENT_TOKEN_PATHS.has(req.path)) {
+    return res.status(401).json({error:'Sign in required'});
+  }
   // Let the login routes through
   if (req.path === '/login' && ['GET','POST'].includes(req.method)) {
-    return next();
-  }
-  // Allow API endpoints for authenticated sessions (even from non-localhost IPs)
-  if (req.path.startsWith('/api/') && req.session.authorized) {
     return next();
   }
   // External agent integrations (Chrome extension skills, ChatGPT Actions, …)
@@ -342,16 +349,18 @@ app.post('/login', async (req, res) => {
     return res.redirect(`/login?err=locked&ms=${ms}`);
   }
 
-  const password = (req.body.password || '').trim();
+  const password = String(req.body?.password || '').trim();
   const ok = password === APP_PASSWORD;
 
   if (ok) {
-    // success → clear counters, whitelist IP, mark session authorized
+    // success → clear counters and rotate the session
     req.session.login = { attempts: 0, lockedUntil: 0 };
     ipLoginFails.delete(ip);
-    allowedIps.add(ip);
-    req.session.authorized = true;
-    return res.redirect('/');
+    return req.session.regenerate(err=>{
+      if (err) return res.sendStatus(500);
+      req.session.authorized = true;
+      res.redirect('/');
+    });
   }
 
   // failure → increment attempts, maybe lock (both per-session and per-IP)
@@ -379,13 +388,8 @@ app.post('/login', async (req, res) => {
 
 
 
-// Logout: destroy the session and remove IP from whitelist
+// Authentication belongs to the browser session.
 app.get('/logout', (req, res) => {
-  // Normalise IPv4‑mapped IPv6 addresses
-  const ip = req.ip.replace(/^::ffff:/, '');
-  // Remove the IP from the allowed list so the next visit requires login again
-  allowedIps.delete(ip);
-  // Destroy the session: this unsets req.session and deletes the cookie:contentReference[oaicite:0]{index=0}
   req.session.destroy(err => {
     if (err) {
       console.error('Error destroying session', err);
@@ -402,12 +406,13 @@ function readData() {
     if (!fs.existsSync(DATA_FILE)) return null;
     const txt = fs.readFileSync(DATA_FILE, 'utf8');
     const data = JSON.parse(txt);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid database');
     // Always guarantee the activity collection exists so agents can rely on it
     if (!Array.isArray(data.activity)) data.activity = [];
     return data;
   } catch (e) {
     console.error('Read error', e);
-    return null;
+    throw e;
   }
 }
 
@@ -456,7 +461,7 @@ function writeData(obj) {
 // with `sameSite: 'lax'` on the session cookie, it blocks CSRF on the
 // state-changing endpoints without breaking same-origin app.js calls.
 function requireSameOrigin(req, res, next) {
-  if (req.method !== 'POST') return next();
+  if (!['POST','DELETE','PUT','PATCH'].includes(req.method)) return next();
   const xrw = req.get('X-Requested-With');
   if (xrw === 'XMLHttpRequest') return next();
   return res.status(403).json({ error: 'Forbidden: missing X-Requested-With header' });
@@ -521,7 +526,30 @@ app.post('/api/agent-prompt-file', (req, res) => {
   }
 });
 
+// Recovery reads one snapshot at a time, never replacing the live database.
+app.get('/api/history/:id', async (req,res) => {
+  res.set('Cache-Control','no-store');
+  const versions = [];
+  for (let i=0; i<=30; i++) {
+    const file = i ? BACKUP_BASE+'.'+i : BACKUP_BASE;
+    try {
+      const snapshot = JSON.parse(await fs.promises.readFile(file,'utf8'));
+      const n = snapshot.notes?.find(item=>item.id===req.params.id);
+      if (!n || n.deletedAt) continue;
+      const last = versions.at(-1);
+      if (last && last.title===n.title && last.content===n.content) continue;
+      versions.push({title:n.title,content:n.content,updatedAt:n.updatedAt||n.createdAt,tags:n.tags});
+    } catch (err) {
+      if (err.code !== 'ENOENT') return res.status(500).json({error:'Cannot read snapshot'});
+    }
+  }
+  res.json(versions);
+});
+
+require('./assistant-api')(app,readData);
+
 app.get('/api/db', (req, res) => {
+  res.set('Cache-Control','no-store');
   const data = readData();
   if (!data) return res.status(200).json({});
   res.json(data);
@@ -1085,6 +1113,10 @@ app.get('/api/attachments/:id', (req, res) => {
       }
     } catch (_) {}
   }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (!/^(image\/(png|jpeg|gif|webp|avif|bmp)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|application\/pdf)$/i.test(mime)) {
+    mime = 'application/octet-stream';
+  }
   res.setHeader('Content-Type', mime);
   res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
   if (name) res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(name)}"`);
@@ -1158,7 +1190,7 @@ migrateAttachmentsToDisk();
 const browserFiles = new Set([
   '/', '/index.html', '/manifest.json', '/sw.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
-  '/power-features.js', '/research-mode.js', '/openapi-agent-capture.json'
+  '/power-features.js', '/research-mode.js', '/planner.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);
 const serveBrowserFile = express.static(__dirname);
 app.use('/fonts', express.static(path.join(__dirname, 'fonts')));
@@ -1169,6 +1201,6 @@ app.use((req, res, next) => {
   next();
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });

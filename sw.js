@@ -1,42 +1,34 @@
-const CACHE = 'ultranote-lite-v143-palette';
-const ASSETS = ['/', '/index.html', '/manifest.json', '/styles.css', '/app.js', '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js', '/power-features.js', '/research-mode.js', '/fonts/fonts.css'];
-self.addEventListener('install', e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
+// Only the standalone draft editor belongs in Cache Storage. Never cache
+// authenticated pages, login redirects, attachments, or the database.
+const CACHE = 'ultranote-lite-drafts-1';
+const files = ['/offline.html', '/offline.js'];
+self.addEventListener('install', event=>{
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    for (const path of files) {
+      const response=await fetch(path,{redirect:'error'});
+      if(!response.ok) throw Error('Draft editor unavailable');
+      await cache.put(path,response);
+    }
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener('activate', e=>{
-  e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('ultranote-lite-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
-  )
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    for (const key of await caches.keys()) {
+      if(key.startsWith('ultranote-lite-') && key!==CACHE) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
 });
-// Routing strategy:
-//  • /api/* — never touched by SW (always go to network so auth + sync work)
-//  • HTML / JS / CSS / manifest — network-first with cache fallback, so a
-//    server-side fix reaches users on the next reload without forcing a hard
-//    refresh. If the network is down, the cached copy is used.
-//  • Everything else (images, fonts, etc.) — cache-first (the old behaviour).
-self.addEventListener('fetch', e=>{
-  const req = e.request;
-  if (req.method !== 'GET') return; // POST/PUT etc. must hit network
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  // Never intercept API calls
-  if (url.pathname.startsWith('/api/') || url.pathname === '/login' || url.pathname === '/logout') return;
-
-  const isCode = /\.(?:html|js|css|json)$/i.test(url.pathname) || url.pathname === '/' || url.pathname === '/index.html';
-  if (isCode) {
-    // Network-first
-    e.respondWith(
-      fetch(req).then(res => {
-        // Only cache successful, basic responses
-        if (res && !res.redirected && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy)).catch(()=>{});
-        }
-        return res;
-      }).catch(() => caches.match(req).then(r => r || Response.error()))
-    );
-    return;
-  }
-  // Cache-first for everything else
-  e.respondWith(caches.match(req).then(res => res || fetch(req)));
+self.addEventListener('fetch',event=>{
+  const req=event.request;
+  const url=new URL(req.url);
+  if(req.method!=='GET'||url.origin!==self.location.origin) return;
+  const target=files.includes(url.pathname)?url.pathname:
+    req.mode==='navigate' && ['/','/index.html'].includes(url.pathname)?files[0]:null;
+  if(target) event.respondWith(fetch(req).catch(async()=>{
+    const cache=await caches.open(CACHE);
+    return await cache.match(target) || Response.error();
+  }));
 });

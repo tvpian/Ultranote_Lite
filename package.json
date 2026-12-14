@@ -1,10 +1,17 @@
 {
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "ai:check": "node scripts/check-local.js",
+    "mcp": "node mcp-server.js"
+  },
   "dependencies": {
     "@fortawesome/fontawesome-free": "6.7.2",
     "@fortawesome/fontawesome-svg-core": "6.7.2",
     "@fortawesome/free-brands-svg-icons": "6.7.2",
     "@fortawesome/free-regular-svg-icons": "6.7.2",
     "@fortawesome/free-solid-svg-icons": "6.7.2",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@types/prismjs": "1.26.5",
     "autoprefixer": "10.4.21",
     "compression": "^1.8.1",
@@ -19,6 +26,7 @@
     "sharp": "0.34.1",
     "tailwindcss": "4.1.10",
     "ts-node": "10.9.2",
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "zod": "3.25.76"
   }
 }

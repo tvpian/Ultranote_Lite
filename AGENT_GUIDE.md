@@ -18,7 +18,7 @@ read live and write back.
 
 Find `projectId` once with: `GET /api/query?collection=projects` and match by `name`.
 For a remote instance on the LAN, `baseUrl` is just `http://<host>:<port>`
-(e.g. `http://26.57.15.177:3366`) — see Section 1 for what auth this needs (none).
+with authentication as described below.
 
 ---
 
@@ -27,15 +27,13 @@ For a remote instance on the LAN, `baseUrl` is just `http://<host>:<port>`
 These are the exact traps the previous agent hit. Each one below is confirmed by
 testing the running server, not guessed.
 
-### 1.1 Auth: there is NO login for local/LAN requests — don't waste time on it
-- `GET`/`POST` to `/api/*` from the same machine **or the same LAN** are
-  **auto-authorized**. A bare `GET /api/query?collection=projects` returns
-  **HTTP 200** with no cookie, no password, no session.
-- **Do NOT** `POST /login` — there is no such route; it returns **HTTP 404**.
-  There is no password handshake to perform. (The first agent wasted a full
-  login/cookie cycle here. Skip it entirely.)
-- Therefore: **no cookie jar, no `-b/-c`, no `password=` form post.** Just call the
-  API directly.
+### 1.1 Authentication
+
+A server without `APP_PASSWORD` listens on loopback only. With a password,
+sign in via `POST /login` using form field `password` and retain the session
+cookie, even on localhost. Never put credentials in project files. The optional
+agent bearer token is limited to search, query, context and capture. For local
+read-only access, use the stdio MCP server described in `docs/linux-ai.md`.
 
 ### 1.2 `X-Requested-With` is mandatory on WRITES (and harmless on reads)
 - Every **write** (`POST /api/db`) **must** include `-H 'X-Requested-With: XMLHttpRequest'`.
@@ -233,7 +231,7 @@ New record → fresh unique `id`: `<prefix>_<epoch>_<rand4>`
 ```python
 import json, urllib.request, time, random, os
 
-BASE = "http://26.57.15.177:3366"      # from .ultranote.json
+BASE = "http://127.0.0.1:3366"      # from .ultranote.json
 PID  = "prj_xxx"                        # this project
 
 def post_db(payload: dict) -> bool:
@@ -274,8 +272,7 @@ print("notes now in project:", verify("notes"))
 
 ## 11. Agent prompt to paste per project
 > You manage this project in UltraNote via REST. Read `.ultranote.json` for
-> `baseUrl`+`projectId`. **Local/LAN requests are auto-authorized — do NOT log in
-> (`/login` 404s); no cookie/password.** Always send `X-Requested-With: XMLHttpRequest`
+> `baseUrl`+`projectId`. Follow section 1.1 for authentication. Always send `X-Requested-With: XMLHttpRequest`
 > (required on writes; 403 without). Read tasks/notes via
 > `GET /api/query?collection=...&projectId=<pid>`. To write, `POST /api/db` with full
 > records (set/keep `id`, strictly-newer `updatedAt`, include `projectId`); the POST

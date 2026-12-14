@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline drafts · UltraNote</title>
+<style>
+body{color-scheme:light dark;font:16px/1.55 system-ui;max-width:850px;margin:4vh auto;padding:16px;color:CanvasText;background:Canvas}
+input,button,select,textarea{font:inherit;border:1px solid #8888;padding:10px;border-radius:8px;margin-bottom:10px;max-width:100%;box-sizing:border-box}
+textarea,input,select{width:100%}textarea{height:45vh}button{cursor:pointer}#publish{background:#4754ca;color:white}
+</style>
+<a href="/">← UltraNote</a>
+<h1>Offline drafts</h1>
+<p>Text stays in this browser, even after logout. Reconnect to publish a separate note. The original stays intact.</p>
+<select id="list" aria-label="Draft"></select>
+<button id="new">New draft</button>
+<input id="title" aria-label="Title" placeholder="Title">
+<textarea id="body" aria-label="Draft text" placeholder="Start writing…"></textarea>
+<p role="status" id="status"></p>
+<button id="publish">Publish as new note</button>
+<button id="remove">Delete local copy</button>
+<script src="/offline.js"></script>
+</html>

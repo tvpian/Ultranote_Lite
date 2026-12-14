@@ -68,6 +68,18 @@ If Notion feels too heavy, Obsidian too plugin-laden, and Markdown-in-VS-Code to
 
 ---
 
+## Linux upgrade and AI setup
+
+[Upgrade your local installation and connect a model](docs/linux-ai.md). The
+**Ask UltraNote** panel searches notes, tasks and projects with source previews.
+Local backends include LM Studio, llama.cpp and Ollama. OpenAI is opt-in.
+The optional local MCP server exposes read-only search and fetch tools.
+
+- **Planner** combines a board, calendar, due-date timeline and progress by project. Set the repeat interval in a task editor. Each completion creates the next occurrence once. Reminders require permission and an open tab.
+- **Library** filters by text and tags. Import PDFs, record page comments, edit citation fields, export BibTeX or select sources to create a linked synthesis outline.
+- **Notebooks** supports nested paths via Move. **History** in the note editor restores text as a new note from recent server snapshots.
+- **Keep offline** copies note text to private-device browser storage. Edit it in **Offline drafts** and reconnect to publish a separate copy. Offline drafts persist after logout until removed.
+
 ## Highlights
 
 - **Single rolling daily page** with template, scratchpad, task inbox, journal, and automatic rollover of incomplete tasks.
@@ -80,10 +92,10 @@ If Notion feels too heavy, Obsidian too plugin-laden, and Markdown-in-VS-Code to
 - **�🔍 Vault** — fast global search across notes, tasks, projects, links, and tags.
 - **Command palette** — press `Ctrl+K` or `Cmd+K`, or tap the shortcut in the search bar. Filter by notes, tasks, projects, notebooks or commands. The palette searches titles across all eligible records and displays the best 40 matches. Select a task to edit it directly.
 - **Mobile-first PWA** — install to home screen, bottom nav bar, side-drawer tools, browser back-button works in-app, share-target capture from any other Android app via [HTTP Shortcuts](#mobile--phone-capture).
-- **100% local-first** — all data lives in a single `data.json` on _your_ machine. No cloud, no telemetry, no account.
+- **Self-hosted storage** — records live in `data.json` and files in `attachments/`.
 - **🤖 Coding-agent knowledge base** — let an AI agent (Copilot / Claude / Cursor) read and write a project's tasks, decisions, and docs over the REST API, so UltraNote becomes the single source of truth for agent-assisted projects. [See the workflow ↓](#-coding-agent-projects--a-shared-knowledge-base)
 - **Single Node.js binary, no build step**. Backend is one `server.js`; frontend is hand-rolled vanilla JS with CDN libs.
-- **Offline-ready** via service worker, **auto-sync** across tabs, and **password login** with rate-limit + lockout.
+- **Offline text drafts** on localhost or HTTPS, **auto-sync** across tabs, and **password login** with rate-limit + lockout.
 
 ---
 
@@ -289,7 +301,7 @@ That's it for a local trial. Log in with your password, and the Today view will 
 ```bash
 npm install -g pm2
 
-# Edit ecosystem.config.js and set APP_PASSWORD, then:
+# Set APP_PASSWORD in the ignored .env file, then:
 pm2 start ecosystem.config.js
 pm2 save
 pm2 startup        # follow the printed instructions to auto-start on reboot
@@ -318,24 +330,22 @@ Set in `ecosystem.config.js` (or as environment variables when launching directl
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `APP_PASSWORD` | `change-me` | Login password. **Change this.** |
+| `APP_PASSWORD` | unset | Password for session login. Without it the server is loopback only. |
+| `HOST` | `127.0.0.1` without a password, otherwise `0.0.0.0` | Set to `127.0.0.1` for local access only. |
 | `PORT` | `3366` | HTTP port |
 | `NODE_ENV` | — | `production` recommended |
 
-IPs in `allowedIps` inside `server.js` skip login (handy for `127.0.0.1` / LAN / VPN).
-
-The session secret currently lives in `server.js` — change it for any deployment beyond personal use.
-
----
+When a password is configured, all browsers must sign in. PM2 reads
+`.env` through the ecosystem configuration. Direct starts on Node 22.9+ load
+the same file. An existing environment variable takes precedence.
 
 ## Data, backups, and the two-repo pattern
 
-All app data is in **one file**: `data.json` in the project root.
-
-- Browser persists to server on every change.
-- Backup = copy `data.json` somewhere safe.
-- Restore = stop server, replace `data.json`, restart.
-- `data.json` is **`.gitignore`d** — never committed to the source repo.
+Stop UltraNote and back up both `data.json` and `attachments/` together. Keep
+`.env` and `backups/` in a protected location. Restore with the server stopped.
+The rolling database snapshots contain file references. They cannot recreate
+deleted attachment binaries. Check separately that any scheduled backup also
+includes attachments.
 
 ### Recommended: separate backup repo + nightly cron
 
@@ -462,7 +472,7 @@ Every deploy that changes a front-end file bumps the `CACHE` constant in `sw.js`
 
 ## API
 
-All endpoints require an authenticated session, or a whitelisted IP.
+See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -476,7 +486,7 @@ All endpoints require an authenticated session, or a whitelisted IP.
 
 ### Agent-friendly read endpoints
 
-These return small, clean JSON (not the full DB) and are what a coding agent uses to read state. Writes still go through `POST /api/db` (merge-by-id, strictly-newer-`updatedAt` wins). Local/LAN requests are auto-authorized; writes require the header `X-Requested-With: XMLHttpRequest`.
+These return small, clean JSON (not the full DB) and are what a coding agent uses to read state. Writes still go through `POST /api/db` (merge-by-id, strictly-newer-`updatedAt` wins). Use a session when a password is configured. Writes require the header `X-Requested-With: XMLHttpRequest`.
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -570,10 +580,10 @@ batching, the WHAT/WHY/HOW-VALIDATED task convention, and a ready-to-copy script
 ## Security
 
 - **Do not** expose this directly on a public IP without HTTPS and a reverse proxy.
-- `/api/db` is a full overwrite — there is no field-level validation, it trusts authenticated sessions.
+- `/api/db` merges collections by record ID and timestamp. Keep independent backups.
 - **5 failed logins → 2-minute lockout** per IP. Session lifetime: 24 hours.
-- Change the session secret in `server.js` before deploying anywhere shared.
-- The password is stored in `ecosystem.config.js` / env — not in `data.json`.
+- Set `SESSION_SECRET` or protect the generated `.session-secret` file.
+- Keep credentials in environment variables or the ignored `.env` file.
 
 ---
 
@@ -624,9 +634,9 @@ npx playwright install chromium
 
 ### Regression checks
 
-Run `node --test` for sync tests. For the browser checks, install the Python
+Run `npm test` for sync, MCP and provider tests. For the browser checks, install the Python
 `playwright` package and run `python -m playwright install chromium` if Chromium
-isn't on your PATH. Run `python tests/palette.py` from the repository root.
+isn't on your PATH. Run `python tests/workspace.py` for isolated server and browser integration tests. Run `python tests/palette.py` from the repository root.
 It serves the app in memory with synthetic records and blocks external requests.
 
 ### House rules

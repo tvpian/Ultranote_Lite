@@ -111,9 +111,11 @@
     </div>
   </header>
 
+  <button id="retrySave" hidden>Save failed · Keep this page open and tap to retry</button>
   <main>
     <aside>
       <nav id="nav" aria-label="Primary navigation"></nav>
+      <a class="draft-link" href="/offline.html" target="_blank" rel="noopener">Offline drafts ↗</a>
       <div class="card">
         <div class="muted">Today: <span id="todayStr"></span></div>
         <div class="row" id="dailyDateControls" style="margin-top:8px;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -201,6 +203,8 @@
   <!-- Mobile bottom bar -->
   <div id="mobileBar">
     <button data-nav="today" class="btn" style="flex:1;">Today</button>
+    <button data-nav="planner" class="btn" style="flex:1;">Planner</button>
+    <button data-nav="ask" class="btn" style="flex:1;">Ask</button>
     <button data-nav="projects" class="btn" style="flex:1;">Projects</button>
     <button data-nav="ideas" class="btn" style="flex:1;">Ideas</button>
     <button data-nav="vault" class="btn" style="flex:1;">Vault</button>
@@ -276,6 +280,7 @@
             <option value="high">High</option>
           </select>
         </label>
+        <label>Repeat <select id="taskRepeat" data-no-fancy="1"><option value="">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
         <label style="font-size:12px;">Due <input id="taskEditDue" type="date"/></label>
         <label style="font-size:12px;">Description <textarea id="taskEditDesc" style="min-height:80px;"></textarea></label>
         <div>
@@ -1375,6 +1380,11 @@ document.addEventListener('DOMContentLoaded', ()=>{
     <script src="autosync.js"></script>
     <!-- Externalized JavaScript logic -->
     <script src="app.js"></script>
+    <script src="planner.js"></script>
+    <script src="library.js"></script>
+    <script src="sources.js"></script>
+    <script src="ask.js"></script>
+    <script src="recovery.js"></script>
     <!-- Cosmetic polish layer (Phase 8): page stagger, save toast, badge pulse -->
     <script src="ui-polish.js" defer></script>
     <!-- Phase 9: command palette (Ctrl+K), shortcut help (?), skeleton -->

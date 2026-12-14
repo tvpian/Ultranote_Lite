@@ -2,7 +2,14 @@
 
 Reviewed from commit `717e2d7`. The review covered navigation, the command palette, editor state during sync, server persistence, asset delivery and the offline worker. Browser tests used synthetic records. Live data, scheduled backups, the Chrome extension, research imports and multi-device conflicts were outside the test run.
 
-## Priority recommendations
+## Follow-up
+
+The next revision removed the hard-coded LAN exception and fallback password,
+added save failure reporting and retry, and registered a dedicated offline
+draft editor. See [Linux setup](linux-ai.md) for current behavior. The
+observations below describe the original baseline.
+
+## Initial recommendations
 
 1. **Check publication of database snapshots.** Git tracks a 1.67 MB file matching `data.json.pre-*.bak` in this public repository. Its contents were not inspected. Review it privately. If sensitive, restrict access, rotate any exposed credentials and coordinate removal from history and existing copies. The new ignore rule only affects untracked files. The server now limits static delivery to browser assets, fonts, top-level Markdown prompts and the OpenAPI schema.
 2. **Review deployment defaults before network access.** The server has a fallback password and a hard-coded non-loopback trusted address. Set an installation-specific password and migrate trusted addresses to explicit deployment configuration. Test existing LAN clients before changing their access. No password or trust settings changed in this pass.

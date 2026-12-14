@@ -66,6 +66,18 @@ def check(browser, mobile):
         window.fetch = previous;
       }
     }""")
+    assert page.evaluate("""async () => {
+      const previous = window.fetch;
+      const stamp = localStorage.getItem(storeKey + ':lastSync');
+      window.fetch = async () => new Response('Unavailable', {status:503});
+      try {
+        return await persistDB() === false &&
+          !document.getElementById('retrySave').hidden &&
+          localStorage.getItem(storeKey + ':lastSync') === stamp;
+      } finally { window.fetch = previous; }
+    }""")
+    page.click('#retrySave')
+    page.wait_for_selector('#retrySave', state='hidden')
     search = page.locator(".cmdk-input")
     rows = page.locator(".cmdk-item")
     trigger = page.locator("#paletteTrigger")

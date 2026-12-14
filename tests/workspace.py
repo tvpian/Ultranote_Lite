@@ -1,0 +1,168 @@
+"""End-to-end checks against an isolated, password-protected local installation."""
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+
+
+def exercise(browser, url):
+    context = browser.new_context(viewport={"width": 1360, "height": 900})
+    page = context.new_page()
+    page.set_default_timeout(6500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: print(m.text[:150]) if m.type == 'error' and 'net::ERR_' not in m.text else None)
+    page.route("https://**", lambda r: r.abort())
+    assert context.request.get(url + '/api/db').status == 401
+    page.goto(url)
+    page.fill('[name=password]', 'temporary-fixture')
+    page.press('[name=password]', 'Enter')
+    page.wait_for_selector('.agenda')
+    assert browser.new_context().request.get(url + '/api/db').status == 401
+
+    def go(name):
+        page.click('#nav [data-route=' + name + ']')
+
+    def save():
+        assert page.evaluate('async () => await persistDB()')
+
+    go('planner')
+    page.fill('#planNew [name=title]', 'Read Orbit')
+    page.fill('#planNew [name=due]', '2027-01-31')
+    page.click('#planNew button')
+    page.click('[data-edit]')
+    page.select_option('#taskRepeat', 'monthly')
+    page.click('#taskSave')
+    page.select_option('[data-move]', 'DONE')
+    assert page.evaluate("db.tasks.some(t=>t.due==='2027-02-28')")
+    page.select_option('[data-lane=TODO] [data-move]', 'DONE')
+    assert page.evaluate("db.tasks.some(t=>t.due==='2027-03-31')")
+    page.click('[data-mode=Calendar]')
+    page.fill('#planMonth', '2027-03')
+    page.wait_for_selector('.month-grid [data-edit]')
+    page.click('[data-mode=Timeline]')
+    page.wait_for_selector('.timeline')
+    page.click('[data-mode=Progress]')
+    assert page.locator('progress').first.get_attribute('value') == '2'
+    page.click('[data-mode=Board]')
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(350)
+        page.screenshot(path='/tmp/board.png')
+    assert page.locator('.studio h2').bounding_box()['y'] >= 63
+    go('notebooks')
+    page.click('[data-parent=a]')
+    page.select_option('dialog[open] select', 'b')
+    page.click('dialog[open] [value=move]')
+    page.wait_for_selector('text=Parent / Child')
+    go('library')
+    page.click('[data-cite]')
+    page.fill('[name=author]', 'Sample Author')
+    page.click('dialog[open] form button')
+    with page.expect_download() as download:
+        page.click('#bib')
+    assert 'Sample Author' in Path(download.value.path()).read_text()
+    page.set_input_files('#importPaper', {'name': 'Paper.pdf', 'mimeType':'application/pdf',
+                                         'buffer': b'%PDF-1.4\n%%EOF'})
+    page.click('dialog[open] [data-close]')
+    page.click('[data-pdf]')
+    page.fill('[name=comment]', 'Synthetic observation')
+    page.click('dialog[open] form button')
+    page.wait_for_selector('[data-page]')
+    page.click('dialog[open] [data-close]')
+    save()
+    page.fill('#libraryQuery', 'observation')
+    assert page.locator('[data-source]').count() == 1
+    page.click('[data-source] input')
+    page.click('#synthesis')
+    assert 'Synthetic observation' in page.input_value('#contentBox')
+    go('ask')
+    page.fill('#question', 'Orbit')
+    page.click('#assistant form button')
+    page.wait_for_selector('#excerpts input')
+    assert page.input_value('#provider') == 'studio'
+    page.click('#sendQuestion')
+    page.wait_for_selector('#answer pre')
+    assert page.inner_text('#answer pre') == 'Blue [1]'
+    page.wait_for_timeout(350)
+    assert page.locator('.studio h2').bounding_box()['y'] >= 63
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(350)
+        page.screenshot(path='/tmp/ask.png')
+    for name in ('ask','planner','library','today'):
+        go(name)
+        page.set_viewport_size({'width':375,'height':812})
+        if os.getenv('ULTRA_SHOTS'):
+            page.wait_for_timeout(350)
+            page.screenshot(path='/tmp/mobile-'+name+'.png')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), name
+        page.set_viewport_size({'width':1360,'height':900})
+    page.evaluate("updateNote('orbit',{content:'A new version'})")
+    save()
+    page.evaluate("openNote('orbit')")
+    page.click('#noteHistory')
+    page.wait_for_selector('[data-recover]')
+    page.click('[data-recover]')
+    assert page.evaluate("window._openNoteId!=='orbit'")
+    save()
+    page.evaluate("openNote('orbit')")
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.click('#keepOffline')
+    page.wait_for_function("Object.keys(localStorage).some(k=>k.startsWith('ultraDraft:'))")
+    page.wait_for_function("navigator.serviceWorker.controller!==null")
+    context.set_offline(True)
+    page.goto(url + '/')
+    page.fill('#body','Offline edit')
+    context.set_offline(False)
+    page.click('#publish')
+    page.wait_for_selector('text=Published as a separate note', state='visible')
+    page.click('#publish')
+    page.wait_for_function("!document.querySelector('#publish').disabled")
+    notes = context.request.get(url+'/api/db').json()['notes']
+    assert len([n for n in notes if n.get('content')=='Offline edit'])==1
+    assert next(n for n in notes if n['id']=='orbit')['content']=='A new version'
+    assert not errors, errors
+    print('Workspace passed')
+    context.close()
+
+
+with tempfile.TemporaryDirectory() as directory:
+    temp = Path(directory)
+    for pattern in ['*.js','*.html','*.css','manifest.json','quotes.json']:
+        for file in root.glob(pattern):
+            shutil.copy(file, temp)
+    for folder in ['node_modules','fonts']:
+        (temp/folder).symlink_to(root/folder)
+    data=json.loads((root/'data.template.json').read_text())
+    data['settings']['seenTip'] = True
+    data.update(notes=[dict(id='orbit',title='Orbit',content='Test paper',type='note',tags=['paper'])],
+                notebooks=[dict(id='a',title='Child'),dict(id='b',title='Parent')])
+    (temp/'data.json').write_text(json.dumps(data))
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0))
+        port=sock.getsockname()[1]
+    env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='temporary-fixture',LM_STUDIO_MODEL='fixture')
+    (temp/'mock-local.cjs').write_text("""
+      const original=global.fetch;
+      global.fetch=async (url,opts)=>{
+        if (url!=='http://127.0.0.1:1234/v1/chat/completions') throw Error('unexpected URL');
+        const data=JSON.parse(opts.body);
+        if (data.model!=='fixture' || !data.messages[1].content.includes('Orbit')) throw Error('invalid context');
+        return Response.json({choices:[{message:{content:'Blue [1]'}}]});
+      };
+    """)
+    server=subprocess.Popen(['node','--require','./mock-local.cjs','server.js'],cwd=temp,env=env,stdout=subprocess.PIPE)
+    try:
+        assert server.stdout.readline()
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+            exercise(browser, 'http://127.0.0.1:'+str(port))
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait()

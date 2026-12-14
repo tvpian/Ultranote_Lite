@@ -119,7 +119,7 @@ async function fetchDB(){
       return null;
     }
     const data = JSON.parse(text);
-    if(!data || !Object.keys(data).length) return null;
+    if(!data || typeof data!=='object' || Array.isArray(data)) return null;
     return data;
   }catch(e){ 
     if (e.name === 'SyntaxError') {
@@ -153,8 +153,10 @@ async function persistDB(){
     // Server now returns the merged result so this device immediately picks up any
     // records added by other clients since our last fetch — without waiting for the
     // next autosync tick. Guard: never interrupt an active editing session.
-    if (resp && resp.ok) {
-      const result = await resp.json().catch(() => null);
+    if (!resp.ok) throw Error('Save failed: '+resp.status);
+    {
+      const result = await resp.json();
+      if (!result.ok && !result.db) throw Error('Unexpected save response');
       if (result && result.db && typeof result.db === 'object') {
         const notEditing = !window._editorDirty && !window._isTypingInForm &&
                            !(window.__typingUntil && Date.now() < window.__typingUntil);
@@ -197,11 +199,14 @@ async function persistDB(){
       // "silently reverted to the old version" on the next reload.
       if (result && Array.isArray(result.refusedShrinks) && result.refusedShrinks.length) {
         _handleRefusedShrinks(result.refusedShrinks);
+        return false;
       }
     }
     window.db = db;
   } catch (e) {
     console.error('Persist failed', e);
+    Recovery.warning(true);
+    return false;
   }
   // Note: we deliberately do NOT mirror the entire db to localStorage anymore.
   // The DB is multi-MB (attachments are base64 inside notes); setItem silently
@@ -214,6 +219,8 @@ async function persistDB(){
     // surface a useful banner without exposing stale full-DB data.
     localStorage.setItem(storeKey + ':lastSync', new Date().toISOString());
   } catch(err) { /* ignore */ }
+  Recovery.warning(false);
+  return true;
 }
 
 // Session-scoped memory of which shrink refusals we've already asked the
@@ -601,6 +608,7 @@ let _saveTimer; function save(){
   clearTimeout(_saveTimer);
   _saveTimer = setTimeout(()=>persistDB(), 400);
   try { if (typeof refreshDueBanner === 'function') refreshDueBanner(); } catch(_){ }
+  if (document.querySelector('.agenda')) Planner.summary();
 }
 
 // Rebuilds the #dueBanner element from current db.tasks. Safe to call from
@@ -692,40 +700,6 @@ function showSavedToast(spanId) {
 }
 
 // ------------------------------------------------------------------
-// Reminder notifications
-//
-// The following helper schedules desktop notifications for tasks with due
-// dates matching today's date. When the page loads, we request
-// permission from the user. Once granted, we poll the tasks every
-// minute and show a notification for each uncompleted task due today.
-// Notifications are only fired once per task to avoid repeated alerts.
-
-let _notifiedDueTasks = new Set();
-function startDueTaskNotifications() {
-  // Only proceed if the Notifications API is available
-  if (typeof Notification === 'undefined') return;
-  Notification.requestPermission().then((permission) => {
-    if (permission !== 'granted') return;
-    setInterval(() => {
-      try {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        db.tasks.forEach((t) => {
-          if (
-            t.due === todayStr &&
-            t.status !== 'DONE' &&
-            !_notifiedDueTasks.has(t.id)
-          ) {
-            new Notification('Task due today', { body: t.title });
-            _notifiedDueTasks.add(t.id);
-          }
-        });
-      } catch (err) {
-        // Silently ignore any errors (e.g., db not ready)
-      }
-    }, 60000); // check every minute
-  });
-}
-
 // ---------------------------------------------------------------------------
 // migrateDB — canonicalise every existing record so the full schema is present
 // on all entities. Safe to run on every boot: only writes back if something
@@ -1042,31 +1016,12 @@ async function initApp(){
   // 1. Try server — the server is the single source of truth.
   let serverData = await fetchDB();
 
-  if(serverData && Object.keys(serverData).length){
-    // Server returned data. Use it directly. We deliberately do NOT merge in
-    // an old localStorage snapshot here — that's how auto-created template
-    // notes (with fresh updatedAt but empty content) were silently
-    // overwriting real data on the server when a second browser opened.
-    // If a previous offline edit truly never reached the server, that's a
-    // very rare edge case; the autosync layer will reconcile when next online.
-    db = serverData;
-    window.db = db;
-  } else {
-    // 2. Server is unreachable. Try the legacy full-DB localStorage blob
-    //    purely as an offline fallback. If absent, start from seed defaults.
-    let localData = null;
-    try { localData = JSON.parse(localStorage.getItem(storeKey) || 'null'); } catch(_) { localData = null; }
-    if (!localData) localData = JSON.parse(JSON.stringify(defaults));
-    db = localData;
-    window.db = db;
-    // Don't call persistDB() here — server is unreachable. The first
-    // successful persistDB() once we're back online will push our state.
+  if (!serverData) {
+    document.body.innerHTML = '<div class="studio"><h2>Workspace unavailable</h2><p>Check the server and sign in again before editing.</p><a href="/">Retry</a> · <a href="/offline.html">Offline drafts</a></div>';
+    return;
   }
-  // Proactively evict the legacy full-DB blob from localStorage. It's
-  // multi-MB, silently fails to write once the quota is hit, and is no
-  // longer needed (server is authoritative). We only keep the tiny
-  // ":lastSync" pointer going forward.
-  try { localStorage.removeItem(storeKey); } catch(_) {}
+  db = Object.keys(serverData).length ? serverData : structuredClone(defaults);
+  window.db = db;
   // Defensive: ensure collections exist (added links)
   // Ensure all collections exist on db. Include new 'monthly' plan storage.
   ['notes','tasks','projects','templates','settings','links','monthly'].forEach(k=>{
@@ -1131,7 +1086,7 @@ async function initApp(){
     });
     root.querySelectorAll('select').forEach(sel => {
       if (sel.dataset.fancy === '1') return;
-      if (sel.dataset.noFancy === '1') return;
+      if (sel.dataset.noFancy === '1' || sel.closest('.studio')) return;
       if (sel.multiple || sel.size > 1) return;
       sel.dataset.fancy = '1';
 
@@ -1551,6 +1506,7 @@ window.createTask = createTask;
 function setTaskStatus(id, status){
   const t = db.tasks.find(x => x.id === id);
   if (!t) return;
+  if (status==='DONE' && t.status!=='DONE') Planner.repeat(t);
   t.status = status;
   t.completedAt = status === 'DONE' ? nowISO() : null;
   // Track when a task was dropped so Review can answer "what did I drop
@@ -2319,7 +2275,10 @@ function deleteNotebook(id){
   // updatedAt makes rule #2/#3 of the server merge honor the deletion.
   const ts = nowISO();
   const nb = db.notebooks.find(x => x.id === id);
-  if (nb) { nb.deletedAt = ts; nb.updatedAt = ts; }
+  if (nb) {
+    nb.deletedAt = ts; nb.updatedAt = ts;
+    db.notebooks.filter(child=>child.parentId===id).forEach(child=>updateNotebook(child.id,{parentId:nb.parentId||null}));
+  }
   db.notes.filter(n=>n.notebookId===id && !n.deletedAt).forEach(n=>{ n.deletedAt=ts; n.updatedAt=ts; });
   save();
 }
@@ -2395,6 +2354,8 @@ const projectList = $("#projectList");
 
 const sections = [
   {id:"today", label:"Today"},
+  {id:"planner", label:"Planner"},
+  {id:"ask", label:"Ask UltraNote"},
   {id:"projects", label:"Projects"},
   {id:"ideas", label:"Ideas"},
   {id:"links", label:"Links"},
@@ -2402,6 +2363,7 @@ const sections = [
   {id:"people", label:"People"},
   {id:"notebooks", label:"Notebooks"},
   {id:"research", label:"Research"},
+  {id:"library", label:"Library"},
   {id:"vault", label:"Vault"},
   {id:"monthly", label:"Monthly"},
   {id:"review", label:"Review"},
@@ -2541,6 +2503,9 @@ window._navSaveSession    = _navSaveSession;
 window._navRestoreSession = _navRestoreSession;
 
 const navIcons = {
+  ask: 'M4 4h16v13H9l-5 4z M8 9h8 M8 13h4',
+  planner: 'M3 4h18v16H3z M9 4v16 M15 4v16 M5 8h2 M11 11h2 M17 8h2',
+  library: 'M3 4h4v16H3z M10 4h3v16h-3z M15 5l3-1 4 15-3 1z',
   today: 'M3 5h18v16H3z M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
   projects: 'M2 5h8l2 3h10v12H2z M2 11h20',
   ideas: 'M9 17c0-4-4-4-4-8a7 7 0 1 1 14 0c0 4-4 4-4 8z M10 21h4',
@@ -6595,6 +6560,8 @@ function openTaskModal(taskId) {
   titleEl.value = t.title || '';
   priorityEl.value = t.priority || 'medium';
   dueEl.value = t.due || '';
+  const repeatEl=document.getElementById('taskRepeat');
+  repeatEl.value=t.repeat||'';
   descEl.value = t.description || '';
   // Render subtasks
   function renderSubtasks() {
@@ -6671,6 +6638,8 @@ function openTaskModal(taskId) {
   saveBtn.onclick = () => {
     t.title = titleEl.value.trim();
     t.priority = priorityEl.value;
+    if (t.due!==dueEl.value || t.repeat!==repeatEl.value) t.repeatDay=null;
+    t.repeat=repeatEl.value;
     t.due = dueEl.value ? dueEl.value : null;
     t.description = descEl.value;
     // Update subtasks from UI
@@ -6690,6 +6659,7 @@ function openTaskModal(taskId) {
     // streamline task management. If there are no subtasks, leave the status unchanged.
     if (t.subtasks.length > 0) {
       const allDone = t.subtasks.every(sub => sub.status === 'DONE');
+      if (allDone && t.status!=='DONE') Planner.repeat(t);
       t.status = allDone ? 'DONE' : 'TODO';
       // record completion time if moving to DONE
       t.completedAt = allDone ? nowISO() : null;
@@ -7538,6 +7508,16 @@ function renderNotebooks(){
   const nbs=db.notebooks
     .filter(nb=>!nb.deletedAt && !nb.system && nb.name!=='People' && nb.title)
     .sort((a,b)=>(b.updatedAt||'').localeCompare(a.updatedAt||''));
+  const parents=new Map(nbs.map(nb=>[nb.id,nb]));
+  function path(nb) {
+    const seen=new Set(), names=[];
+    while(nb && !seen.has(nb.id)){
+      seen.add(nb.id); names.unshift(nb.title); nb=parents.get(nb.parentId);
+    }
+    return names.join(' / ');
+  }
+  const paths=new Map(nbs.map(nb=>[nb.id,path(nb)]));
+  nbs.sort((a,b)=>paths.get(a.id).localeCompare(paths.get(b.id)));
   content.innerHTML=`
     ${renderReferencePromptsCard('notebooks')}
     <div class='card'>
@@ -7555,13 +7535,14 @@ function renderNotebooks(){
                    padding:14px;cursor:pointer;background:var(--card-bg);transition:opacity 0.15s;'>
             <div class='row' style='justify-content:space-between;align-items:flex-start;gap:8px;'>
               <div style='flex:1;min-width:0;'>
-                <strong style='font-size:15px;word-break:break-word;'>${htmlesc(nb.title||'Untitled')}</strong>
+                <strong style='font-size:15px;word-break:break-word;'>${htmlesc(paths.get(nb.id))}</strong>
                 ${nb.description?`<div class='muted' style='font-size:12px;margin-top:3px;'>${htmlesc(nb.description)}</div>`:''}
                 <div class='muted' style='font-size:11px;margin-top:5px;'>
                   ${pages.length} page${pages.length!==1?'s':''}${updated?` &nbsp;&middot;&nbsp; Updated ${updated}`:''}
                 </div>
               </div>
               <div class='row' style='gap:6px;flex-shrink:0;' onclick='event.stopPropagation()'>
+                <button class='btn' data-parent="${htmlesc(nb.id)}">Move</button>
                 <button class='btn' data-rename-nb='${nb.id}' style='font-size:12px;'>Rename</button>
                 <button class='btn' style='border-color:#ff6b6b;color:#ff6b6b;font-size:12px;' data-delete-nb='${nb.id}'>Delete</button>
               </div>
@@ -7570,6 +7551,29 @@ function renderNotebooks(){
         }).join('')}
       </div>
     </div>`;
+  content.querySelectorAll('[data-parent]').forEach(button=>button.onclick=()=>{
+    const id=button.dataset.parent;
+    const dialog=document.createElement('dialog');
+    dialog.className='studio reader';
+    const available=nbs.filter(nb=>{
+      const seen=new Set([id]);
+      while(nb){
+        if(seen.has(nb.id)) return false;
+        seen.add(nb.id);nb=parents.get(nb.parentId);
+      }
+      return true;
+    });
+    dialog.innerHTML=`<form method="dialog" class="work-row"><label>Move inside <select><option value="">Top level</option>
+      ${available.map(nb=>`<option value="${htmlesc(nb.id)}">${htmlesc(paths.get(nb.id))}</option>`).join('')}</select></label>
+      <button class="btn acc" value="move">Move</button><button class="btn" value="cancel">Cancel</button></form>`;
+    dialog.onclose=()=>{
+      if(dialog.returnValue==='move'){
+        updateNotebook(id,{parentId:dialog.querySelector('select').value||null});renderNotebooks();
+      }
+      dialog.remove();
+    };
+    document.body.append(dialog);dialog.showModal();
+  });
   document.getElementById('newNotebook').onclick=async()=>{
     const title=await showPrompt('Notebook title:','New Notebook');
     if(!title||!title.trim()) return;
@@ -8711,6 +8715,8 @@ function openNote(id){
       <div class="note-toolbar note-toolbar-footer">
         <button id="save" class="btn acc">Save</button>
         <div class="note-toolbar-group">
+          <button class="btn" id="noteHistory">History</button>
+          <button class="btn" id="keepOffline">Keep offline</button>
           <button id="duplicate" class="btn">Duplicate</button>
           <button id="export" class="btn">Export</button>
           <button id="back" class="btn">Back</button>
@@ -8720,6 +8726,7 @@ function openNote(id){
       </div>`;
   // Bind the markdown toolbar to the content box
   bindMarkdownToolbar('contentBox');
+  Recovery.editor(n);
   // Attach listeners to detect editing and mark the note as dirty. We attach after
   // injecting the HTML so the elements exist. Editing any field will set
   // `_editorDirty` to true until the note is saved.
@@ -9390,7 +9397,10 @@ function render(){
   renderNav();
   // Keep the window-mirrored route in sync for deferred modules.
   window.route = route;
-  if(route==='today') renderToday();
+  if(route==='today') {renderToday();Planner.summary();}
+  else if(route==='planner') Planner.draw();
+  else if(route==='library') Library.draw();
+  else if(route==='ask') { Ask.draw(window.askSources); window.askSources=undefined; }
   else if(route==='projects') renderProjects();
   else if(route==='ideas') renderIdeas();
   else if(route==='links') renderLinks(); // NEW
@@ -10131,9 +10141,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   // Await initialization to avoid race conditions on first user actions.
   await initApp();
-  // Begin checking for due task notifications after the app has been
-  // initialized. This ensures db is loaded and available.
-  startDueTaskNotifications();
+  if (!window.db) return;
+  Planner.startReminders();
+  if (navigator.serviceWorker) navigator.serviceWorker.register('/sw.js').catch(console.warn);
 
   // ----------------------------------------------------------------
   // Mobile floating quick-capture button. Hidden on desktop via CSS.
