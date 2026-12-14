@@ -6455,12 +6455,12 @@ body:has(#appearance[open]) { overflow:hidden; }
 }
 .web-ref small, .studio .web-ref small { color:var(--muted); font-size:11px; font-weight:500; margin:2px 0 0; }
 .web-ref svg { fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round; stroke-width:1.8; width:16px; height:16px; flex:none; }
-:root body .web-ref button.copy-ref {
+:root body .web-ref button:is(.copy-ref,.save-ref) {
   flex:none; background:none; display:grid; place-items:center; width:34px; min-height:34px;
   border:0; border-left:1px solid var(--pill-border); padding:0; margin:0; cursor:pointer;
   border-radius:0 9px 9px 0; color:var(--muted);
 }
-:root body .web-ref :is(a,button.copy-ref):hover { background:var(--btn-active-bg); color:var(--acc); }
+:root body .web-ref :is(a,button:is(.copy-ref,.save-ref)):hover { background:var(--btn-active-bg); color:var(--acc); }
 .web-ref a:hover bdi { color:var(--acc); text-decoration:underline; }
 .plan-ref, .triage-preview, #taskLinkPreview { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .plan-ref ~ .btn, .triage-preview .btn, #taskLinkPreview .btn { margin:4px; font-size:12px; }
@@ -6469,6 +6469,35 @@ body:has(#appearance[open]) { overflow:hidden; }
 .research-inbox-list li:has(.web-ref) { white-space:normal; overflow-wrap:anywhere; }
 .research-inbox-list .research-meta { display:block; margin-bottom:4px; }
 @media(max-width:700px) {
-  :root body .web-ref button.copy-ref { width:40px; min-height:40px; }
+  :root body .web-ref button:is(.copy-ref,.save-ref) { width:40px; min-height:40px; }
   .row:has(> label .web-ref) > label { flex-basis:100% !important; }
+}
+
+.web-ref .save-ref.saved svg { fill:var(--acc); stroke:var(--acc); }
+.reading-line { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-width:0; }
+.reading-library h2 { font-size:20px; letter-spacing:-.03em; margin:0 auto 0 0; }
+.reading-library .reading-line + .reading-line { margin-top:12px; }
+.reading-library input { flex:1 1 200px; min-width:0; }
+#linkTagSuggestRow:not(:empty) { margin-top:8px; }
+.reading-library > :last-child { border-top:1px solid var(--border); margin-top:14px; padding-top:14px; }
+#readingShelves { gap:5px; }
+#readingShelves button span { color:var(--muted); margin-left:3px; font-variant-numeric:tabular-nums; }
+#readingShelves button[aria-pressed=true], .reading-item [data-progress]:first-of-type {
+  background:var(--work-accent); color:var(--acc); border-color:var(--acc);
+}
+.reading-item, .reading-title, .reading-tags { min-width:0; overflow-wrap:anywhere; }
+.reading-title { flex:1 1 240px; }
+.reading-title .web-ref { background:transparent; border-color:transparent; }
+.reading-title bdi { font-size:15px; }
+.reading-state { font-size:12px; color:var(--muted); font-weight:600; }
+.reading-item p { margin:6px 10px; white-space:pre-wrap; }
+.reading-tools { margin-top:8px; gap:5px; }
+.reading-tags { margin-right:auto; }
+.reading-tools .btn, #readingShelves .btn, .reading-library h2 ~ button { font-size:12px; padding:6px 9px; }
+.reading-item a.btn { font-size:12px; text-decoration:none; color:var(--acc); }
+@media(max-width:600px){
+  .reading-title, #linkUrl { flex-basis:100%; }
+  .reading-library #addLink { width:100%; }
+  .reading-tags:not(:empty) { width:100%; }
+  .reading-line .btn { min-height:36px; }
 }

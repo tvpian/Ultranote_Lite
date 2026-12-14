@@ -38,13 +38,33 @@ const LinkLabels = (() => {
     return {href,host,label:clip(label || host)};
   }
 
-  function chip({href,host,label}) {
+  function readingItem(input) {
+    let raw=input.trim();
+    const doi=raw.match(/^(?:doi:\s*)?(10\.\d{4,9}\/\S+)$/i);
+    const paper=raw.match(/^(?:arxiv:\s*)?((?:\d{4}\.\d{4,5}|[a-z-]+\/\d{7})(?:v\d+)?)$/i);
+    if(doi) raw='https://doi.org/'+doi[1];
+    if(paper) raw='https://arxiv.org/abs/'+paper[1];
+    if(/\s/.test(raw)) return null;
+    const info=describe(raw);
+    if(!info) return null;
+    const url=new URL(info.href);
+    const id=info.host==='arxiv.org' && url.pathname.match(/^\/(?:abs|pdf)\/((?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})(?:v\d+)?)(?:\.pdf)?\/?$/i);
+    const isDoi=['doi.org','dx.doi.org'].includes(info.host);
+    return {...info,
+      key:id?'arxiv:'+id[1]:isDoi?'doi:'+url.pathname.toLowerCase():url.href,
+      pdf:id?'https://arxiv.org/pdf/'+id[1]:'',
+      kind:id?'arXiv':isDoi?'DOI':/\.pdf$/i.test(url.pathname)?'PDF':''
+    };
+  }
+
+  function chip({href,host,label},canSave=false) {
     const domain=label===host?'':`<small>${escape(host)}</small>`;
     return `<span class="web-ref"><a href="${escape(href)}" title="${escape(href)}" target="_blank" rel="noopener noreferrer">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 9 15M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg>
       <span><bdi>${escape(label)}</bdi>${domain}</span></a>
       <button type="button" class="copy-ref" aria-label="Copy link to ${escape(host)}" title="Copy link">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg></button></span>`;
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg></button>${canSave?`<button type="button" class="save-ref" title="Save to reading list" aria-label="Save to reading list">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>`:''}</span>`;
   }
 
   function bookmark(link) {
@@ -78,7 +98,7 @@ const LinkLabels = (() => {
       const info=describe(raw,label);
       if(!info) continue;
       const compact=info.label===info.host?info.host:info.label+' · '+info.host;
-      result+=print(before)+(plain?compact:chip(info));
+      result+=print(before)+(plain?compact:chip(info,true));
       from=match.index+raw.length+skip;
     }
     return result+print(value.slice(from));
@@ -96,6 +116,6 @@ const LinkLabels = (() => {
       } catch { window.prompt('Copy link',href); }
     });
   }
-  return {bookmark,describe,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
+  return {bookmark,describe,readingItem,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
 })();
 if (typeof module!=='undefined') module.exports=LinkLabels;

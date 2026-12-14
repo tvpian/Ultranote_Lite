@@ -20,3 +20,16 @@ test('escaped text, named bookmarks and restricted protocols',()=>{
   assert.ok(!links.html('https://login:secret@example.org').includes('<a '));
   assert.equal(links.plain('https://example.com/'),'example.com');
 });
+
+test('reading list resolves paper IDs and matches alternate URLs without merging versions',()=>{
+  const item=links.readingItem;
+  const paper=item('arXiv:2301.00001v2');
+  assert.equal(paper.href,'https://arxiv.org/abs/2301.00001v2');
+  assert.equal(paper.key,item('https://arxiv.org/pdf/2301.00001v2.pdf').key);
+  assert.notEqual(paper.key,item('2301.00001').key);
+  assert.equal(item('doi: 10.1000/ABC').key,item('https://doi.org/10.1000/abc').key);
+  assert.equal(item('https://example.org/File.PDF?view=1').kind,'PDF');
+  assert.notEqual(item('example.org/File').key,item('example.org/file').key);
+  assert.equal(item('javascript:alert(1)'),null);
+  assert.equal(item('not a link'),null);
+});

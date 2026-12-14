@@ -211,11 +211,13 @@ A capture-first inbox for things you stumble on while reading.
 </p>
 
 - **Vault**: a single search box that ranks across all notes, tasks, projects, and links. Tag-aware (`#research`).
-- **Links**: bookmarks with tags, pinning, and notes. A lightweight "everything I saved" catalog separate from Research Inbox.
+- **Links** opens your reading list. Paste a URL, DOI such as `10.1000/182`, or arXiv ID such as `1706.03762` and press **Enter**. You can also click the bookmark icon on a task or Research link without changing the original entry.
+- Use **To read**, **Reading** and **Finished** to track progress. Existing bookmarks without a reading status appear under **To read**. Choose **Add note** to record why you saved something or where you paused. Search by title, address, note or #tag.
+- **Papers** shows DOI links, recognized arXiv papers and direct PDF URLs. **Open PDF** on an arXiv entry opens the paper online. Saving a reference stores the address locally and does not download the file or fetch metadata.
 - Pasted URLs in tasks and Research show a short label and domain. Open the label or copy the full address with the adjacent button. For a URL-only task, choose **Name link** in the task editor to set your own title. UltraNote derives labels locally without fetching pages. [See Planner examples](docs/screenshots/link-labels.png)
 
 <p align="center">
-  <img src="docs/screenshots/13-links.png" width="780" alt="Links page with tags, pinned items, and per-link notes"><br/>
+  <img src="docs/screenshots/reading-list.png" width="780" alt="Reading list with an arXiv paper and saved articles"><br/>
   <em>The <strong>Links</strong> page: pin the ones you reread, tag for quick filtering, jot a note on why you saved it — inline Edit / Pin / Delete on every row.</em>
 </p>
 

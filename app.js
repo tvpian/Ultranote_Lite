@@ -8416,28 +8416,51 @@ function openPageInNotebook(pageId, nbId){
 // --- End added views ---
 
 // --- Links view (restored) ---
+function duplicateReadingItem(item, excludeId) {
+  return db.links.find(l => !l.deletedAt && l.id!==excludeId &&
+    LinkLabels.readingItem(l.url||'')?.key===item.key);
+}
+
+document.addEventListener('click', event=>{
+  const button=event.target.closest('.web-ref .save-ref');
+  if(!button) return;
+  event.preventDefault();
+  const anchor=button.closest('.web-ref').querySelector('a');
+  const item=LinkLabels.readingItem(anchor.getAttribute('href'));
+  if(!item) return showQuickToast('Check the link address');
+  const existing=duplicateReadingItem(item);
+  if(!existing) createLink({title:anchor.querySelector('bdi').textContent,url:item.href});
+  button.classList.add('saved');
+  showQuickToast(existing?'Already in Links':'Saved to Links · To read');
+});
+
 function renderLinks(){
   const prevFilter = document.getElementById('linksFilter')?.value || '';
+  let shelf=document.querySelector('#readingShelves [aria-pressed=true]')?.dataset.shelf || 'ALL';
+  const shelves={ALL:'All',NEW:'To read',READING:'Reading',READ:'Finished',PAPERS:'Papers'};
+  const state=l=>['READING','READ'].includes(l.status)?l.status:'NEW';
   content.innerHTML = `
-    <div class='card'>
-      <div class='row' style='justify-content:space-between;flex-wrap:wrap;gap:8px;'>
-        <strong>🔗 Links</strong>
-        <div class='muted' style='font-size:12px;'>Save & manage web resources</div>
+    <section class="card reading-library">
+      <div class="reading-line">
+        <h2>Reading list</h2>
+        <button id="exportLinks" class="btn">Export</button>
+        <button id="clearLinks" class="btn">Clear all</button>
       </div>
-      <div class='row' style='margin-top:8px;gap:8px;flex-wrap:wrap;'>
-        <input id='linkTitle' type='text' placeholder='Title' style='flex:1;min-width:140px;' />
-        <input id='linkUrl' type='text' placeholder='https://...' style='flex:1;min-width:180px;' />
-        <input id='linkTags' type='text' placeholder='tags (space)' autocomplete='off' style='flex:1;min-width:120px;' />
-        <button id='addLink' class='btn acc'>Add</button>
+      <div class="reading-line">
+        <input type="text" id="linkUrl" aria-label="URL, DOI or arXiv ID" placeholder="Paste a link, DOI or arXiv ID" autocomplete="off" />
+        <button id="addLink" class="btn acc">Save to read</button>
       </div>
-      <div id='linkTagSuggestRow' class='row' style='margin-top:4px;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;min-height:0;'></div>
-      <div class='row' style='margin-top:8px;gap:8px;flex-wrap:wrap;'>
-        <input id='linksFilter' type='text' placeholder='Filter or #tag' style='flex:1;min-width:160px;' value='${htmlesc(prevFilter)}' />
-        <button id='exportLinks' class='btn' style='font-size:12px;'>Export</button>
-        <button id='clearLinks' class='btn' style='font-size:12px;'>Clear All</button>
+      <div class="reading-line">
+        <input type="text" id="linkTitle" aria-label="Title" placeholder="Title (optional)" />
+        <input type="text" id="linkTags" aria-label="Tags" placeholder="Tags separated by spaces" autocomplete="off" />
       </div>
-    </div>
-    <div id='linksList' class='list'></div>`;
+      <div id="linkTagSuggestRow" class="row" style="flex-wrap:wrap;gap:4px;font-size:11px;"></div>
+      <div class="reading-line">
+        <div id="readingShelves" class="reading-line" role="group" aria-label="Reading filters"></div>
+        <input id="linksFilter" type="search" aria-label="Search reading list" placeholder="Search titles, notes or #tags" value="${htmlesc(prevFilter)}" />
+      </div>
+    </section>
+    <div id="linksList" class="list"></div>`;
   const filterEl = document.getElementById('linksFilter');
   function draw(){
     const q = (filterEl.value||'').trim();
@@ -8445,10 +8468,26 @@ function renderLinks(){
     const text = q.replace(/#[\w-]+/g,'').trim().toLowerCase();
     let links = db.links.filter(l => !l.deletedAt);
     if(tagFilters.length){ links = links.filter(l=> tagFilters.every(t=> (l.tags||[]).map(x=>x.toLowerCase()).includes(t))); }
-    if(text){ links = links.filter(l=> l.title.toLowerCase().includes(text) || l.url.toLowerCase().includes(text)); }
+    if(text) links=links.filter(l=>[l.title,l.url,l.description].some(v=>v?.toLowerCase().includes(text)));
+    const items=new Map(links.map(l=>[l,LinkLabels.readingItem(l.url||'')]));
+    const matches=(l,key)=>key==='ALL'||(key==='PAPERS'?!!items.get(l)?.kind:state(l)===key);
+    const tabs=document.getElementById('readingShelves');
+    tabs.innerHTML=Object.entries(shelves).map(([key,name])=>
+      `<button class="btn" data-shelf="${key}" aria-pressed="${shelf===key}">${name} <span>${links.filter(l=>matches(l,key)).length}</span></button>`).join('');
+    tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{shelf=b.dataset.shelf; draw();});
+    links=links.filter(l=>matches(l,shelf));
     links.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
     const list = document.getElementById('linksList');
-    list.innerHTML = links.map(l=> row(l)).join('') || `<div class='card muted'>No links</div>`;
+    list.innerHTML=links.map(l=>row(l,items.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
+    list.querySelectorAll('[data-progress]').forEach(b=>b.onclick=()=>{
+      updateLink(b.dataset.progress,{status:b.dataset.next});
+      draw();
+    });
+    list.querySelectorAll('[data-why]').forEach(b=>b.onclick=async()=>{
+      const l=db.links.find(x=>x.id===b.dataset.why);
+      const note=await showPrompt('Reading note',l.description||'','Save','Cancel',{multiline:true});
+      if(note!==null){ updateLink(l.id,{description:note.trim()}); draw(); }
+    });
     list.querySelectorAll('[data-pin]').forEach(b=> b.onclick=()=>{ const l=db.links.find(x=>x.id===b.dataset.pin); if(l){ l.pinned=!l.pinned; save(); draw(); } });
     list.querySelectorAll('[data-del]').forEach(b=> b.onclick=async ()=>{
       const ok = await showConfirm('Delete link?', 'Delete', 'Cancel');
@@ -8459,18 +8498,27 @@ function renderLinks(){
     list.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=> editLink(b.dataset.edit));
     list.querySelectorAll('[data-tag]').forEach(b=> b.onclick=()=>{ const tag=b.dataset.tag; filterEl.value = (filterEl.value.includes('#'+tag)? filterEl.value : (filterEl.value+ ' #'+tag)).trim(); draw(); });
   }
-  function row(l){
-    return `<div class='card' style='padding:10px;'>
-      <div class='row' style='justify-content:space-between;flex-wrap:wrap;gap:6px;'>
-        <span style='flex:1;min-width:200px;overflow:hidden;text-overflow:ellipsis;'>${l.pinned?'📌 ':''}${LinkLabels.bookmark(l)}</span>
-        <div class='row' style='gap:6px;'>
-          <button class='btn' data-edit='${l.id}' style='font-size:11px;'>Edit</button>
-          <button class='btn' data-pin='${l.id}' style='font-size:11px;'>${l.pinned?'Unpin':'Pin'}</button>
-          <button class='btn' data-del='${l.id}' style='font-size:11px;'>✕</button>
-        </div>
+  function row(l,item){
+    const id=htmlesc(l.id);
+    const progress=state(l);
+    const next={NEW:['READING','Start reading'],READING:['READ','Finish'],READ:['NEW','Read again']}[progress];
+    return `<article class="card reading-item">
+      <div class="reading-line">
+        <div class="reading-title">${l.pinned?'📌 ':''}${LinkLabels.bookmark(l)}</div>
+        ${item?.pdf?`<a class="btn" href="${item.pdf}" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>`:''}
+        <span class="reading-state">${item?.kind?item.kind+' · ':''}${shelves[progress]}</span>
+        <button class="btn" data-progress="${id}" data-next="${next[0]}">${next[1]}</button>
+        ${progress==='READING'?`<button class="btn" data-progress="${id}" data-next="NEW">To read</button>`:''}
       </div>
-      ${(l.tags&&l.tags.length)?`<div style='margin-top:4px;'>${l.tags.map(t=>`<span class='pill' data-tag='${t}'>#${htmlesc(t)}</span>`).join(' ')}</div>`:''}
-    </div>`;
+      ${l.description?`<p>${htmlesc(l.description)}</p>`:''}
+      <div class="reading-line reading-tools">
+        <div class="reading-tags">${(l.tags||[]).map(t=>`<button class="pill" data-tag="${htmlesc(t)}">#${htmlesc(t)}</button>`).join(' ')}</div>
+        <button class="btn" data-why="${id}">${l.description?'Edit note':'Add note'}</button>
+        <button class="btn" data-edit="${id}">Edit</button>
+        <button class="btn" data-pin="${id}">${l.pinned?'Unpin':'Pin'}</button>
+        <button class="btn" data-del="${id}" aria-label="Delete link">✕</button>
+      </div>
+    </article>`;
   }
   function editLink(id){
     const l = db.links.find(x => x.id === id); if(!l) return;
@@ -8481,31 +8529,35 @@ function renderLinks(){
       if(newUrl === null) return;
       const newTags = await showPrompt('Tags (space)', (l.tags || []).join(' '), 'OK', 'Cancel');
       if(newTags === null) return;
-      const dup = db.links.find(x=> x.id !== id && !x.deletedAt && normUrl(x.url) === normUrl(newUrl));
+      const item=LinkLabels.readingItem(newUrl);
+      if(!item) return showQuickToast('Enter a web address, DOI or arXiv ID');
+      const dup=duplicateReadingItem(item,id);
       if(dup){
         showQuickToast('⚠️ Link already saved');
         return;
       }
-      updateLink(id, {title: newTitle.trim() || newUrl.trim(), url: newUrl.trim(), tags: newTags.split(/\s+/).map(t=> t.startsWith('#') ? t.slice(1) : t).filter(Boolean)});
+      updateLink(id, {title: newTitle.trim() || item.label, url: item.href, tags: newTags.split(/\s+/).map(t=> t.startsWith('#') ? t.slice(1) : t).filter(Boolean)});
       draw();
     })();
   }
-  const normUrl = u => (u||'').trim().replace(/\/+$/,'').toLowerCase();
-  document.getElementById('addLink').onclick = ()=>{
-    const title = document.getElementById('linkTitle').value.trim();
-    const url = document.getElementById('linkUrl').value.trim();
-    if(!url) return;
-    const dup = db.links.find(l=> !l.deletedAt && normUrl(l.url) === normUrl(url));
-    if(dup){
-      showQuickToast('⚠️ Link already saved');
-      return;
-    }
-    const tags = (document.getElementById('linkTags').value||'').split(/\s+/).map(t=>t.startsWith('#')?t.slice(1):t).filter(Boolean);
-    createLink({title: title || url, url, tags});
-    document.getElementById('linkTitle').value='';
-    document.getElementById('linkUrl').value='';
-    document.getElementById('linkTags').value='';
+  const capture=document.getElementById('linkUrl');
+  const title=document.getElementById('linkTitle');
+  const tags=document.getElementById('linkTags');
+  const add=document.getElementById('addLink');
+  add.onclick=()=>{
+    const item=LinkLabels.readingItem(capture.value);
+    if(!item) return showQuickToast('Enter a web address, DOI or arXiv ID');
+    if(duplicateReadingItem(item)) return showQuickToast('Already in Links');
+    createLink({title:title.value.trim()||item.label, url:item.href,
+      tags:tags.value.split(/\s+/).map(t=>t.replace(/^#/,'' )).filter(Boolean)});
+    title.value=capture.value=tags.value=filterEl.value='';
+    document.getElementById('linkTagSuggestRow').replaceChildren();
+    shelf='NEW';
     draw();
+    capture.focus();
+  };
+  for(const input of [capture,title]) input.onkeydown=e=>{
+    if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); add.click(); }
   };
   filterEl.oninput = draw;
   document.getElementById('exportLinks').onclick = ()=>{

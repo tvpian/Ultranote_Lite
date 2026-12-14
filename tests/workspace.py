@@ -76,7 +76,7 @@ def check_links(page, go):
     chip = page.locator('#taskList .web-ref')
     assert chip.locator('a').get_attribute('href') == address
     assert 'A better way' in chip.inner_text() and 'utm_source' not in chip.inner_text()
-    chip.locator('button').click()
+    chip.locator('.copy-ref').click()
     page.wait_for_function("async url => (await navigator.clipboard.readText()) === url", arg=address)
     assert not page.is_checked('#taskList [data-id]')
     page.context.route('https://example.org/**',lambda route:route.fulfill(body='Example'))
@@ -92,12 +92,46 @@ def check_links(page, go):
     page.click('#taskSave')
     assert 'Read later' in chip.inner_text()
     assert chip.locator('a').get_attribute('href') == address
+    chip.locator('.save-ref').click()
+    chip.locator('.save-ref').click()
+    assert not page.is_checked('#taskList [data-id]')
     go('links')
+    assert page.locator('#linksList .reading-item').count()==1
+    assert 'Read later' in page.inner_text('#linksList')
     page.fill('#linkTitle','My reading list')
-    page.fill('#linkUrl',address)
+    page.fill('#linkUrl','https://example.org/new?utm_source=paper')
     page.click('#addLink')
     assert 'My reading list' in page.inner_text('#linksList')
     assert 'utm_source' not in page.inner_text('#linksList')
+    page.fill('#linkUrl','arXiv:2301.00001')
+    page.press('#linkUrl','Enter')
+    page.fill('#linkUrl','https://arxiv.org/pdf/2301.00001.pdf')
+    page.press('#linkUrl','Enter')
+    page.click('[data-shelf=PAPERS]')
+    assert page.locator('.reading-item').count()==1
+    assert page.get_attribute('.reading-item a.btn','href')=='https://arxiv.org/pdf/2301.00001'
+    page.click('[data-why]')
+    page.fill('#modalInput','Check section 3')
+    page.click('#modalOk')
+    page.click('[data-next=READING]')
+    page.click('[data-shelf=READING]')
+    page.fill('#linksFilter','section 3')
+    assert 'Check section 3' in page.inner_text('#linksList')
+    page.set_viewport_size({'width':375,'height':812})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(1600)
+        page.screenshot(path='/tmp/reading-mobile.png')
+    page.set_viewport_size({'width':1360,'height':900})
+    page.fill('#linksFilter','')
+    page.click('[data-shelf=ALL]')
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(600)
+        page.locator('.reading-library').evaluate('el=>el.scrollIntoView()')
+        page.screenshot(path='/tmp/reading-desktop.png')
+    page.click('[data-next=READ]')
+    page.click('[data-shelf=READ]')
+    assert 'Read again' in page.inner_text('#linksList')
     page.evaluate("""url=>{
         const inbox=db.notes.find(n=>n.title==='📥 Inbox');
         updateNote(inbox.id,{content:'## Captures\\n- [ ] [2026-12-14 09:12] '+url+'\\n'});
