@@ -169,7 +169,7 @@ const ResearchRadar=(()=>{
   function mount(root,stats){
     let edition='',briefOpen=!!window.openDailyBrief;
     window.openDailyBrief=false;
-    let data,tab='new',selected='',source='',limit=5,timer,request=0;
+    let data,tab='new',selected='',source='',timer,request=0;
     const schedules={0:'Manual only',6:'Every 6 hours',24:'Daily',168:'Weekly'};
     async function update(body){
       const seq=++request;
@@ -252,14 +252,17 @@ const ResearchRadar=(()=>{
       ${failures.length?`<p>Some sources failed. Open Following for details. Previous results are kept.</p>`:''}
       ${tab==='watch'?`<div class="radar-line radar-schedule"><label>Check sources <select data-no-fancy="1" data-interval>${options(schedules,data.interval)}</select></label>
       <small>${data.hasX?'X API available':'X and LinkedIn open manually'}</small></div>
-      ${data.watches.map(watchRow).join('')||'<p>Follow an interest, person or lab to start.</p>'}`:
+      ${data.watches.length?'<div id="radarRows"></div>':'<p>Follow an interest, person or lab to start.</p>'}`:
       !watches.size?'<p>Follow an interest, researcher or lab to discover papers, code, models and technical posts.</p>':
       `<div class="radar-line radar-filter">
         <select data-no-fancy="1" data-filter="watch" aria-label="Filter by watch">${options({'':'All watches',...Object.fromEntries(data.watches.map(w=>[w.id,w.name]))},selected)}</select>
         <select data-no-fancy="1" data-filter="source" aria-label="Filter by source">${options({'':'All sources',...data.names},source)}</select>
       </div>
-      ${filtered.slice(0,limit).map(result).join('')||`<p>${!hasAuto?'Open Following for profile links or enable automatic sources.':!data.checked?'Choose Check now to run your first search.':'No matches in this view.'}</p>`}
-      ${filtered.length>limit?`<button class="btn" data-r="more">Show more (${filtered.length-limit})</button>`:''}`}`;
+      ${filtered.length?'<div id="radarRows"></div>':`<p>${!hasAuto?'Open Following for profile links or enable automatic sources.':!data.checked?'Choose Check now to run your first search.':'No matches in this view.'}</p>`}
+`}`;
+      const host=root.querySelector('#radarRows');
+      if(tab==='watch') CompactLists.attach(host,'following',{data:data.watches,render:watchRow});
+      else CompactLists.attach(host,'discoveries',{data:filtered,render:result,key:[tab,selected,source],desktop:5});
     }
     root.onchange=event=>{
       const el=event.target;
@@ -268,14 +271,13 @@ const ResearchRadar=(()=>{
       if(el.hasAttribute('data-interval')) return update({action:'interval',hours:Number(el.value)}).catch(error);
       if(el.dataset.filter==='watch') selected=el.value;
       if(el.dataset.filter==='source') source=el.value;
-      limit=5;
       draw();
     };
     root.onclick=async event=>{
       const b=event.target.closest('button');
       if(!b) return;
       try{
-        if(b.dataset.tab){tab=b.dataset.tab;limit=5;return draw();}
+        if(b.dataset.tab){tab=b.dataset.tab;return draw();}
         const action=b.dataset.r;
         if(action==='brief'){
           edition='';
@@ -284,7 +286,6 @@ const ResearchRadar=(()=>{
           return;
         }
         if(action==='retry') return await update();
-        if(action==='more'){limit+=5;return draw();}
         if(action==='inbox') return stats.triage();
         if(action==='reading') return document.querySelector('#nav [data-route=links]').click();
         if(action==='followups') return stats.follow();

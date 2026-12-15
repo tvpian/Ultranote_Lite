@@ -1116,19 +1116,26 @@ def check_work_log(page,go,save):
     page.click('#workAdd')
     page.wait_for_selector('#workTimeline article:nth-of-type(2)')
     assert 'Digital Twin' in page.inner_text('#workTimeline')
+    page.click('#summaryOpen')
     page.click('#workGenerate')
-    page.wait_for_selector('#workReport details[open]')
+    page.wait_for_selector('#workReport summary')
     assert '2.3 mm' in page.inner_text('#workReport')
-    page.click('#workReport details details summary')
+    page.click('#workReport details summary')
     assert '11:25' in page.inner_text('#workReport')
-    page.click('#workReport details details summary')
+    page.click('#workReport details summary')
     page.click('#workReport .btn')
     page.wait_for_selector('#qcToast.show')
     page.click('[data-scope=weekly]')
     assert '2 entries' in page.inner_text('#workRange')
     page.click('#workGenerate')
-    page.wait_for_selector('#workReport details[open]')
+    page.wait_for_selector('#workReport summary')
     assert 'This week' in page.inner_text('#workReport')
+    page.click('#summaryClose')
+    log_height=page.locator('#dailyLog').evaluate('el=>el.offsetHeight')
+    page.click('#summaryOpen')
+    page.click('#workReport summary')
+    assert page.locator('#dailyLog').evaluate('el=>el.offsetHeight')==log_height
+    page.click('#summaryClose')
     if os.getenv('ULTRA_SHOTS'):
         page.wait_for_timeout(2150)
         page.locator('#dailyLog').screenshot(path='/tmp/work-wide.png')
@@ -1137,6 +1144,27 @@ def check_work_log(page,go,save):
     page.click('#dailyLogJump')
     page.wait_for_function("document.activeElement.id==='workTab'")
     assert page.locator('#dailyLog').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    phone_height=page.locator('#dailyLog').evaluate('el=>el.offsetHeight')
+    # Exercise the real report renderer with a long weekly result. Only modify
+    # the in-memory fixture, then restore the original report before saving.
+    page.evaluate("""()=>{
+      const weekly=db.workLog.reports.find(r=>r.scope==='weekly');
+      window.testItems=weekly.items;
+      weekly.items=Array.from({length:45},(_,i)=>({...weekly.items[0],text:'Experiment '+i+' · '+weekly.items[0].text}));
+      WorkLog.mount(todayKey());
+    }""")
+    page.click('#summaryOpen')
+    assert page.locator('#workSummary').evaluate('el=>el.scrollWidth<=el.clientWidth+1 && el.clientHeight<=innerHeight')
+    assert page.locator('#workSummary .wh-body').evaluate('el=>el.scrollHeight>el.clientHeight')
+    page.locator('#workReport summary').last.click()
+    assert page.is_visible('#workReport details:last-child p')
+    assert page.locator('#dailyLog').evaluate('el=>el.offsetHeight')==phone_height
+    page.click('#summaryClose')
+    page.evaluate("""()=>{
+      db.workLog.reports.find(r=>r.scope==='weekly').items=window.testItems;
+      delete window.testItems;
+      WorkLog.mount(todayKey());
+    }""")
     assert page.locator('#workForm [name=kind]').evaluate('el=>el.clientWidth>=140')
     if os.getenv('ULTRA_SHOTS'):
         page.set_viewport_size({'width':360,'height':1190})
@@ -1154,7 +1182,9 @@ def check_work_log(page,go,save):
     page.click('#workCancel')
     save()
     page.reload()
+    page.click('#summaryOpen')
     page.wait_for_selector('#workReport summary')
+    page.keyboard.press('Escape')
     assert page.evaluate('db.workLog.reports.length')==2
     page.click('#journalTab')
     assert page.input_value('#journalContent')=='Private journal phrase'
@@ -1263,6 +1293,148 @@ def check_compact(page,go,save):
     assert page.locator('#taskList > .row:visible').count()==5
     page.set_viewport_size({'width':1360,'height':900})
     print('Compact work logs, local Ask and project readers passed')
+
+
+def check_lists(page,go,save):
+    go('today')
+    page.evaluate("""()=>{
+      const now=nowISO(), day=todayKey(), daily=db.notes.find(n=>n.dateIndex===day&&n.type==='daily'&&!n.deletedAt);
+      const base={createdAt:now,updatedAt:now,tags:[],content:''};
+      if(!_peopleNotebookId()) db.notebooks.push({...base,id:'test-people',name:'People'});
+      vaultSelected.clear();
+      window._vaultStatusFilter='';
+      Object.assign(_peopleFilters,{q:'',role:'',topic:'',starOnly:false,metOnly:false,followOnly:false});
+      for(let i=1;i<=16;i++){
+        const row={...base,title:'Compact study '+i};
+        db.notes.push({...row,type:'idea',id:'idea'+i,tags:['paper']},
+          {...row,type:'page',id:'person'+i,notebookId:_peopleNotebookId(),content:'Role: Scientist'},
+          {...row,type:'daily',id:'old'+i,dateIndex:'2015-01-'+String(i).padStart(2,'0'),journal:'Day '+i+' entry'});
+        db.tasks.push({...row,id:'task'+i,noteId:daily.id,priority:'medium',status:'TODO'});
+        db.links.push({...row,id:'read'+i,url:'https://example.org/compact/'+i});
+        db.monthly.push({...row,title:'Monthly check '+i,id:'habit'+i,month:day.slice(0,7),days:[0,1,2,3,4,5,6]});
+        db.notebooks.push({...row,id:'book'+i,name:row.title});
+      }
+      window._tasksCollapsed=window._recurringCollapsed=false;
+      currentNotebookId=null;
+      document.getElementById('q').value='';
+      render();
+    }""")
+    def visit(route):
+        page.evaluate("name=>{route=name;render()}",route)
+    def fits(name):
+        page.wait_for_timeout(120)
+        width=page.evaluate("()=>[innerWidth,document.documentElement.scrollWidth,content.clientWidth,content.scrollWidth]")
+        assert width[1]<=width[0]+1 and width[3]<=width[2]+1,(name,width)
+        if os.getenv('ULTRA_SHOTS'):
+            page.screenshot(path='/tmp/lists-'+name+'.png')
+    def bar(name):
+        return page.locator('.compact-controls[aria-label="'+name+'"]:visible')
+    page.set_viewport_size({'width':360,'height':740})
+    page.wait_for_timeout(400)
+    fits('today')
+    assert page.locator('#taskList input[data-id]:visible').count()==4
+    page.fill('#taskTitle','Newly added study')
+    page.click('#taskAddBtn')
+    assert page.locator('#taskList .row:visible').filter(has_text='Newly added study').count()
+    page.locator('#taskList .row:visible').filter(has_text='Newly added study').locator('[data-id]').first.check()
+    assert page.evaluate("db.tasks.find(t=>t.title==='Newly added study').status==='DONE'")
+    page.fill('#workForm textarea','Keep this draft')
+    page.click('#summaryOpen')
+    assert page.is_visible('#workSummary[open]')
+    page.click('#summaryClose')
+    assert page.input_value('#workForm textarea')=='Keep this draft'
+    page.fill('#workForm textarea','')
+    visit('ideas')
+    fits('ideas')
+    assert page.locator('#ideaList .card:visible').count()==5
+    bar('ideas').locator('[data-next]').click()
+    assert bar('ideas').inner_text().startswith('6–10')
+    bar('ideas').locator('[data-all]').click()
+    assert page.locator('#ideaList .card:visible').count()>10
+    assert page.locator('#ideaList').evaluate('el=>el.scrollHeight>el.clientHeight')
+    bar('ideas').locator('input').fill('compact study 15')
+    assert page.locator('#ideaList .card:visible').count()==1
+    bar('ideas').locator('[data-all]').click()
+    assert bar('ideas').inner_text().startswith('6–10')
+    page.click('#menuToggle')
+    page.uncheck('[data-mirror="#compactLists"]')
+    assert page.locator('#ideaList .card:visible').count()>10
+    assert not bar('ideas').count()
+    page.check('[data-mirror="#compactLists"]')
+    page.click("#nav [data-route=library]")
+    assert not page.is_visible('#clearPicked')
+    page.click('#content .compact-tools')
+    page.click('#clearPicked')
+    page.select_option('#libraryTag','')
+    page.fill('#libraryQuery','Compact study')
+    page.click('#content .compact-tools')
+    fits('library')
+    page.locator('#sources input').first.check()
+    bar('library sources').locator('[data-next]').click()
+    page.locator('#sources input').first.check()
+    assert page.inner_text('#picked')=='2 selected'
+    bar('library sources').locator('[data-prev]').click()
+    assert page.locator('#sources input').first.is_checked()
+    page.fill('#libraryQuery','Compact study 16')
+    assert not bar('library sources').count()
+    page.fill('#libraryQuery','')
+    visit('vault')
+    page.fill('#vaultFilter','Compact study')
+    fits('vault')
+    page.locator('.vault-grid [data-choose]:visible').first.check()
+    page.locator('#content .compact-controls:visible [data-next]').first.click()
+    page.locator('.vault-grid [data-choose]:visible').first.check()
+    assert '2/6' in page.inner_text('#vaultAsk')
+    page.fill('#vaultFilter','')
+    visit('journal')
+    fits('journal')
+    bar('journal entries').locator('[data-next]').click()
+    page.fill('#jhSearch','Day 12 entry')
+    assert not bar('journal entries').count()
+    page.click('#jhList .jh-toggle')
+    assert 'Day 12 entry' in page.inner_text('#jhList')
+    visit('planner')
+    page.click('[data-mode=Timeline]')
+    page.click('[data-time=""]')
+    fits('timeline')
+    assert page.locator('#planBody .work-task:visible').count()==3
+    bar('timeline').locator('[data-next]').click()
+    page.click('[data-mode=Board]')
+    fits('board')
+    assert page.locator('[data-lane=TODO] .work-task:visible').count()==3
+    page.click('[data-lane=TODO] [data-next]')
+    page.locator('[data-lane=TODO] [data-move]:visible').first.select_option('DONE')
+    for name in ['people','notebooks','monthly','links','review','ask','lab','map','research']:
+        visit(name)
+        fits(name)
+        if name=='people':
+            page.select_option('#pplView','role')
+            assert page.locator('.people-grid .person:visible').count()==3
+            bar('people').locator('[data-next]').click()
+            page.fill('#pplSearch','Compact study 14')
+            assert page.locator('.person:visible').count()==1
+        if name=='monthly':
+            bar('monthly tasks').locator('[data-next]').click()
+            page.click('#monthlyViewGrid')
+            assert page.locator('.monthly-task-item:visible').count()==4
+        if name=='links':
+            assert bar('reading entries').count()==1
+            page.evaluate("Ask.openSource({id:'links:read15'})")
+            assert page.is_visible('[data-reading=read15]')
+    page.set_viewport_size({'width':320,'height':680})
+    for name in ['today','planner','monthly','people','journal','library','notebooks','vault','links','review','research','lab','ask','ideas','map']:
+        visit(name)
+        fits(name+'-320')
+    page.set_viewport_size({'width':1360,'height':900})
+    page.wait_for_timeout(400)
+    visit('ideas')
+    assert page.locator('#ideaList .card:visible').count()==8
+    visit('today')
+    assert page.locator('.today-grid').evaluate("""grid=>{
+      const [tasks,quick,log]=[...grid.children].map(el=>el.getBoundingClientRect());
+      return Math.abs(tasks.height-quick.height)<2 && log.width>tasks.width+quick.width;
+    }""")
+    print('Compact lists passed')
 
 
 def exercise(browser, url):
@@ -1397,6 +1569,7 @@ def exercise(browser, url):
     check_insights(page,go,save)
     check_work_log(page,go,save)
     check_compact(page,go,save)
+    check_lists(page,go,save)
     assert not errors, errors
     print('Workspace passed')
     context.close()

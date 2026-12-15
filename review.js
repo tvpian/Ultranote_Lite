@@ -1,6 +1,6 @@
 // Calendar keys use local dates. Monthly habit keys already represent civil days.
 const Review=(()=>{
-  let tab='overview',days=7,queue='pending',query='',priority='',limit=25,point='';
+  let tab='overview',days=7,queue='pending',query='',priority='',point='';
   const key=value=>{
     if(!value) return '';
     if(typeof value==='string'&&/^\d{4}-\d\d-\d\d$/.test(value)) return value;
@@ -108,18 +108,19 @@ const Review=(()=>{
         <div class="work-row"><input type="search" id="rvSearch" placeholder="Find a task or project" aria-label="Search tasks" value="${e(query)}">
         <select id="rvPriority" data-no-fancy aria-label="Task priority"><option value="">Any priority</option>
         ${Object.keys(priorityRank).map(k=>`<option value="${k}" ${priority===k?'selected':''}>${k} · ${pending.filter(t=>(t.priority||'medium')===k).length} pending</option>`).join('')}</select></div>
-        <div id="rvTasks"></div></section>`;
+        <small id="rvMatches"></small><div id="rvTasks"></div></section>`;
     }
     function taskList(){
       const rows=groups[queue][1].filter(t=>(!priority||priority===(t.priority||'medium'))&&
         [t.title,t.description,projectName.get(t.projectId),...(t.tags||[])].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
-      document.getElementById('rvTasks').innerHTML=`<small>${rows.length} matching</small>`+rows.slice(0,limit).map(t=>{
+      get('rvMatches').textContent=rows.length+' matching';
+      CompactLists.attach(get('rvTasks'),'review tasks',{key:[queue,priority,query],data:rows,render:t=>{
         const id=e(t.id);
         const source=projectName.has(t.projectId)?`data-open-project="${e(t.projectId)}"`:noteById.has(t.noteId)?`data-open="${e(t.noteId)}"`:'';
         return listButton(t,`<div class="rv-buttons">${taskButton(t)}${source?`<button class="btn" ${source}>Source</button>`:''}
           ${t.status==='TODO'?`<button class="btn" data-tomorrow="${id}">Tomorrow</button><button class="btn acc" data-done="${id}">Done</button>`:
           `<button class="btn" data-restore="${id}">Reopen</button>`}</div>`);
-      }).join('')+(rows.length>limit?'<button class="btn" id="rvMore">Show more</button>':'');
+      }});
     }
     function researchPanel(){
       const links=(db.links||[]).filter(x=>!x.deletedAt);
@@ -158,6 +159,7 @@ const Review=(()=>{
       const day=counts.find(c=>c.k===point);
       get('rvDay').innerHTML=day?`<h3>${short(day.k)}</h3>`+(day.tasks.map(t=>listButton(t,taskButton(t))).join('')+
         day.habits.map(h=>`<p>Habit · ${e(h.title)}</p>`).join('')||'<small>No completions</small>'):'';
+      CompactLists.attach(get('rvDay'),'completions',{items:':scope > .rv-line, :scope > p',inside:true,key:point});
       root.querySelectorAll('[data-day]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.day===point)));
     }
     if(tab==='overview'){
@@ -166,8 +168,8 @@ const Review=(()=>{
     }
     if(tab==='tasks'){
       taskList();
-      get('rvSearch').oninput=ev=>{query=ev.target.value;limit=25;taskList();};
-      get('rvPriority').onchange=ev=>{priority=ev.target.value;limit=25;taskList();};
+      get('rvSearch').oninput=ev=>{query=ev.target.value;taskList();};
+      get('rvPriority').onchange=ev=>{priority=ev.target.value;taskList();};
     }
     if(tab==='research') lab(get('rvLab'));
     get('rvNote').onclick=()=>{
@@ -185,8 +187,7 @@ const Review=(()=>{
       if(!b||!root.isConnected||b.onclick) return;
       const d=b.dataset;
       if(d.rvTab){tab=d.rvTab;return renderReview();}
-      if(d.queue){tab='tasks';queue=d.queue;priority=query='';limit=25;return renderReview();}
-      if(b.id==='rvMore'){limit+=25;return taskList();}
+      if(d.queue){tab='tasks';queue=d.queue;priority=query='';return renderReview();}
       if(d.day){point=point===d.day?'':d.day;return dayPanel();}
       if(d.viewTask) return openTaskModal(d.viewTask);
       if(d.open) return openNote(d.open);

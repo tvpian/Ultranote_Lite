@@ -89,6 +89,7 @@ const ResearchLab=(()=>{
         <button class="btn" data-a="gap">Check gaps</button><button class="btn" data-a="compare">Compare with AI</button>
         <button class="btn" data-a="export">Export Markdown</button></div>`:''}
       <div role="status" id="labStatus"></div><div id="labList"></div>`;
+    if(paper) CompactLists.actions($('#labCompare'),'Compare & export');
     $('#labQuery').oninput=ev=>{query=ev.target.value;list();};
     $('#labStage').onchange=ev=>{stage=ev.target.value;list();};
     root.onclick=click;
@@ -105,6 +106,7 @@ const ResearchLab=(()=>{
     if(paper) $('#labCompare strong').textContent=selected.size+' selected';
     $('#labList').innerHTML=(!rows.length?`<div class="work-task">${archive?'Archive is empty.':query||stage?'No matching records.':paper?'Import Library papers or saved Reading links to start your matrix.':(tab==='experiment'?'Create an ':'Create a ')+kinds[tab].noun+' to get started.'}</div>`:'')+
       (paper&&selected.size?matrix([...selected].map(byId)):'')+rows.map(card).join('');
+    CompactLists.attach($('#labList'),'lab records',{items:':scope > article[data-record]',key:[tab,query,stage,archive],inside:true});
   }
   function matrix(rows){
     const fields=['method','dataset','metrics','findings','limits','evidence'];

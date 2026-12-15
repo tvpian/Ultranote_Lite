@@ -198,6 +198,8 @@ const Notebooks=(()=>{
         }).join('')}</div>`:''}
         ${visible.length||hits.length?'':`<div class="book-empty"><h3>${q||pins?'No matches':'Create your first notebook'}</h3>
           ${q||pins?'<button class="btn" data-reset>Clear filters</button>':'<p>Start with a blank notebook or a research question, a paper review and an experiment log.</p><button class="btn" data-create>Choose a starting point</button>'}</div>`}`;
+      CompactLists.attach(results.querySelector('.book-grid'),'notebooks',{key:[q,pins]});
+      CompactLists.attach(results.querySelector('.book-hits'),'matching pages',{key:[q,pins],mobile:5});
     }
     root.querySelector('#newNotebook').onclick=()=>edit();
     search.oninput=()=>{query=search.value;draw();};
@@ -351,6 +353,7 @@ const Notebooks=(()=>{
         </section></div>
       </div></div>`;
     const root=document.getElementById('bookOverview'),get=id=>root.querySelector('#'+id);
+    CompactLists.attach(get('bookTaskPanel'),'notebook tasks',{items:'.book-task',inside:true,key:book.id,search:true});
     const askBtn=get('bookAsk');
     function drawSources(){
       get('linkedSources').innerHTML=[...linked].map(id=>catalog.get(id)).filter(Boolean).map(s=>
@@ -359,6 +362,7 @@ const Notebooks=(()=>{
           <button class="book-page" data-source="${e(s.id)}"><strong>${e(s.title)}</strong><small>${s.type}</small></button>
           <button class="btn" title="Unlink source" aria-label="Unlink ${e(s.title)}" data-unlink="${e(s.id)}">×</button>
         </div>`).join('')||'<p>Link a paper, a Reading entry, a Lab record or a note to use with your pages.</p>';
+      CompactLists.attach(get('linkedSources'),'linked sources',{items:'.book-entry',key:book.id,search:true});
       selection();
     }
     function changeSources(){
@@ -397,6 +401,7 @@ const Notebooks=(()=>{
           </button><button class="btn" data-pin-page="${e(p.id)}" aria-pressed="${!!p.pinned}">${p.pinned?'Unpin':'Pin'}</button>
         </div>`;
       }).join('')||`<p>${pages.length?'No matching pages.':'Create a page above to start writing.'}</p>`;
+      CompactLists.attach(get('bookPages'),'notebook pages',{items:'.book-entry',key:[book.id,q,tag,order],mobile:5,desktop:8});
       selection();
     }
     get('bookFind').oninput=get('bookTags').onchange=get('bookOrder').onchange=draw;

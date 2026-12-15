@@ -134,13 +134,19 @@ Incomplete tasks roll over automatically when you cross midnight (toggleable). P
 
 On a phone, [sign-in](docs/screenshots/mobile-sign-in.png) uses a blue mountain scene on first visit. Once the browser has a saved theme, sign-in follows the device’s cached palette and scenery preference.
 
+### Compact lists
+
+Long lists start with a few items on phones. Use **‹** and **›** to page through them, or **View all** to scroll the whole list in place. **Compact** returns to the previous page. Searches cover the full list. Selections in Library, Vault, Notebooks and Research Lab carry across pages.
+
+On phones, **Source actions** in Library and **Compare & export** in Research Lab open the extra tools. To turn off list paging on this device, uncheck **Compact lists** under **☰ → Settings** on phones or **Tools** on desktop. The dedicated work history and project readers stay available.
+
 ### Daily log and local work summaries
 
 Open **Today → Daily log**, below the scratchpad. On a phone, tap **Daily log ↓** near the top of Today to jump there.
 
 1. In **Work Log**, choose a project if relevant. Pick **Development**, **Experiment**, **Blocker**, **Discovery**, **Decision** or **Result**. Write one specific observation, such as “Calibration error dropped from 8.2 mm to 2.3 mm after updating the camera extrinsics.”
 2. Check the time and press **Add entry** or `Ctrl/Cmd+S` in the work form. The entry belongs to the date shown on Today. **Edit** lets you correct or delete it. Drafts survive switching between the two panels in the current session. Save before refreshing.
-3. Under **Work summary**, select **Daily** for the displayed date or **Weekly** for its Monday–Sunday week. Review the dates and entry count, then select **Generate**. You can continue using the journal while the local model works.
+3. Tap **Work summary** in the Daily log header. Select **Daily** for the displayed date or **Weekly** for its Monday–Sunday week. Review the dates and entry count, then select **Generate**. Close the sheet to continue using the journal while the local model works. Open it again to see the report.
 4. Expand a result to check its source entries. Use **Copy summary** for your stand-up or weekly report. Review the text before sharing. AI summaries can contain errors.
 5. Switch to **Personal Journal** for reflections, mood and timestamps. Existing journal entries stay in place.
 
@@ -154,7 +160,7 @@ Open **Today → Daily log**, below the scratchpad. On a phone, tap **Daily log 
 
 Work Log saves without an AI model. Summaries use the [local server model configured for research briefings](#daily-research-briefing), in order of preference LM Studio, llama.cpp, then Ollama. Only work entries for the selected period are used, including their timestamps, project names and types. Personal journal text, moods, daily notes and scratchpad content are excluded. There is no cloud fallback.
 
-The server saves each successful report with the work log. Return to the same date or week and select **View summary**. Regenerating replaces a report only after success. Adding, editing or deleting an entry clears the affected day and week reports. Long periods are processed in batches and may take several local model calls.
+The server saves each successful report with the work log. Return to the date, open **Work summary** and select **Daily** or **Weekly** to read it again. Regenerating replaces a report only after success. Adding, editing or deleting an entry clears the affected day and week reports. Long periods are processed in batches and may take several local model calls.
 
 [Desktop example](docs/screenshots/work-log.png) · [Phone example](docs/screenshots/work-log-phone.png) · Both use sample entries and a simulated model.
 

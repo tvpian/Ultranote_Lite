@@ -43,7 +43,7 @@ const WorkLog=(()=>{
     if(!drafts.has(day)) drafts.set(day,{scope:'daily',projectId:'',kind:kinds[0],text:'',time:'',id:newId()});
     const draft=drafts.get(day);
     work.innerHTML=`
-      <form id="workForm">
+      <div class="wl-compose"><form id="workForm">
         <fieldset>
           <div class="wl-fields">
             <select name="project" aria-label="Work project" data-no-fancy="1"><option value="">No project</option></select>
@@ -58,10 +58,13 @@ const WorkLog=(()=>{
           </div>
         </fieldset>
       </form>
-      <div role="alert" id="workError"></div>
+      <div role="alert" id="workError"></div></div>
       <div id="workTimeline"></div>
-      <div id="workSummary">
-        <div class="wl-row"><strong>Work summary</strong><span class="wl-local">Local AI · All projects</span></div>
+      <dialog id="workSummary" aria-labelledby="summaryTitle">
+        <div class="wh-head"><div><strong id="summaryTitle">Work summary</strong>
+          <div class="wl-local">Local AI · All projects</div></div>
+          <button class="btn" id="summaryClose" type="button" autofocus>Close</button></div>
+        <div class="wh-body">
         <div class="wl-generate">
         <div class="wl-row wl-switch" role="group" aria-label="Summary period">
           <button type="button" data-scope="daily">Daily</button>
@@ -71,8 +74,15 @@ const WorkLog=(()=>{
         </div>
         <span id="workRange"></span>
         <div role="status" id="workStatus"></div>
-        <div id="workReport"></div>
-      </div>`;
+        <div id="workReport"></div></div>
+      </dialog>`;
+    const sheet=find('#workSummary'),launcher=find('#summaryOpen');
+    launcher.onclick=()=>{
+      sheet.showModal();
+      draw();
+      sheet.querySelector('.wh-body').scrollTop=0;
+    };
+    find('#summaryClose').onclick=()=>sheet.close();
     const form=find('#workForm');
     const {entry,project,kind,time}=form.elements;
     for(const p of db.projects||[]) if(!p.deletedAt&&!p.archivedAt) project.add(new Option(p.name,p.id));
@@ -82,7 +92,7 @@ const WorkLog=(()=>{
     const now=()=>new Date().toTimeString().slice(0,5);
     function switchTab(showPersonal){
       personal=showPersonal;
-      work.hidden=personal;
+      work.hidden=launcher.hidden=personal;
       journal.hidden=!personal;
       find('#workTab').setAttribute('aria-pressed',String(!personal));
       find('#journalTab').setAttribute('aria-pressed',String(personal));
@@ -170,12 +180,7 @@ const WorkLog=(()=>{
       if(!report) return;
       const byId=new Map(rows.map(r=>[r.id,r]));
       const copy=[title(report)];
-      const details=document.createElement('details');
-      details.open=draft.open===report.createdAt;
-      details.innerHTML='<summary>View summary</summary>';
-      details.ontoggle=()=>{
-        if(details.isConnected) draft.open=details.open?report.createdAt:null;
-      };
+      const details=document.createElement('div');
       for(const [section,label] of Object.entries(sections)){
         const items=report.items.filter(item=>item.section===section);
         if(!items.length) continue;
@@ -202,7 +207,10 @@ const WorkLog=(()=>{
       footer.innerHTML='<small>'+esc(report.provider)+' · '+esc(report.model)+'</small><button class="btn">Copy summary</button>';
       footer.querySelector('button').onclick=async()=>{
         const text=copy.join('\n');
-        if(await copyTextToClipboard(text)) return showQuickToast('Summary copied');
+        if(await copyTextToClipboard(text)){
+          status.textContent='Summary copied';
+          return showQuickToast('Summary copied');
+        }
         let field=details.querySelector('textarea');
         if(!field){
           field=document.createElement('textarea');
@@ -214,8 +222,7 @@ const WorkLog=(()=>{
         field.focus();
         field.select();
       };
-      details.append(footer);
-      output.append(details);
+      output.append(footer,details);
     }
     function draw(){
       if(!active()) return;
@@ -225,14 +232,16 @@ const WorkLog=(()=>{
       const daily=rows.filter(r=>r.day===day).sort((a,b)=>b.time.localeCompare(a.time)||b.createdAt.localeCompare(a.createdAt));
       WorkHistory.timeline(find('#workTimeline'),daily,day,draft,edit);
       const report=db.workLog?.reports.find(r=>r.scope===range.scope&&r.start===range.start);
+      launcher.textContent=generating?'Generating…':'Work summary';
+      launcher.toggleAttribute('data-ready',!!report);
       const dates=draft.scope==='daily'?dateLabel(day):dateLabel(range.start)+' – '+dateLabel(range.end);
       find('#workRange').textContent=dates+' · '+rows.length+(rows.length===1?' entry':' entries');
       work.querySelectorAll('[data-scope]').forEach(b=>b.setAttribute('aria-pressed',String(draft.scope===b.dataset.scope)));
       generate.disabled=!rows.length||!!generating;
       generate.textContent=generating?'Generating…':report?'Regenerate':'Generate';
       generate.setAttribute('aria-label',generate.textContent+' '+draft.scope+' work summary');
-      status.textContent=generating?'Generating '+title(generating).toLowerCase()+' on your server…':draft.summaryError||'';
-      reportView(report,rows);
+      status.textContent=generating?'Generating '+title(generating).toLowerCase()+' on your server…':draft.summaryError||(!rows.length?'Log work in this period to generate a summary.':'');
+      if(sheet.open) reportView(report,rows);
     }
     work.querySelectorAll('[data-scope]').forEach(button=>button.onclick=()=>{
       draft.scope=button.dataset.scope;
@@ -247,8 +256,6 @@ const WorkLog=(()=>{
       draw();
       try{
         await post('/summary',{day,scope});
-        const report=db.workLog.reports.find(r=>r.scope===scope&&r.start===generating.start);
-        if(report) draft.open=report.createdAt;
       }catch(err){draft.summaryError=message(err);}
       finally{generating=null;refresh?.();}
     };

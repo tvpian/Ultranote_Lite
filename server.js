@@ -1236,7 +1236,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/work-log.js', '/work-history.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);

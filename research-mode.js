@@ -1302,6 +1302,9 @@ Things outside UltraNote that compound. Adopt one at a time.
       </div>`;
 
     // Top-level buttons
+    content.querySelectorAll('.triage-list').forEach((list,i)=>{
+      CompactLists.attach(list,i?'archived items':'research items',{items:':scope > .triage-row',search:true});
+    });
     content.querySelector('[data-act="back"]').onclick = () => {
       researchView = 'dashboard';
       renderDashboard();
@@ -1567,6 +1570,9 @@ Things outside UltraNote that compound. Adopt one at a time.
           : `<div class="triage-empty">${cfg.empty}</div>`}
       </div>`;
 
+    content.querySelectorAll('.triage-list').forEach((list,i)=>{
+      CompactLists.attach(list,i?'archived items':'research items',{items:':scope > .triage-row',search:true});
+    });
     content.querySelector('[data-act="back"]').onclick = () => {
       researchView = 'dashboard';
       renderDashboard();

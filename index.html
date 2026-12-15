@@ -82,6 +82,7 @@
         <div class="tools-panel">
           <button class="btn" id="desktopCapture">Quick capture · Alt+N</button>
           <label><input id="autoReload" type="checkbox"> Auto-sync</label>
+          <label><input id="compactLists" type="checkbox" checked> Compact lists</label>
           <label><input id="dailyRollover" type="checkbox"> Daily rollover (legacy)</label>
           <button class="btn" id="importBackup">Import backup</button>
           <input id="importFile" type="file" accept="application/json" class="hidden" />
@@ -135,6 +136,9 @@
         <div class="muted" style="margin-top:12px;">Settings</div>
         <label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:6px;">
           <input type="checkbox" data-mirror="#dailyRollover"> Daily rollover (legacy)
+        </label>
+        <label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+          <input type="checkbox" data-mirror="#compactLists"> Compact lists
         </label>
         <label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:4px;">
           <input type="checkbox" data-mirror="#autoReload"> Auto-sync
@@ -284,6 +288,7 @@
     <script src="insights.js"></script>
     <script src="work-log.js"></script>
     <script src="work-history.js"></script>
+    <script src="compact-lists.js"></script>
     <script src="app.js"></script>
     <script src="planner.js"></script>
     <script src="review.js"></script>

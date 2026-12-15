@@ -24,6 +24,7 @@ const Ask=(()=>{
       _navPush();route='links';render();
       const target=[...content.querySelectorAll('[data-reading]')].find(n=>n.dataset.reading===id);
       if(!target) return showQuickToast('Reload to see this reading entry.');
+      CompactLists.reveal(target);
       target.scrollIntoView({block:'center'});target.classList.add('ask-target');
       return;
     }
@@ -83,6 +84,7 @@ const Ask=(()=>{
         <input aria-label="Select ${e(x.title)}" type="checkbox" value="${i}" ${i<6?'checked':''}>
         <details><summary><span>${e(label(x))}</span> ${e(x.title)}</summary><pre>${e(x.text)}</pre></details>
         <button class="btn" data-source-index="${i}">Open</button></article>`).join('');
+      CompactLists.attach(get('excerpts'),'sources',{items:'.ask-row',key:list.map(x=>x.id),mobile:4});
       update();
     }
     function reset(){

@@ -81,23 +81,23 @@ const Library = (() => {
       <div class="work-row"><strong id="picked"></strong><button class="btn" id="clearPicked">Clear</button>
       <button class="btn" id="bib">Export BibTeX</button><button class="btn" id="comparePapers">Compare papers</button><button class="btn" id="synthesis">Create synthesis</button>
       <button class="btn" id="askLocal">Ask UltraNote</button></div>
-      <p id="libraryStatus" role="status"></p><div id="sources"></div><button class="btn" id="more">Show more</button></section>`;
+      <p id="libraryStatus" role="status"></p><div id="sources"></div></section>`;
     const get=id=>document.getElementById(id);
+    CompactLists.actions(get('picked').parentElement,'Source actions');
     const chosen=()=>notes.filter(n=>picked.has(n.id));
     const status=msg=>{if(get('libraryStatus')) get('libraryStatus').textContent=msg;};
     const count=()=>get('picked').textContent=picked.size+' selected';
-    let limit=40, matches=[];
+    let matches=[];
     function show() {
       count();
       const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
       matches=index.filter(x=>(!papersOnly||x.isPaper)&&(!tag||x.tags.includes(tag))&&terms.every(t=>x.text.includes(t))).map(x=>x.n);
       status(matches.length ? matches.length+' sources' : 'No matches. Try All notes or import a PDF.');
-      get('more').hidden=matches.length<=limit;
-      get('sources').innerHTML=matches.slice(0,limit).map(n=>`<article class="work-task" data-source="${e(n.id)}">
+      CompactLists.attach(get('sources'),'library sources',{key:[query,papersOnly,tag],data:matches,render:n=>`<article class="work-task" data-source="${e(n.id)}">
         <div class="work-row"><input type="checkbox" aria-label="Select ${e(n.title)}" ${picked.has(n.id)?'checked':''}>
         <button data-read>${e(n.title || 'Untitled')}</button><button class="btn" data-cite>Citation</button>
         ${pdfs(n).map((a,i)=>`<button class="btn" data-pdf="${i}">Annotate · ${e(a.name)}</button>`).join('')}</div>
-        <small>${e(citation(n))} · ${e(tags(n).map(t=>'#'+t).join(' '))}</small></article>`).join('');
+        <small>${e(citation(n))} · ${e(tags(n).map(t=>'#'+t).join(' '))}</small></article>`});
     }
     get('sources').onclick=ev=>{
       const row=ev.target.closest('[data-source]');
@@ -108,8 +108,7 @@ const Library = (() => {
       if (el.hasAttribute('data-cite')) metadata(n);
       if (el.hasAttribute('data-pdf')) annotate(n,pdfs(n)[Number(el.dataset.pdf)]);
     };
-    get('more').onclick=()=>{limit+=40;show();};
-    get('libraryQuery').oninput=ev=>{query=ev.target.value;limit=40;show();};
+    get('libraryQuery').oninput=ev=>{query=ev.target.value;show();};
     get('libraryKind').onchange=ev=>{papersOnly=ev.target.value==='papers';show();};
     get('libraryTag').onchange=ev=>{tag=ev.target.value;show();};
     get('clearPicked').onclick=()=>{picked.clear();show();};

@@ -3868,8 +3868,8 @@ function renderToday(){
         <span id="dailySaveStatus" class="muted" style="font-size:11px;"></span>
       </div>
     </div>
-    <div class="grid-2">
-      <div class="card">
+    <div class="grid-2 today-grid">
+      <div class="card today-tasks">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <strong>${key===todayKey()?"Today's Tasks":"Tasks"}</strong>
           <div class="row" style="gap:6px;">
@@ -3897,7 +3897,7 @@ function renderToday(){
         <div id="projectTaskList" class="list" style="margin-top:8px;display:none;"></div>
         <div id="backlogList" class="list" style="margin-top:8px;display:none;border-top:1px solid var(--border);padding-top:8px;"></div>
       </div>
-      <div class="card">
+      <div class="card today-capture">
         <div class="insight-quick"><span class="muted">Quick Capture</span>
           ${key===todayKey()?'<button class="btn" id="todayInsight">+ Insight</button><button class="btn" id="todayQuote">Quote</button>':''}</div>
         <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px;">
@@ -3906,15 +3906,19 @@ function renderToday(){
         </div>
         <div class="muted" style="margin-top:12px;">Scratchpad</div>
         <textarea id="scratch" placeholder="Temporary notes..."></textarea>
-        <hr style='margin:14px 0;border-color:var(--btn-border);'/>
+      </div>
+      <div class="card today-log">
         <section id="dailyLog" aria-label="Daily log">
           <div class="wl-row wl-heading">
             <strong>Daily log</strong>
             <time datetime="${key}">${new Date(key+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</time>
           </div>
+          <div class="wl-navigation">
           <div class="wl-switch" role="group" aria-label="Daily log view">
             <button type="button" id="workTab" aria-controls="workLog">Work Log</button>
             <button type="button" id="journalTab" aria-controls="personalJournal">Personal Journal</button>
+          </div>
+          <button type="button" class="btn" id="summaryOpen" aria-haspopup="dialog" aria-controls="workSummary">Work summary</button>
           </div>
           <div id="workLog"></div>
           <div id="personalJournal" hidden>
@@ -4185,12 +4189,12 @@ function renderToday(){
         // Store the date as YYYY-MM-DD string to avoid timezone issues
         dueVal = dueInput.value;
       }
-      createTask({title: titleVal, noteId: daily.id, priority: $("#taskPriority").value, due: dueVal});
+      const added=createTask({title: titleVal, noteId: daily.id, priority: $("#taskPriority").value, due: dueVal});
       taskInput.value = '';
       if(dueInput) dueInput.value = '';
       // Make sure the user actually sees the row they just added.
       window._tasksCollapsed = false;
-      drawTasks();
+      drawTasks(added.id);
     };
     taskInput.addEventListener('keydown', e=>{
       const key = e.key || e.keyCode;
@@ -4221,14 +4225,24 @@ function renderToday(){
         // Store the date as YYYY-MM-DD string to avoid timezone issues
         dueVal = dueInput.value;
       }
-      createTask({title, noteId: daily.id, priority: $("#taskPriority").value, due: dueVal});
+      const added=createTask({title, noteId: daily.id, priority: $("#taskPriority").value, due: dueVal});
       if(taskInput) taskInput.value='';
       if(dueInput) dueInput.value='';
       window._tasksCollapsed = false;
-      drawTasks();
+      drawTasks(added.id);
     };
   }
-  const handleQuickCapture = ()=>{ if(!quickCapture) return; const text = quickCapture.value.trim(); if(!text) return; if(text.startsWith('!')){ createTask({title:text.slice(1), noteId:daily.id, priority:'high'}); } else if(text.includes('#')) { const tags = extractTags(text); createNote({title:text, type:'idea', tags}); } else { createTask({title:text, noteId:daily.id, priority:'medium'}); } quickCapture.value=''; window._tasksCollapsed = false; drawTasks(); };
+  const handleQuickCapture = ()=>{
+    const text=quickCapture?.value.trim();
+    if(!text) return;
+    let added;
+    if(text.startsWith('!')) added=createTask({title:text.slice(1), noteId:daily.id, priority:'high'});
+    else if(text.includes('#')) createNote({title:text, type:'idea', tags:extractTags(text)});
+    else added=createTask({title:text, noteId:daily.id, priority:'medium'});
+    quickCapture.value='';
+    window._tasksCollapsed=false;
+    drawTasks(added?.id);
+  };
   for(const kind of ['Insight','Quote']){
     const button=document.getElementById('today'+kind);
     if(button) button.onclick=()=>Insights.open({kind,day:key,text:quickCapture.value,onSaved:()=>{quickCapture.value='';}});
@@ -4255,7 +4269,7 @@ function renderToday(){
   $("#captureBtn")?.addEventListener('click', handleQuickCapture);
   $("#showProjectTasks").onclick = ()=>{ const list = $("#projectTaskList"); const isVisible = list.style.display !== 'none'; list.style.display = isVisible? 'none':'block'; drawProjectTasks(); };
   $("#toggleBacklog").onclick = ()=>{ const bl = $("#backlogList"); bl.style.display = bl.style.display==='none'? 'block':'none'; drawBacklog(); };
-  function drawTasks(){
+  function drawTasks(addedId){
     const list = $("#taskList"); if(!list) return;
     const todayStr = todayKey();
     // TRIAL (Option 2): hide previously-materialized recurring duplicates
@@ -4342,6 +4356,15 @@ function renderToday(){
       btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
     });
     // bind handlers
+    const pageOptions={items:':scope > .row',inside:true,mobile:4,desktop:5,key,search:true};
+    CompactLists.attach(list.querySelector('#recurringHeader')?.parentElement,'recurring tasks',pageOptions);
+    CompactLists.attach(list.querySelector('#tasksHeader')?.parentElement,'daily tasks',pageOptions);
+    if(addedId) {
+      const added=[...list.querySelectorAll('input[data-id]')].find(el=>el.dataset.id===addedId);
+      CompactLists.reveal(added);
+      const panel=list.closest('.today-tasks');
+      if(added && panel.scrollHeight>panel.clientHeight) added.scrollIntoView({block:'nearest'});
+    }
     list.querySelector('#recurringHeader')?.addEventListener('click', () => {
       window._recurringCollapsed = !window._recurringCollapsed;
       drawTasks();
@@ -4412,6 +4435,7 @@ function renderToday(){
             <span>${arrow}</span>
             <span>📋 Unfinished from previous days (${prevTasks.length})</span>
           </div>` + taskRows;
+        CompactLists.attach(prevList,'unfinished tasks',pageOptions);
         // Toggle collapse on header click
         prevList.querySelector('#prevTasksHeader').onclick = () => {
           window._prevTasksCollapsed = !window._prevTasksCollapsed;
@@ -4470,6 +4494,7 @@ function renderToday(){
       html += `<div class='muted' style='font-size:12px;'>No backlog tasks</div>`;
     }
     list.innerHTML = html;
+    CompactLists.attach(list,'backlog',{items:':scope > .row',inside:true,search:true});
     list.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=>{
       const t = db.tasks.find(x=> x.id===b.dataset.r);
       if(t){ t.noteId = daily.id; t.updatedAt = nowISO(); }
@@ -4521,6 +4546,7 @@ function renderToday(){
     </div>`;
       })
       .join('');
+    CompactLists.attach(list,'project tasks',{items:':scope > .row',inside:true,search:true});
     list.querySelectorAll("input[type=checkbox]").forEach(cb => (cb.onchange = () => {
       setTaskStatus(cb.dataset.id, cb.checked ? 'DONE' : 'TODO');
       drawProjectTasks();
@@ -5216,6 +5242,7 @@ function renderPeople() {
     }
     $get('profiles').innerHTML=[...groups.keys()].sort().map(k=>`${k?'<h3>'+e(k)+'</h3>':''}<div class="people-grid">${groups.get(k).map(profile).join('')}</div>`).join('')||
       `<div class="rv-box">${people.length?'No matches. Choose All to clear filters.':'Add a person or paste a profile. Use Radar on their card to follow their publications.'}</div>`;
+    CompactLists.attach($get('profiles'),'people',{items:'.person',groups:'.people-grid',key:f});
   }
   $get('pplView').value=f.view;
   for(const [id,flag] of Object.entries(switches)) $get(id).onclick=()=>{f[flag]=!f[flag];refresh();};
@@ -5378,6 +5405,7 @@ function renderIdeas(){
           </div>
         </div>
       </div>`).join("");
+    CompactLists.attach($('#ideaList'),'ideas',{items:':scope > .card',mobile:5,desktop:8,search:true});
     document.querySelectorAll('[data-open]').forEach(b=> b.onclick=()=> openNote(b.dataset.open));
     document.querySelectorAll('[data-del]').forEach(b=> b.onclick=async ()=>{
       const note = db.notes.find(x => x.id === b.dataset.del);
@@ -5892,6 +5920,7 @@ function renderJournalHistory() {
   }
 
   function bindEntryHandlers() {
+    CompactLists.attach(document.getElementById('jhList'),'journal entries',{items:':scope > .card',key:[searchEl.value,fromEl.value,toEl.value]});
     // Open Day buttons
     content.querySelectorAll('.jh-open').forEach(btn => {
       btn.onclick = () => {
@@ -6065,6 +6094,9 @@ function renderMap() {
     const _mapNoteTextById = new Map((db.notes || []).map(n => [n.id, (n.title + ' ' + (n.content || '')).toLowerCase()]));
     filterInput.oninput = () => {
       const q = filterInput.value.trim().toLowerCase();
+      content.querySelectorAll('.map-orphan-grid [data-note]').forEach(chip=>{
+        chip.toggleAttribute('data-compact-away',!!q&&!_mapNoteTextById.get(chip.dataset.note)?.includes(q));
+      });
       const allLi = content.querySelectorAll('.map-li');
       if (!q) {
         allLi.forEach(li => li.style.display = '');
@@ -6177,6 +6209,7 @@ function openLinkModal(noteId) {
       // re-render linked notes list if editor is open
       if(typeof window._renderLinkedNotes === 'function') {
         window._renderLinkedNotes();
+        CompactLists.reveal([...document.querySelectorAll('#linkedNotesList [data-open-note]')].find(el=>el.dataset.openNote===selectedId));
       }
     }
   };
@@ -6379,7 +6412,7 @@ function renderMonthly(){
     </div>
 
     <div class="card">
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div class="row monthly-list-head" style="justify-content:space-between;align-items:center;margin-bottom:16px;">
         <strong>Scheduled Tasks</strong>
         <div class="row" style="gap:12px;align-items:center;">
           <div class="muted" style="font-size:12px;" id="monthlyTaskCount">0 tasks</div>
@@ -6439,6 +6472,7 @@ function renderMonthly(){
       } else {
         listEl.innerHTML = `<div class='muted' style='text-align:center;padding:32px 16px;grid-column:1/-1;'>No recurring tasks yet. Add one above to get started.</div>`;
       }
+      CompactLists.attach(listEl,'monthly tasks',{items:'.monthly-task-item',key:monthKey});
       return;
     }
     
@@ -6469,6 +6503,7 @@ function renderMonthly(){
         </div>`;
     }).join('');
     
+    CompactLists.attach(listEl,'monthly tasks',{items:'.monthly-task-item',key:monthKey,search:true,mobile:4});
     // Attach delete handlers with improved confirmation
     listEl.querySelectorAll('[data-del]').forEach(btn => {
       btn.onclick = () => {
@@ -6773,6 +6808,7 @@ function renderMonthly(){
         if(todayNote) syncMonthlyTasksToDaily(todayNote, todayStr);
         save();
         drawMonthlyList();
+        CompactLists.reveal(document.querySelector('#monthlyTasksList .monthly-task-item:last-child'));
       };
 
       modal.onclick = (e) => { if(e.target === modal) close(); };
@@ -6988,6 +7024,10 @@ function renderVault(){
       <button class="btn" data-del="${id}">Trash</button></div>
     </article>`;
   }
+  content.querySelectorAll('.vault-grid, .card > .list').forEach(list=>{
+    const name=list.previousElementSibling.textContent.split(' (')[0];
+    CompactLists.attach(list,name,{key:[query,sFilter,az]});
+  });
   const search=document.getElementById('vaultFilter');
   search.oninput=()=>{
     const pos=search.selectionStart;
@@ -8097,6 +8137,7 @@ function renderLinks(){
     const list = document.getElementById('linksList');
     const open=new Set([...list.querySelectorAll('article.expanded')].map(el=>el.dataset.reading));
     list.innerHTML=links.map(l=>row(l,items.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
+    CompactLists.attach(list,'reading entries',{items:':scope > article',key:[shelf,q]});
     bindFolds(list);
     list.querySelectorAll('article').forEach(el=>{
       if(open.has(el.dataset.reading)) el.querySelector('[data-fold]').click();
@@ -8203,13 +8244,14 @@ function renderLinks(){
     const item=LinkLabels.readingItem(capture.value);
     if(!item) return showQuickToast('Enter a web address, DOI or arXiv ID');
     if(duplicateReadingItem(item)) return showQuickToast('Already in Links');
-    createLink({title:title.value.trim()||item.label, url:item.href,
+    const added=createLink({title:title.value.trim()||item.label, url:item.href,
       tags:tags.value.split(/\s+/).map(t=>t.replace(/^#/,'' )).filter(Boolean)});
     title.value=capture.value=tags.value=filterEl.value='';
     document.getElementById('linkTagSuggestRow').replaceChildren();
     shelf='NEW';
     watch();
     draw();
+    CompactLists.reveal([...document.querySelectorAll('#linksList [data-reading]')].find(el=>el.dataset.reading===added.id));
     if(matchMedia('(max-width:650px)').matches) capture.blur();
     else capture.focus();
   };
@@ -8592,10 +8634,11 @@ function openNote(id){
   wireInlineImagePicker('noteInlineImageFile', 'contentBox');
   wireInlineImagePasteDrop('contentBox');
 
-  function renderAttachmentsList(){
+  function renderAttachmentsList(showLatest=false){
     if(!attList) return;
     if(!n.attachments || n.attachments.length===0){
       attList.innerHTML = '';
+      CompactLists.attach(attList,'attachments',{items:':scope > .row',key:n.id});
       return;
     }
     attList.innerHTML = n.attachments.map(att=>{
@@ -8633,6 +8676,8 @@ function openNote(id){
         <button class='btn' data-remove='${att.id}' style='font-size:11px;flex-shrink:0;'>✕ Remove</button>
       </div>`;
     }).join('');
+    CompactLists.attach(attList,'attachments',{items:':scope > .row',key:n.id,mobile:2,desktop:4});
+    if(showLatest) CompactLists.reveal(attList.lastElementChild);
     // Bind remove handlers
     attList.querySelectorAll('[data-remove]').forEach(b=> b.onclick = ()=>{
       const id = b.dataset.remove;
@@ -8679,7 +8724,7 @@ function openNote(id){
         // does not overwrite these newly added attachments.
         if (typeof window._notifyAttachmentSaved === 'function') window._notifyAttachmentSaved();
         save();
-        renderAttachmentsList();
+        renderAttachmentsList(true);
       });
     };
   }
@@ -8728,6 +8773,7 @@ function openNote(id){
         </div>` : '';
       }).join('');
     }
+    CompactLists.attach(linkListEl,'linked notes',{items:':scope > .row',key:n.id,search:true});
     // Attach handlers
     linkListEl.querySelectorAll('[data-open-note]').forEach(el => {
       el.onclick = (ev) => { ev.preventDefault(); openNote(el.dataset.openNote); };
@@ -9033,7 +9079,7 @@ function openSketchModal(noteId) {
         save();
         // Trigger global attachment re-renderer if available to ensure voice/sketch coexist
         if (typeof window._renderAttachments === 'function') {
-          window._renderAttachments();
+          window._renderAttachments(true);
         }
       }
     }
@@ -9064,6 +9110,7 @@ function openSketchModal(noteId) {
 
 // --- Global app logic ---
 function render(){
+  CompactLists.enter(route);
   document.getElementById('manualLinkCopy')?.remove();
   leavePageEditor();
   // Always scroll to top when switching views — prevents the new page from
@@ -9392,7 +9439,7 @@ function openVoiceModal(noteId) {
       }
       // Refresh attachment list via the canonical renderer registered by openNote()
       if (noteId !== '__draft__' && typeof window._renderAttachments === 'function') {
-        window._renderAttachments();
+        window._renderAttachments(true);
       }
       reset();
       modal.style.display = 'none';
@@ -9514,6 +9561,7 @@ document.getElementById("manageTemplates").onclick = ()=> {
       <button class="btn" onclick="render()">← Back</button>
     </div>`;
     
+  CompactLists.attach(document.getElementById('templateList'),'templates',{search:true});
   bindMarkdownToolbar('templateContent');
   document.getElementById("addTemplate").onclick = ()=>{
     const name = document.getElementById("templateName").value.trim();

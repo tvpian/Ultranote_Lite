@@ -330,7 +330,17 @@ const Planner = (() => {
       <button class="btn" id="remind">Reminders ${localStorage.ultraRemind==='on'?'on':'off'}</button></div>
       <div class="work-row">${modes.map(m=>`<button class="btn" aria-pressed="${mode===m}" data-mode="${m}">${m}</button>`).join('')}</div>
       <form class="work-row" id="planNew"><input required name="title" placeholder="Add a task" aria-label="Task title">
-      <input name="due" type="date" aria-label="Due date"><button class="btn acc">Add task</button></form>${body}</div>`;
+      <input name="due" type="date" aria-label="Due date"><button class="btn acc">Add task</button></form><div id="planBody">${body}</div></div>`;
+    const panel=content.querySelector('#planBody');
+    if (mode==='Board') {
+      panel.querySelectorAll('[data-lane]').forEach(lane=>{
+        CompactLists.attach(lane,lanes[lane.dataset.lane]+' tasks',{items:'.work-task',inside:true,key:project,search:true,desktop:4});
+      });
+    } else if (mode==='Timeline') {
+      CompactLists.attach(panel,'timeline',{items:'.work-task',groups:'.timeline',key:[project,filter],search:true});
+    } else if (mode!=='Calendar') {
+      CompactLists.attach(panel,'project progress',{key:project,search:true});
+    }
     const one = selector => content.querySelector(selector);
     const bind = (selector,fn) => content.querySelectorAll(selector).forEach(b=>b.onclick=()=>fn(b.dataset));
     bind('[data-mode]',d=>{mode=d.mode;filter='';draw();window.scrollTo({top:0,behavior:'instant'});});
@@ -344,8 +354,9 @@ const Planner = (() => {
       ev.preventDefault();
       const fields = new FormData(ev.target);
       if (!fields.get('title').trim()) return;
-      createTask({title:fields.get('title').trim(),due:fields.get('due')||null,projectId:project||null});
+      const added=createTask({title:fields.get('title').trim(),due:fields.get('due')||null,projectId:project||null});
       filter='';mode='Board';draw();
+      revealTask(added.id);
     };
     one('#remind').onclick = async ()=>{
       if(localStorage.ultraRemind==='on') localStorage.ultraRemind='off';
@@ -353,9 +364,13 @@ const Planner = (() => {
       else return showQuickToast('Enable browser notifications on localhost or HTTPS to get due-date reminders.');
       if(route==='planner') draw();
     };
+    function revealTask(id) {
+      CompactLists.reveal([...content.querySelectorAll('[data-task]')].find(el=>el.dataset.task===id));
+    }
     function move(id,status) {
       if (!tasks.some(t=>t.id===id && t.status!==status)) return;
       setTaskStatus(id,status); draw();
+      revealTask(id);
     }
     content.querySelectorAll('[data-move]').forEach(s=>s.onchange=()=>move(s.dataset.move,s.value));
     content.querySelectorAll('[data-task]').forEach(el=>el.ondragstart=ev=>ev.dataTransfer.setData('application/x-ultranote',el.dataset.task));

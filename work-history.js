@@ -26,7 +26,7 @@ const WorkHistory=(()=>{
   }
   // Prevent Today and project keyboard shortcuts from acting behind the reader.
   window.addEventListener('keydown',event=>{
-    const panel=event.target.closest?.('.wh-sheet');
+    const panel=event.target.closest?.('.wh-sheet, #workSummary');
     if(!panel) return;
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
       event.preventDefault();
@@ -211,6 +211,12 @@ const WorkHistory=(()=>{
       list.querySelector('strong').textContent=count(rows.length);
       const latest=list.querySelector('.wh-latest');
       latest.replaceChildren(...rows.slice(0,3).map(row=>preview(row,{edit})));
+      if(!rows.length){
+        const empty=document.createElement('p');
+        empty.className='muted';
+        empty.textContent=entries.length?'No entries for this project.':'Your three latest entries will appear here.';
+        latest.append(empty);
+      }
       more.textContent=rows.length>3?'Show '+(rows.length-3)+' earlier · History':'View history';
       more.onclick=()=>history({day,filter:draft.filter,edit});
     }
