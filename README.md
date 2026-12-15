@@ -113,7 +113,7 @@ The **Today** view is the front page of the app. Open it and you see, in one scr
 - The current daily note — created from a customizable template (meeting notes, weekly review, course notes, etc.)
 - **Tasks**: pending, due-today, overdue badges, snooze, complete, edit (subtasks + description)
 - **Scratchpad**: ephemeral text area for half-thoughts
-- **Journal**: an in-page section that quick-capture's `j` prefix appends to
+- **Daily log** with **Work Log** and **Personal Journal** in the same space. The `j` quick shortcut still appends to the daily note’s Journal heading.
 - **Quick-add** field with priority/date selectors
 
 **Review deadlines** directly below the daily title. Select **Overdue**, **Due today** or **Upcoming** to see open tasks across projects, notes and daily pages. Select the active count again to collapse the list. The first three are shown by date. Switch to **High priority first**, choose **Show more**, or open **Planner** for the full filtered timeline.
@@ -131,6 +131,22 @@ Incomplete tasks roll over automatically when you cross midnight (toggleable). P
   <img src="docs/screenshots/17-backlog.png" width="820" alt="Today view with Unfinished from previous days and Backlog sections expanded"><br/>
   <em>Below the active task list: <strong>📋 Unfinished from previous days</strong> (with FROM-date chips and overdue badges) and a per-day <strong>Backlog</strong> parking lot — nothing slips through the crack between days.</em>
 </p>
+
+### Daily log and local work summaries
+
+Open **Today → Daily log**, below the scratchpad. On a phone, tap **Daily log ↓** near the top of Today to jump there.
+
+1. In **Work Log**, choose a project if relevant. Pick **Development**, **Experiment**, **Blocker**, **Discovery**, **Decision** or **Result**. Write one specific observation, such as “Calibration error dropped from 8.2 mm to 2.3 mm after updating the camera extrinsics.”
+2. Check the time and press **Add entry** or `Ctrl/Cmd+S` in the work form. The entry belongs to the date shown on Today. **Edit** lets you correct or delete it. Drafts survive switching between the two panels in the current session. Save before refreshing.
+3. Under **Work summary**, select **Daily** for the displayed date or **Weekly** for its Monday–Sunday week. Review the dates and entry count, then select **Generate**. You can continue using the journal while the local model works.
+4. Expand a result to check its source entries. Use **Copy summary** for your stand-up or weekly report. Review the text before sharing. AI summaries can contain errors.
+5. Switch to **Personal Journal** for reflections, mood and timestamps. Existing journal entries stay in place.
+
+Work Log saves without an AI model. Summaries use the [local server model configured for research briefings](#daily-research-briefing), in order of preference LM Studio, llama.cpp, then Ollama. Only work entries for the selected period are used, including their timestamps, project names and types. Personal journal text, moods, daily notes and scratchpad content are excluded. There is no cloud fallback.
+
+The server saves each successful report with the work log. Return to the same date or week and select **View summary**. Regenerating replaces a report only after success. Adding, editing or deleting an entry clears the affected day and week reports. Long periods are processed in batches and may take several local model calls.
+
+[Desktop example](docs/screenshots/work-log.png) · [Phone example](docs/screenshots/work-log-phone.png) · Both use sample entries and a simulated model.
 
 ### Save a lesson or quote from Today
 

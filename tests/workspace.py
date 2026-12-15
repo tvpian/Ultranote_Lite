@@ -1084,6 +1084,89 @@ def check_insights(page,go,save):
     print('Today insight captures passed')
 
 
+def check_work_log(page,go,save):
+    go('today')
+    page.evaluate("""()=>{
+      db.projects.push({id:'calibration',name:'Digital Twin',createdAt:nowISO(),updatedAt:nowISO()});
+      render();
+    }""")
+    save()
+    page.click('#journalTab')
+    page.fill('#journalContent','Private journal phrase')
+    page.click('#moodRow [data-label=Good]')
+    page.click('#journalSave')
+    page.click('#workTab')
+    assert not page.is_visible('#journalContent')
+    assert page.is_disabled('#workGenerate')
+    form=page.locator('#workForm')
+    form.locator('[name=project]').select_option('calibration')
+    form.locator('[name=kind]').select_option('Experiment')
+    form.locator('textarea').fill('Tested registration with the new camera mount.')
+    form.locator('[type=time]').fill('09:15')
+    page.press('#workForm textarea','Control+s')
+    page.wait_for_selector('#workTimeline article')
+    form.locator('[name=kind]').select_option('Result')
+    form.locator('textarea').fill('Calibration error fell to 2.3 mm.')
+    form.locator('[type=time]').fill('11:25')
+    page.click('#workAdd')
+    page.wait_for_selector('#workTimeline article:nth-of-type(2)')
+    assert 'Digital Twin' in page.inner_text('#workTimeline')
+    page.click('#workGenerate')
+    page.wait_for_selector('#workReport details[open]')
+    assert '2.3 mm' in page.inner_text('#workReport')
+    page.click('#workReport details details summary')
+    assert '11:25' in page.inner_text('#workReport')
+    page.click('#workReport details details summary')
+    page.click('#workReport .btn')
+    page.wait_for_selector('#qcToast.show')
+    page.click('[data-scope=weekly]')
+    assert '2 entries' in page.inner_text('#workRange')
+    page.click('#workGenerate')
+    page.wait_for_selector('#workReport details[open]')
+    assert 'This week' in page.inner_text('#workReport')
+    if os.getenv('ULTRA_SHOTS'):
+        page.wait_for_timeout(2150)
+        page.locator('#dailyLog').screenshot(path='/tmp/work-wide.png')
+    page.set_viewport_size({'width':360,'height':740})
+    page.wait_for_timeout(400)
+    page.click('#dailyLogJump')
+    page.wait_for_function("document.activeElement.id==='workTab'")
+    assert page.locator('#dailyLog').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+    assert page.locator('#workForm [name=kind]').evaluate('el=>el.clientWidth>=140')
+    if os.getenv('ULTRA_SHOTS'):
+        page.set_viewport_size({'width':360,'height':1190})
+        page.wait_for_timeout(500)
+        page.locator('#dailyLog').evaluate("el=>el.scrollIntoView({block:'center'})")
+        page.wait_for_timeout(300)
+        page.locator('#dailyLog').screenshot(path='/tmp/work-phone.png',style='#mobileBar{visibility:hidden}')
+        page.set_viewport_size({'width':360,'height':740})
+    form.locator('textarea').fill('Draft for later')
+    page.click('#journalTab')
+    assert page.input_value('#journalContent')=='Private journal phrase'
+    assert page.is_visible('.mood-btn--active[data-label=Good]')
+    page.click('#workTab')
+    assert form.locator('textarea').input_value()=='Draft for later'
+    page.click('#workCancel')
+    save()
+    page.reload()
+    page.wait_for_selector('#workReport summary')
+    assert page.evaluate('db.workLog.reports.length')==2
+    page.click('#journalTab')
+    assert page.input_value('#journalContent')=='Private journal phrase'
+    page.click('#workTab')
+    page.locator('[data-edit-work]').first.click()
+    form.locator('textarea').fill('Corrected result')
+    page.click('#workAdd')
+    page.wait_for_selector('#workTimeline :text("Corrected result")')
+    assert page.evaluate('db.workLog.reports.length')==0
+    page.locator('[data-edit-work]').first.click()
+    page.click('#workDelete')
+    page.click('#modalOk')
+    page.wait_for_function("document.querySelectorAll('#workTimeline article').length===1")
+    page.set_viewport_size({'width':1360,'height':900})
+    print('Work log and journal passed')
+
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -1214,6 +1297,7 @@ def exercise(browser, url):
     check_upgrades(page,go)
     check_notebooks(page,go)
     check_insights(page,go,save)
+    check_work_log(page,go,save)
     assert not errors, errors
     print('Workspace passed')
     context.close()
@@ -1254,6 +1338,12 @@ with tempfile.TemporaryDirectory() as directory:
         const data=JSON.parse(opts.body);
         const prompt=data.messages[0].content;
         const reply=value=>Response.json({choices:[{message:{content:JSON.stringify(value)}}]});
+        if(prompt.includes('engineering work summary')){
+          const input=JSON.parse(data.messages[1].content);
+          if(JSON.stringify(data).includes('Private journal phrase') || input.entries.length!==2) throw Error('invalid work context');
+          const prefix=input.scope==='weekly'?'This week':'Today';
+          return reply({progress:[{text:prefix+', calibration error fell to 2.3 mm after testing the new camera mount.',sources:[1,2]}],blockers:[],next:[]});
+        }
         if(prompt.includes('literature matrix')) return reply({facts:[
           {field:'method',quote:'using satellite imagery',value:'Satellite mapping'},
           {field:'dataset',quote:'40 river basins',value:'40 river basins'}]});

@@ -149,7 +149,7 @@ async function persistDB(){
       // __forceShrinkIds: note ids the user has already confirmed shrinking
       // by >50% (see _handleRefusedShrinks below) — server strips this field
       // out of the persisted db, it only affects this request's merge guard.
-      body: JSON.stringify({ ...db, __forceShrinkIds: Array.from(window._forceShrinkIds || []) })
+      body: JSON.stringify({ ...db, workLog:undefined, __forceShrinkIds: Array.from(window._forceShrinkIds || []) })
     });
     // Server now returns the merged result so this device immediately picks up any
     // records added by other clients since our last fetch — without waiting for the
@@ -162,6 +162,7 @@ async function persistDB(){
         const page=result.db?.notes?.find(p=>p.id===id);
         if(page) receiveAppend?.(page);
       }
+      WorkLog.receive(result.db?.workLog);
       if(result.insightConflicts?.length) showQuickToast('Both edits kept. Check the notebook for a conflict copy.');
       if (result && result.db && typeof result.db === 'object') {
         const notEditing = !window._editorDirty && !window._isTypingInForm &&
@@ -3844,6 +3845,7 @@ function renderToday(){
         '<button type="button" id="todayBrief">Daily research briefing <span aria-hidden="true">→</span></button>':''}
       <section id="dueBanner" aria-label="Task deadlines"></section>
       <button id="dailyFold" class="btn phone-only" aria-expanded="false">Show daily note</button>
+      <button id="dailyLogJump" class="btn phone-only" aria-controls="dailyLog">Daily log ↓</button>
       <div class="daily-writing" style="margin-top:8px;">
         <div id="dailyToolbarRow" style="display:none;">
           ${markdownToolbarHtml('dailyContent')}
@@ -3905,17 +3907,22 @@ function renderToday(){
         <div class="muted" style="margin-top:12px;">Scratchpad</div>
         <textarea id="scratch" placeholder="Temporary notes..."></textarea>
         <hr style='margin:14px 0;border-color:var(--btn-border);'/>
-        <div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;'>
-          <div>
-            <strong style='font-size:13px;'>📓 Daily Journal</strong>
-            <div class='muted' style='font-size:11px;margin-top:2px;'>${key===todayKey()?'Today — '+new Date().toDateString():new Date(key+'T00:00:00').toDateString()}</div>
+        <section id="dailyLog" aria-label="Daily log">
+          <div class="wl-row wl-heading">
+            <strong>Daily log</strong>
+            <time datetime="${key}">${new Date(key+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</time>
           </div>
+          <div class="wl-switch" role="group" aria-label="Daily log view">
+            <button type="button" id="workTab" aria-controls="workLog">Work Log</button>
+            <button type="button" id="journalTab" aria-controls="personalJournal">Personal Journal</button>
+          </div>
+          <div id="workLog"></div>
+          <div id="personalJournal" hidden>
           <div class='row' style='gap:4px;' id='moodRow'>
             ${[['😊','Great'],['🙂','Good'],['😐','Okay'],['😔','Tired'],['😤','Stressed']].map(([m,lbl])=>`<button class='btn mood-btn' data-mood='${m}' data-label='${lbl}'
               style='font-size:18px;padding:4px 8px;'
               title='${lbl}'>${m}</button>`).join('')}
           </div>
-        </div>
         <div style='margin-top:4px;min-height:18px;'>
           <span id='moodLabel' style='font-size:12px;color:var(--acc);font-weight:600;'>
             ${daily.mood ? `Feeling: ${daily.mood} ${({'😊':'Great','🙂':'Good','😐':'Okay','😔':'Tired','😤':'Stressed'})[daily.mood]||''}` : ''}
@@ -3937,6 +3944,8 @@ function renderToday(){
           <span class='muted' style='font-size:11px;' id='journalSaveStatus'></span>
           <span class='muted' style='font-size:11px;'>Ctrl+S saves both note &amp; journal</span>
         </div>
+          </div>
+        </section>
       </div>
     </div>`;
   const doSaveDaily = () => { updateNote(daily.id, { title: $("#dailyTitle").value, content: $("#dailyContent").value }); showSavedToast('dailySaveStatus'); };
@@ -3987,6 +3996,11 @@ function renderToday(){
     if(briefButton) briefButton.onclick=()=>{
       window.openDailyBrief=true;
       document.querySelector('#nav [data-route=research]').click();
+    };
+    document.getElementById('dailyLogJump').onclick=()=>{
+      const log=document.getElementById('dailyLog');
+      log.scrollIntoView({block:'start'});
+      log.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
     };
     const fold=document.getElementById('dailyFold');
     if(fold) fold.onclick=()=>{
@@ -4074,6 +4088,7 @@ function renderToday(){
     window._refreshDailyPreview = renderDailyPreview;
   }
 
+  WorkLog.mount(key);
   // --- Journal card wiring ---
   const journalEl = document.getElementById('journalContent');
   const journalSaveStatusEl = ()=>document.getElementById('journalSaveStatus');
@@ -4579,6 +4594,10 @@ function renderToday(){
     if (isCtrl && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if(e.target.closest?.('#workForm')){
+        document.getElementById('workForm').requestSubmit();
+        return false;
+      }
       doSaveDaily();
       // Also trigger journal save if present
       const jBtn = document.getElementById('journalSave');

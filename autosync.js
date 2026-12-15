@@ -70,6 +70,7 @@
     if(prevAuto !== undefined) {
       db.settings.autoReload = prevAuto; // force preserve local preference
     }
+    if(typeof WorkLog!=='undefined') WorkLog.receive(remote.workLog);
     if(Array.isArray(remote.insightRoutes)) db.insightRoutes=remote.insightRoutes;
     Object.keys(remote).forEach(k=>{ if(!(k in db)) db[k]=remote[k]; });
     if(!changed) _dbg('✅ Auto-sync: No changes to merge');
