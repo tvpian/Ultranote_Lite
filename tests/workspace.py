@@ -1269,9 +1269,25 @@ def check_compact(page,go,save):
     page.click('#projectWork .btn')
     assert page.locator('.wh-sheet .wh-row').count()==30
     page.click('.wh-head button')
-    assert page.locator('#notes > .card:visible').count()==3
-    assert page.locator('#taskList > .row:visible').count()==5
-    assert page.locator('.project-columns').evaluate("el=>getComputedStyle(el).alignItems==='start'")
+    def preview(selector,count):
+        panel=page.locator(selector)
+        assert panel.evaluate("""(el,n)=>{
+          el.scrollTop=0;
+          const top=el.getBoundingClientRect().top;
+          const bottom=top+el.clientHeight+el.clientTop;
+          const rows=[...el.children].filter(row=>row.matches('.card,.row'));
+          if(rows.length<=n || el.scrollHeight<=el.clientHeight ||
+             rows[n-1].getBoundingClientRect().bottom>bottom+1 ||
+             rows[n].getBoundingClientRect().top<bottom-1) return false;
+          el.scrollTop=el.scrollHeight;
+          return el.scrollTop>0 && rows.at(-1).getBoundingClientRect().bottom<=bottom+1;
+        }""",count),selector
+    preview('#notes',3)
+    preview('#taskList',5)
+    assert page.locator('.project-columns').evaluate("""el=>{
+      const [a,b]=[...el.children].map(c=>c.getBoundingClientRect());
+      return Math.abs(a.width-b.width)<2 && Math.abs(a.bottom-b.bottom)<2;
+    }""")
     page.click('[data-full=notes]')
     page.fill('.project-reader input[type=search]','record 15')
     assert page.locator('.project-reader #notes > .card:visible').count()==1
@@ -1279,6 +1295,7 @@ def check_compact(page,go,save):
     page.click('.project-reader .wh-head button')
     page.wait_for_selector('.project-reader',state='detached')
     assert 'Device 15' in page.locator('#notes .card').first.inner_text()
+    assert page.locator('#notes').evaluate('el=>el.scrollTop>0')
     page.set_viewport_size({'width':360,'height':740})
     page.wait_for_timeout(400)
     page.click('[data-full=taskList]')
@@ -1290,7 +1307,8 @@ def check_compact(page,go,save):
     assert page.evaluate("db.tasks.find(t=>t.title==='Test protocol 12').status==='DONE'")
     page.click('.project-reader .wh-head button')
     page.wait_for_selector('.project-reader',state='detached')
-    assert page.locator('#taskList > .row:visible').count()==5
+    preview('#taskList',5)
+    preview('#notes',3)
     page.set_viewport_size({'width':1360,'height':900})
     print('Compact work logs, local Ask and project readers passed')
 
@@ -1333,6 +1351,14 @@ def check_lists(page,go,save):
     page.wait_for_timeout(400)
     fits('today')
     assert page.locator('#taskList input[data-id]:visible').count()==4
+    assert page.locator('[data-rec-id^=habit]:visible').count()>=16
+    assert not bar('recurring tasks').count()
+    page.fill('#recurringFilter','Monthly check 16')
+    assert page.locator('[data-rec-id]:visible').count()==1
+    page.check('[data-rec-id=habit16]')
+    assert page.is_checked('[data-rec-id=habit16]')
+    page.fill('#recurringFilter','')
+    assert page.locator('[data-rec-id^=habit]:visible').count()>=16
     page.fill('#taskTitle','Newly added study')
     page.click('#taskAddBtn')
     assert page.locator('#taskList .row:visible').filter(has_text='Newly added study').count()
@@ -1414,9 +1440,17 @@ def check_lists(page,go,save):
             page.fill('#pplSearch','Compact study 14')
             assert page.locator('.person:visible').count()==1
         if name=='monthly':
-            bar('monthly tasks').locator('[data-next]').click()
+            assert not bar('monthly tasks').count()
+            total=page.locator('.monthly-task-item').count()
+            assert total>=16 and page.locator('.monthly-task-item:visible').count()==total
+            page.fill('#monthlyFilter','Monthly check 16')
+            assert page.locator('.monthly-task-item:visible').count()==1
             page.click('#monthlyViewGrid')
-            assert page.locator('.monthly-task-item:visible').count()==4
+            assert page.locator('.monthly-task-item:visible').count()==1
+            page.fill('#monthlyFilter','')
+            assert page.locator('.monthly-task-item:visible').count()==total
+            page.click('#monthlyViewList')
+            assert page.locator('.monthly-task-item:visible').count()==total
         if name=='links':
             assert bar('reading entries').count()==1
             page.evaluate("Ask.openSource({id:'links:read15'})")
@@ -1430,10 +1464,38 @@ def check_lists(page,go,save):
     visit('ideas')
     assert page.locator('#ideaList .card:visible').count()==8
     visit('today')
-    assert page.locator('.today-grid').evaluate("""grid=>{
-      const [tasks,quick,log]=[...grid.children].map(el=>el.getBoundingClientRect());
-      return Math.abs(tasks.height-quick.height)<2 && log.width>tasks.width+quick.width;
-    }""")
+    def aligned(busy):
+        return page.locator('.today-grid').evaluate("""(grid,busy)=>{
+          const [left,right,log]=[...grid.children].map(el=>el.getBoundingClientRect());
+          const box=grid.getBoundingClientRect();
+          const same=(a,b)=>Math.abs(a-b)<2;
+          return same(left.left,box.left) && same(right.right,box.right)
+            && same(left.width,right.width) && same(left.top,right.top)
+            && same(log.right,box.right) && same(log.top-right.bottom,right.left-left.right)
+            && (busy ? same(log.left,right.left) && same(log.bottom,left.bottom)
+                     : same(log.left,left.left) && same(right.bottom,left.bottom));
+        }""",busy)
+    page.fill('#scratch','Keep the draft while resizing')
+    for width in (1024,1360,1536,1920,2560):
+        page.set_viewport_size({'width':width,'height':950})
+        fits('desktop-'+str(width))
+        assert aligned(True),width
+        assert page.locator('[data-rec-id^=habit]:visible').count()>=16
+    page.click('#summaryOpen')
+    assert aligned(True)
+    page.click('#summaryClose')
+    page.click('#journalTab')
+    assert aligned(True)
+    page.click('#workTab')
+    page.click('#recurringHeader')
+    page.click('#tasksHeader')
+    assert aligned(False)
+    assert page.input_value('#scratch')=='Keep the draft while resizing'
+    visit('monthly')
+    assert page.locator('.monthly-task-item:visible').count()==total
+    assert not page.locator('#content .compact-controls').count()
+    page.click('#monthlyViewGrid')
+    assert page.locator('.monthly-task-item:visible').count()==total
     print('Compact lists passed')
 
 

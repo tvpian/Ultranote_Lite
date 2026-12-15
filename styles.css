@@ -7259,9 +7259,35 @@ dialog.app-question {
   #workSummary .wl-switch button { font-size:12px; padding:4px 0; }
 }
 
-/* Project previews use independent heights. The full lists retain all controls. */
+/* Only the inline list scrolls. The heading and View all stay within reach. */
+#content > .project-columns { align-items:stretch; }
+.project-columns > .card > .row:first-child { min-height:34px; align-items:center; }
+.project-create { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; margin-top:8px; }
+.project-create > * { min-width:0; max-width:100%; min-height:40px; }
+.project-create > input[type=text] { grid-column:1/-1; }
+.project-create:has(#noteTitle) { grid-template-columns:minmax(0,1fr) auto; }
+.project-create .fancy-select-btn { width:100%; height:100%; }
+@media(max-width:1150px) {
+  .project-create { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); }
+  #projAddTask { grid-column:1/-1; }
+}
 .project-columns [hidden] { display:none !important; }
-.project-columns #notes > .card { padding:10px; }
+.project-columns .project-scroll {
+  position:relative; max-height:var(--preview-height); overflow:auto;
+  grid-auto-rows:max-content; align-content:start; scrollbar-gutter:stable;
+  scrollbar-width:thin; scrollbar-color:var(--muted) transparent;
+}
+.project-columns #notes > .card { padding:10px; margin:0; }
+.project-columns #notes > .card:hover { transform:none; }
+@media(min-width:901px) {
+  .project-columns #notes > .card {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; align-items:center;
+  }
+  .project-columns #notes > .card > .row:first-child { grid-column:1/-1; }
+  .project-columns #notes > .card > .row:last-child { grid-column:2; }
+  .project-columns .project-create > * { height:42px; }
+  .project-columns .project-create .btn { min-width:88px; }
+}
 .project-columns #notes > .card > .row:first-child strong,
 .project-columns #notes > .card > div:not(.row),
 .project-columns #taskList label > span,
@@ -7290,12 +7316,75 @@ dialog.app-question {
 .wh-types { scrollbar-width:thin; }
 .project-reader .wh-body :is(#taskList,#projBacklogList) .row { min-width:0; }
 
-/* Daily log has its own row. Keep reports out of the grid's height calculation. */
+/* A single searchable schedule, with the same actions in both views. */
+.recurring-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+#taskList .today-group { padding:6px 8px; border:1px solid var(--border); border-radius:10px; }
+#taskList .recurring-group { background:var(--work-accent); border-color:var(--pill-border); }
+#recurringHeader,#tasksHeader { background:none; border:0; padding:6px 0; font:inherit; font-size:12px; color:var(--muted); cursor:pointer; text-align:left; }
+#recurringFilter { max-width:110px; min-width:0; flex:1; padding:5px 8px; font-size:12px; border-radius:8px; }
+.monthly-list-head { gap:14px; flex-wrap:wrap; }
+#monthlyFilter { margin-right:auto; width:min(100%,245px); padding:8px 10px; }
+.month-heading { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px; }
+.month-heading .muted { font-size:12px; margin-top:3px; }
+.month-picker,.month-actions { display:flex; align-items:center; gap:8px; }
+.month-picker strong { min-width:138px; text-align:center; }
+.month-actions { justify-content:flex-end; }
+#content .month-heading .btn,#content .monthly-list-head .btn { min-height:36px; }
+#content :is(#monthPrev,#monthNext) { font-size:22px; width:38px; line-height:1; padding:0; }
+#monthNext:disabled { opacity:.45; cursor:default; }
+#content .monthly-list-head [aria-pressed=true] { border-color:var(--acc)!important; color:var(--acc)!important; background:var(--work-accent)!important; }
+@media(max-width:1250px) {
+  .month-heading { grid-template-columns:minmax(0,1fr) auto; }
+  .month-actions { grid-column:1/-1; }
+  .month-actions .btn { flex:1; }
+}
+@media(max-width:520px) {
+  .month-heading { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .month-picker { justify-content:space-between; }
+  #content .month-actions .btn { min-height:40px; padding-inline:6px; white-space:normal; }
+}
+#monthlyTasksList .monthly-task-item { min-width:0; overflow-wrap:anywhere; }
+#monthlyTasksList .monthly-schedule-badge { color:var(--acc); background:var(--work-accent); }
+@media(min-width:701px) {
+  #monthlyTasksList.list-view .monthly-task-item {
+    display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:14px; align-items:center;
+  }
+  #monthlyTasksList.list-view .monthly-task-header { display:contents; }
+  #monthlyTasksList.list-view .monthly-task-delete { grid-area:1 / 3; }
+  #monthlyTasksList.list-view .monthly-task-schedule { grid-area:1 / 2; max-width:270px; justify-content:flex-end; }
+  #monthlyTasksList.list-view .monthly-task-item > .muted { grid-area:2 / 1; }
+}
+@media(max-width:700px) {
+  #monthlyFilter { order:1; width:100%; }
+  #recurringFilter { max-width:100%; flex-basis:80px; min-height:36px; font-size:16px; }
+  #recurringHeader,#tasksHeader { min-height:36px; }
+}
+
+/* Today always has at most two tracks. A spanning log would keep an
+   otherwise empty third auto-fit track open on wide monitors. */
+#content > .today-grid { grid-template-columns:minmax(0,1fr); align-items:stretch; }
+@media (min-width:1024px), (min-width:780px) and (max-width:900px) {
+  #content > .today-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .today-grid > .card { margin-bottom:0; }
+  .today-grid.busy-day .today-tasks { grid-area:1 / 1 / 3 / 2; }
+  .today-grid.busy-day .today-log { grid-area:2 / 2 / 3 / 3; }
+  .today-grid.busy-day { grid-template-rows:1fr auto; }
+  .today-grid .today-lists { overflow:auto; max-height:clamp(480px,68dvh,660px); }
+  .today-grid:not(.busy-day) .today-lists { max-height:285px; }
+  .today-grid .today-lists .compact-scroll { max-height:none; overflow:visible; }
+  .today-grid .today-tasks > .row:first-child,
+  .today-grid .insight-quick { min-height:34px; }
+  .today-grid .insight-quick > span { color:var(--fg); font-weight:700; font-size:14px; }
+  .today-grid #taskTitle { flex:1 1 190px; min-width:0; }
+  .today-grid #taskDueDate { width:148px; }
+  .today-grid .today-capture #scratch { height:120px; flex:1 0 auto; }
+}
 .today-log { grid-column:1/-1; container-type:inline-size; }
 .today-capture { display:flex; flex-direction:column; align-self:stretch; }
 .today-capture #scratch { flex:1 1 110px; min-height:110px; width:100%; }
 #dailyLog .wl-navigation { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
-#dailyLog .wl-navigation .wl-switch { flex:1; margin:0; max-width:460px; }
+#dailyLog .wl-navigation .wl-switch { flex:1; margin:0; max-width:calc(50% - 8px); }
+@container (max-width:779px) { #dailyLog .wl-navigation .wl-switch { max-width:none; } }
 #summaryOpen { margin-left:auto; min-height:40px; }
 #summaryOpen[data-ready]::before { content:''; display:inline-block; width:7px; height:7px; background:var(--acc); border-radius:50%; margin-right:6px; }
 #workLog:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); }
@@ -7309,7 +7398,7 @@ dialog.app-question {
 #workSummary .wl-local { margin-top:4px; }
 #workSummary .wl-switch { margin:0; }
 #workSummary .wl-generate { margin-bottom:10px; }
-@container (min-width:720px) {
+@container (min-width:780px) {
   #workLog:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
   #workTimeline { margin:0; border-left:1px solid var(--border); padding-left:22px; }
   #workForm textarea { height:116px; }
@@ -7347,11 +7436,8 @@ dialog.app-question {
 [data-compact] .month-grid section { max-height:170px; overflow:auto; }
 [data-compact] :is(.card > .mind-map,.map-orphan-grid,#answer,#jhList .markdown-preview,.ask-row pre) { max-height:52dvh; overflow:auto; }
 [data-compact] :is(#ideaList span[data-open],.monthly-task-title,.person-topics,.person-links,.rv-line) { min-width:0; overflow-wrap:anywhere; }
-[data-compact] .today-tasks { max-height:min(72dvh,650px); overflow:auto; }
-[data-compact] .today-capture #scratch { max-height:530px; }
 @media(max-width:650px) {
   #content .compact-controls .btn { min-height:40px; min-width:40px; }
-  [data-compact] .today-tasks { max-height:none; overflow:visible; }
   [data-compact] :is(.people-grid,.vault-grid,.book-grid,.lanes,.book-columns,.book-side) { gap:9px; }
   [data-compact] #content :is(.person,.rv-box,.book-card,.book-box,.lanes section,.studio .work-task,#jhList .card,#ideaList .card,.monthly-task-item) { padding:12px; }
   [data-compact] .person { gap:7px; }

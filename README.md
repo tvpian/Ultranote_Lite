@@ -136,7 +136,13 @@ On a phone, [sign-in](docs/screenshots/mobile-sign-in.png) uses a blue mountain 
 
 ### Compact lists
 
-Long lists start with a few items on phones. Use **‹** and **›** to page through them, or **View all** to scroll the whole list in place. **Compact** returns to the previous page. Searches cover the full list. Selections in Library, Vault, Notebooks and Research Lab carry across pages.
+Desktop examples with sample data · [Today](docs/screenshots/today-columns.png) · [Monthly](docs/screenshots/monthly-schedule.png) · [Projects](docs/screenshots/project-columns.png)
+
+**Today** uses two equal columns on desktop. On busy days, Quick Capture, Scratchpad and Daily log share the right column beside Tasks. On shorter days, Daily log spans the space below both panels. Phones keep the stacked layout.
+
+**Monthly Planning** and **Recurring** on Today show the entire schedule in a continuous list. Type in the filter to narrow it down. Clear the filter to show all tasks again. Monthly also has a grid view.
+
+Other long lists start with a few items on phones. Use **‹** and **›** to page through them, or **View all** to scroll the whole list in place. **Compact** returns to the previous page. Searches cover the full list. Selections in Library, Vault, Notebooks and Research Lab carry across pages.
 
 On phones, **Source actions** in Library and **Compare & export** in Research Lab open the extra tools. To turn off list paging on this device, uncheck **Compact lists** under **☰ → Settings** on phones or **Tools** on desktop. The dedicated work history and project readers stay available.
 
@@ -154,7 +160,7 @@ Open **Today → Daily log**, below the scratchpad. On a phone, tap **Daily log 
 
 **Resolve a blocker.** Open the blocker and choose **Resolve blocker**. Write a new result for today, or select an existing non-blocker entry from the same project dated on or after the blocker. Reopening keeps the result. Deleting a linked solution reopens its blockers.
 
-**Review a project.** Each project shows its two latest work entries and a searchable history. The Tasks and Notes panels size independently. They preview five tasks, two backlog items and three notes. Select **View all** for a full list with search. Date sorting puts pinned notes first. On phones use **•••** for task actions.
+**Review a project.** Each project shows its two latest work entries and a searchable history. Add a task or note above its list. Scroll within the panel to see everything beyond the first five tasks, two backlog items or three notes. Select **View all** to search the full list. Closing the reader returns you to your scroll position. Date sorting puts pinned notes first. On phones use **•••** for task actions.
 
 **Ask about past work.** In **Ask UltraNote**, choose a local provider and **Work Log** or **All sources**. Search for the original issue or a solution, then choose **Open** to check the source. Work entries stay out of cloud and MCP search.
 

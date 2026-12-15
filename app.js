@@ -3740,6 +3740,27 @@ function _OLD_syncMonthlyTasksToDaily_DISABLED(daily, dateKey){
 }
 
 // --- Views ---
+// Recurring commitments stay in one continuous list, even in compact mode.
+function filterSchedule(input, host, selector) {
+  const rows=host.querySelectorAll(selector);
+  const empty=document.createElement('div');
+  empty.className='muted';
+  empty.textContent='No matching tasks';
+  host.append(empty);
+  const filter=()=>{
+    const term=input.value.trim().toLowerCase();
+    let matches=0;
+    for(const row of rows){
+      const show=!term||row.textContent.toLowerCase().includes(term);
+      row.toggleAttribute('data-compact-away',!show);
+      if(show) matches++;
+    }
+    empty.hidden=matches>0;
+  };
+  input.oninput=filter;
+  filter();
+}
+
 function renderToday(){
   const key = selectedDailyDate || todayKey();
   const daily = db.notes.find(n=>n.type==='daily' && n.dateIndex===key && !n.deletedAt) || null;
@@ -3892,10 +3913,12 @@ function renderToday(){
         </div>
         <div id="taskDupHint" style="display:none;margin-top:4px;padding:6px 10px;background:#2a1f10;border:1px solid #f0c040;border-radius:6px;font-size:12px;color:#f0c040;"></div>
 
-        <div id="taskList" class="list" style="margin-top:8px;"></div>
-        <div id="prevTaskList" class="list"></div>
-        <div id="projectTaskList" class="list" style="margin-top:8px;display:none;"></div>
-        <div id="backlogList" class="list" style="margin-top:8px;display:none;border-top:1px solid var(--border);padding-top:8px;"></div>
+        <div class="today-lists">
+          <div id="taskList" class="list" style="margin-top:8px;"></div>
+          <div id="prevTaskList" class="list"></div>
+          <div id="projectTaskList" class="list" style="margin-top:8px;display:none;"></div>
+          <div id="backlogList" class="list" style="margin-top:8px;display:none;border-top:1px solid var(--border);padding-top:8px;"></div>
+        </div>
       </div>
       <div class="card today-capture">
         <div class="insight-quick"><span class="muted">Quick Capture</span>
@@ -4305,11 +4328,14 @@ function renderToday(){
     const tasksCollapsed = window._tasksCollapsed;
     const recArrow = recCollapsed ? '▶' : '▼';
     const tasksArrow = tasksCollapsed ? '▶' : '▼';
+    const recurringQuery=list.querySelector('#recurringFilter')?.value || '';
     const recurringHtml = recurring.length ? `
-      <div style='margin:0 0 8px;padding:6px 8px;background:var(--work-accent);border:1px solid var(--pill-border);border-radius:6px;'>
-        <div id='recurringHeader' class='muted' style='font-size:11px;margin-bottom:${recCollapsed?'0':'4px'};cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px;'>
-          <span>${recArrow}</span>
-          <span>🔁 Recurring (${recurring.filter(r=>!r.completed).length} open of ${recurring.length})</span>
+      <div class="today-group recurring-group">
+        <div class="recurring-heading">
+          <button type="button" id="recurringHeader" aria-expanded="${!recCollapsed}">
+            ${recArrow} Recurring · ${recurring.filter(r=>!r.completed).length} open of ${recurring.length}
+          </button>
+          ${!recCollapsed && recurring.length>6?'<input id="recurringFilter" type="search" aria-label="Filter recurring tasks" placeholder="Filter">':''}
         </div>
         ${recCollapsed ? '' : recurring.map(r => `
           <div class='row insight-task'>
@@ -4321,11 +4347,10 @@ function renderToday(){
           </div>`).join('')}
       </div>` : '';
     list.innerHTML = recurringHtml + (tasks.length ? `
-      <div style='margin:0;padding:6px 8px;background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:6px;'>
-        <div id='tasksHeader' class='muted' style='font-size:11px;margin-bottom:${tasksCollapsed?'0':'4px'};cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px;'>
-          <span>${tasksArrow}</span>
-          <span>🗒️ Tasks (${tasks.filter(t=>t.status!=='DONE').length} open of ${tasks.length})</span>
-        </div>
+      <div class="today-group">
+        <button type="button" id="tasksHeader" aria-expanded="${!tasksCollapsed}">
+          ${tasksArrow} Tasks · ${tasks.filter(t=>t.status!=='DONE').length} open of ${tasks.length}
+        </button>
         ${tasksCollapsed ? '' : tasks.map(t=> {
       const colors={high:'#ff6b6b',medium:'var(--acc)',low:'var(--priority-low)'};
       const ds = dueStatus(t.due);
@@ -4355,14 +4380,21 @@ function renderToday(){
     list.querySelectorAll('.task-actions .phone-only').forEach(btn=>btn.onclick=()=>{
       btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
     });
-    // bind handlers
-    const pageOptions={items:':scope > .row',inside:true,mobile:4,desktop:5,key,search:true};
-    CompactLists.attach(list.querySelector('#recurringHeader')?.parentElement,'recurring tasks',pageOptions);
+    // Keep the log next to a busy list. Checking off tasks and paging
+    // leave the layout stable. Collapsed groups need only their headings.
+    const visibleCount=(tasksCollapsed?0:tasks.length)+(recCollapsed?0:recurring.length);
+    list.closest('.today-grid')?.classList.toggle('busy-day',visibleCount>=8);
+    const recurringFilter=list.querySelector('#recurringFilter');
+    if(recurringFilter){
+      recurringFilter.value=recurringQuery;
+      filterSchedule(recurringFilter,recurringFilter.closest('.recurring-group'),'.insight-task');
+    }
+    const pageOptions={items:':scope > .row',inside:true,mobile:4,desktop:12,key,search:true};
     CompactLists.attach(list.querySelector('#tasksHeader')?.parentElement,'daily tasks',pageOptions);
     if(addedId) {
       const added=[...list.querySelectorAll('input[data-id]')].find(el=>el.dataset.id===addedId);
       CompactLists.reveal(added);
-      const panel=list.closest('.today-tasks');
+      const panel=list.closest('.today-lists');
       if(added && panel.scrollHeight>panel.clientHeight) added.scrollIntoView({block:'nearest'});
     }
     list.querySelector('#recurringHeader')?.addEventListener('click', () => {
@@ -4651,6 +4683,7 @@ function projectPreview(list,records,label,limit){
     list.after(button);
     list.previewButton=button;
     button.onclick=()=>{
+      const scrollTop=list.scrollTop;
       const panel=document.createElement('dialog');
       panel.className='wh-sheet project-reader';
       panel.setAttribute('aria-label','Project '+label);
@@ -4666,6 +4699,7 @@ function projectPreview(list,records,label,limit){
         if(list.parentNode===area){
           button.before(list);
           list.filterPreview();
+          list.scrollTop=scrollTop;
         }
       };
       panel.onclose=()=>{restore();panel.remove();};
@@ -4684,18 +4718,37 @@ function projectPreview(list,records,label,limit){
     };
   }
   const rows=Array.from(list.children).slice(list.id==='projBacklogList'?1:0);
-  button.hidden=records.length<=limit;
+  const long=records.length>limit;
+  button.hidden=!long;
   button.textContent='View all '+records.length+' '+label;
+  list.setAttribute('aria-label','Project '+label);
+  // Measure the first few rows, including wrapped labels and the backlog
+  // heading. The rest stay mounted and reachable by wheel, touch or keyboard.
+  list.previewObserver?.disconnect();
+  const measure=()=>{
+    if(!long || !list.classList.contains('project-scroll')) return;
+    const last=rows[limit-1];
+    const height=last.offsetTop+last.offsetHeight+list.clientTop;
+    list.style.setProperty('--preview-height',height+'px');
+  };
+  if(long){
+    list.previewObserver=new ResizeObserver(measure);
+    for(const row of rows.slice(0,limit)) list.previewObserver.observe(row);
+  }
   list.filterPreview=()=>{
     const panel=list.closest('.project-reader');
     const query=panel?.querySelector('input[type=search]').value.trim().toLowerCase();
     let total=0;
     records.forEach((record,i)=>{
-      const match=panel?(!query||[record.title,record.content,record.description,...(record.tags||[])].join(' ').toLowerCase().includes(query)):i<limit;
+      const match=!query||[record.title,record.content,record.description,...(record.tags||[])].join(' ').toLowerCase().includes(query);
       rows[i].hidden=!match;
       if(match) total++;
     });
     if(panel) panel.querySelector('[role=status]').textContent=query?total+' of '+records.length+' matching':'';
+    list.classList.toggle('project-scroll',!panel&&long);
+    if(!panel&&long) list.tabIndex=0;
+    else list.removeAttribute('tabindex');
+    measure();
   };
   list.filterPreview();
 }
@@ -4738,14 +4791,6 @@ function renderProjects(){
           <span class="muted" id="projTaskProgress"></span>
         </div>
       </div>
-      <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px;">
-        <input id="noteTitle" type="text" placeholder="New note title for this project" />
-        <select id="noteTemplate" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;">
-          <option value="">Template...</option>
-          ${db.templates.map(t=>`<option value="${t.id}">${htmlesc(t.name)}</option>`).join("")}
-        </select>
-        <button id="addNote" class="btn acc">Add Note</button>
-      </div>
       <section id="projectWork" aria-label="Project work history"></section>
     </div>
     <div class="grid-2 project-columns">
@@ -4754,15 +4799,15 @@ function renderProjects(){
           <strong>Project Tasks</strong>
           <span class="muted" id="projProgressInline"></span>
         </div>
-        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;">
-        <input id="projTaskTitle" type="text" placeholder="New project task"/>
+        <div class="project-create">
+          <input id="projTaskTitle" type="text" placeholder="New project task"/>
           <select id="projTaskPriority" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;">
             <option value="low">Low</option>
             <option value="medium" selected>Medium</option>
             <option value="high">High</option>
           </select>
           <input id="projTaskDueDate" type="date" style="padding:8px;background:var(--input-bg);border:1px solid var(--input-border);color:var(--fg);border-radius:6px;"/>
-          <button id="projAddTask" class="btn">Add Task</button>
+          <button id="projAddTask" class="btn acc">Add Task</button>
         </div>
         <div id="projTaskDupHint" style="display:none;margin-top:4px;padding:6px 10px;background:#2a1f10;border:1px solid #f0c040;border-radius:6px;font-size:12px;color:#f0c040;"></div>
         <div id="taskList" class="list" style="margin-top:8px;"></div>
@@ -4775,6 +4820,14 @@ function renderProjects(){
             <button id="sortTitle" class="btn" style="font-size:12px;">A-Z</button>
             <button id="sortDate" class="btn" style="font-size:12px;">Date</button>
           </div>
+        </div>
+        <div class="project-create">
+          <input id="noteTitle" type="text" placeholder="New note title for this project" />
+          <select id="noteTemplate" style="padding:8px;background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--fg);border-radius:6px;">
+            <option value="">Template...</option>
+            ${db.templates.map(t=>`<option value="${t.id}">${htmlesc(t.name)}</option>`).join("")}
+          </select>
+          <button id="addNote" class="btn acc">Add Note</button>
         </div>
         <div id="notes" class="list" style="margin-top:8px;"></div>
       </div>
@@ -4870,10 +4923,16 @@ function renderProjects(){
     if(hint) hint.style.display='none';
     const dueEl = document.getElementById("projTaskDueDate");
     const dueVal = dueEl && dueEl.value ? dueEl.value : null;
-    createTask({title, projectId:currentProjectId, priority:document.getElementById("projTaskPriority").value, due: dueVal});
+    const added=createTask({title, projectId:currentProjectId, priority:document.getElementById("projTaskPriority").value, due: dueVal});
     if(titleEl) titleEl.value="";
     if(dueEl) dueEl.value="";
     drawTasks();
+    const panel=document.querySelector('.project-columns #taskList');
+    const input=[...panel.querySelectorAll('[data-id]')].find(el=>el.dataset.id===added.id);
+    if(input && panel.classList.contains('project-scroll')){
+      const row=input.closest('#taskList > .row');
+      panel.scrollTop=row.offsetTop+row.offsetHeight-panel.clientHeight;
+    }
     refreshStats();
   };
   document.getElementById("projTaskTitle").onkeydown = e=>{ if(e.key==="Enter") document.getElementById("projAddTask").click(); };
@@ -6391,22 +6450,16 @@ function renderMonthly(){
   const currentMonthKey = todayKey().slice(0,7);
   const isCurrentMonth = monthKey === currentMonthKey;
   
-  // Preserve view mode
-  const preservedViewMode = localStorage.getItem('monthlyViewMode') || 'list';
-  
   content.innerHTML = `
-    <div class="card">
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
-        <strong>🗓️ Monthly Planning</strong>
-        <div class="row" style="gap:6px;align-items:center;">
-          <button id="monthPrev" class="btn" style="padding:4px 10px;font-size:14px;">◀</button>
-          <span style="font-size:14px;font-weight:600;min-width:140px;text-align:center;">${htmlesc(monthLabel)}</span>
-          <button id="monthNext" class="btn" style="padding:4px 10px;font-size:14px;${isCurrentMonth ? 'opacity:.4;cursor:default;' : ''}" ${isCurrentMonth ? 'disabled' : ''}>▶</button>
-        </div>
-        <div class="muted" style="font-size:12px;">Tasks for daily pages</div>
+    <div class="card month-heading">
+      <div><strong>Monthly Planning</strong><div class="muted">Tasks for daily pages</div></div>
+      <div class="month-picker">
+        <button id="monthPrev" class="btn" aria-label="Previous month">‹</button>
+        <strong>${htmlesc(monthLabel)}</strong>
+        <button id="monthNext" class="btn" aria-label="Next month" ${isCurrentMonth ? 'disabled' : ''}>›</button>
       </div>
-      <div class="row" style="gap:8px;">
-        <button id="monthlyNew" class="btn acc" style="flex:1;">＋ New Recurring Task</button>
+      <div class="month-actions">
+        <button id="monthlyNew" class="btn acc">＋ New Recurring Task</button>
         <button id="monthlyCopyPrev" class="btn" title="Copy tasks from previous month">Roll Over Tasks</button>
       </div>
     </div>
@@ -6414,6 +6467,7 @@ function renderMonthly(){
     <div class="card">
       <div class="row monthly-list-head" style="justify-content:space-between;align-items:center;margin-bottom:16px;">
         <strong>Scheduled Tasks</strong>
+        <input type="search" id="monthlyFilter" aria-label="Filter monthly tasks" placeholder="Filter tasks">
         <div class="row" style="gap:12px;align-items:center;">
           <div class="muted" style="font-size:12px;" id="monthlyTaskCount">0 tasks</div>
           <div class="row" style="gap:6px;">
@@ -6446,10 +6500,14 @@ function renderMonthly(){
     const gridBtn = document.getElementById('monthlyViewGrid');
     const listBtn = document.getElementById('monthlyViewList');
     if(gridBtn && listBtn) {
+      gridBtn.setAttribute('aria-pressed',String(viewMode==='grid'));
+      listBtn.setAttribute('aria-pressed',String(viewMode==='list'));
       gridBtn.classList.toggle('active', viewMode === 'grid');
       listBtn.classList.toggle('active', viewMode === 'list');
     }
     
+    const filter=document.getElementById('monthlyFilter');
+    filter.hidden=!tasks.length;
     if(!tasks.length){
       // Check if any prior month has tasks — offer smart roll-over
       const priorMonths = [...new Set((db.monthly || []).filter(t => !t.deletedAt).map(t => t.month).filter(Boolean))]
@@ -6472,7 +6530,6 @@ function renderMonthly(){
       } else {
         listEl.innerHTML = `<div class='muted' style='text-align:center;padding:32px 16px;grid-column:1/-1;'>No recurring tasks yet. Add one above to get started.</div>`;
       }
-      CompactLists.attach(listEl,'monthly tasks',{items:'.monthly-task-item',key:monthKey});
       return;
     }
     
@@ -6480,7 +6537,7 @@ function renderMonthly(){
       const tDays = Array.isArray(t.days) ? t.days : [];
       const dayNames = tDays.map(d => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(', ') || 'No days';
       const dayCount = tDays.length;
-      const daysSummary = dayCount === 7 ? 'Daily' : 
+      const daysSummary = dayCount === 7 ? 'Daily' :
                          dayCount === 5 && tDays.every(d => d >= 1 && d <= 5) ? 'Weekdays' :
                          dayCount === 2 && tDays.includes(0) && tDays.includes(6) ? 'Weekends' :
                          dayCount === 2 && tDays.includes(2) && tDays.includes(4) ? 'T/TH' :
@@ -6498,12 +6555,12 @@ function renderMonthly(){
           ${descSnippet}
           <div class='monthly-task-schedule'>
             <span class='monthly-schedule-badge'>${htmlesc(daysSummary)}</span>
-            <span class='muted'>${dayCount < 7 ? `${dayCount} day${dayCount !== 1 ? 's' : ''}/week` : 'Every day'}</span>
+            ${dayCount < 7 ? `<span class="muted">${dayCount} day${dayCount !== 1 ? 's' : ''}/week</span>` : ''}
           </div>
         </div>`;
     }).join('');
     
-    CompactLists.attach(listEl,'monthly tasks',{items:'.monthly-task-item',key:monthKey,search:true,mobile:4});
+    filterSchedule(filter,listEl,'.monthly-task-item');
     // Attach delete handlers with improved confirmation
     listEl.querySelectorAll('[data-del]').forEach(btn => {
       btn.onclick = () => {
@@ -6807,8 +6864,9 @@ function renderMonthly(){
         const todayNote = db.notes.find(n => n.type === 'daily' && n.dateIndex === todayStr && !n.deletedAt);
         if(todayNote) syncMonthlyTasksToDaily(todayNote, todayStr);
         save();
+        document.getElementById('monthlyFilter').value='';
         drawMonthlyList();
-        CompactLists.reveal(document.querySelector('#monthlyTasksList .monthly-task-item:last-child'));
+        [...document.querySelectorAll('#monthlyTasksList .monthly-task-item')].at(-1)?.scrollIntoView({block:'nearest'});
       };
 
       modal.onclick = (e) => { if(e.target === modal) close(); };
