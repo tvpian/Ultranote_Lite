@@ -6,7 +6,7 @@ module.exports=function installAssistant(app,readData,attachmentPath) {
   app.post('/api/ai/search',async(req,res)=>{
     const {query,scope='all',seed=[],provider}=req.body||{};
     if(typeof query!=='string'||query.length>2000||!Array.isArray(seed)||seed.length>6||
-       !['all','lab','papers','links','notes','tasks','projects'].includes(scope))
+       !['all','lab','papers','links','notes','tasks','projects','work'].includes(scope))
       return res.status(400).json({error:'Check your search and source filters.'});
     try{
       const result=await index.search(readData(),{query,scope,seed,local:provider!=='openai'},()=>res.destroyed);

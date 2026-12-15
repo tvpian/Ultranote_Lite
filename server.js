@@ -263,6 +263,34 @@ button:hover{filter:brightness(.92)}
 [data-theme=light] .err{color:#ac3724}
 .note{color:var(--muted); font-size:13px; text-align:center; margin:22px auto 0; max-width:38ch; overflow-wrap:anywhere}
 @media(max-width:500px){body{padding:16px}form{padding:22px}h1{font-size:clamp(19px,5.7vw,25px)}.brand{margin-bottom:18px}}
+@media(max-width:650px){
+  /* First visit has no saved workspace colors. Keep cached themes device-local. */
+  :root:not([data-scenery]){
+    --bg:#081728; --card:#11263d; --header-bg:#123857; --horizon:#5eaecc;
+    --sun:#ffe0a3; --muted:#c0d5e7; --acc:#8ee2ff; --action:#126789;
+  }
+  body{
+    padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));
+    background:radial-gradient(ellipse 110% 60% at 55% 0%,color-mix(in srgb,var(--horizon) 46%,transparent),transparent),
+      radial-gradient(ellipse 90% 50% at 0 100%,color-mix(in srgb,var(--action) 20%,transparent),transparent),var(--bg);
+  }
+  .card{
+    background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 7%,var(--card)),var(--card));
+    border-color:color-mix(in srgb,var(--acc) 35%,var(--card));
+    box-shadow:0 16px 48px #0003;
+  }
+  [data-palette=black][data-scenery] .card{
+    background:linear-gradient(150deg,#24282d,#101215 70%);
+    border-color:#565b61;
+  }
+  .brand{margin-bottom:20px}
+  .scene{aspect-ratio:3.05}
+  form{padding:20px}
+  .date{margin-bottom:18px}
+  input{background:color-mix(in srgb,var(--muted) 8%,var(--bg))}
+  button[type=submit]{margin-top:16px;min-height:48px}
+  .note{font-size:14px;margin-top:18px;max-width:34ch}
+}
 @media(max-height:530px){.scene,.note{display:none}}
 </style>
 </head>
@@ -276,7 +304,7 @@ button:hover{filter:brightness(.92)}
       <p id="dateline" class="date"></p>
       <label for="pw">Password</label>
       <div class="field">
-        <input id="pw" type="password" name="password" placeholder="Enter password" autocomplete="current-password" autofocus required>
+        <input id="pw" type="password" name="password" placeholder="Enter password" autocomplete="current-password" required>
         <button id="reveal" type="button" aria-label="Show password" aria-pressed="false">
           <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
             <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/>
@@ -298,6 +326,11 @@ button:hover{filter:brightness(.92)}
     document.querySelector('form').action='/login?dest=ask'+location.hash;
   }
   const input=document.getElementById('pw');
+  if(matchMedia('(min-width:651px) and (pointer:fine)').matches) input.focus();
+  if(matchMedia('(max-width:650px)').matches&&!document.documentElement.hasAttribute('data-scenery')){
+    applyWorkspaceIcon({'--action':'#126789','--acc':'#8ee2ff'},'dark');
+    document.querySelector('meta[name=theme-color]').content='#123857';
+  }
   document.getElementById('reveal').onclick=function(){
     const visible=input.type==='password';
     input.type=visible?'text':'password';
@@ -1203,7 +1236,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/work-log.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/work-log.js', '/work-history.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);

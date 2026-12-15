@@ -132,6 +132,8 @@ Incomplete tasks roll over automatically when you cross midnight (toggleable). P
   <em>Below the active task list: <strong>📋 Unfinished from previous days</strong> (with FROM-date chips and overdue badges) and a per-day <strong>Backlog</strong> parking lot — nothing slips through the crack between days.</em>
 </p>
 
+On a phone, [sign-in](docs/screenshots/mobile-sign-in.png) uses a blue mountain scene on first visit. Once the browser has a saved theme, sign-in follows the device’s cached palette and scenery preference.
+
 ### Daily log and local work summaries
 
 Open **Today → Daily log**, below the scratchpad. On a phone, tap **Daily log ↓** near the top of Today to jump there.
@@ -141,6 +143,14 @@ Open **Today → Daily log**, below the scratchpad. On a phone, tap **Daily log 
 3. Under **Work summary**, select **Daily** for the displayed date or **Weekly** for its Monday–Sunday week. Review the dates and entry count, then select **Generate**. You can continue using the journal while the local model works.
 4. Expand a result to check its source entries. Use **Copy summary** for your stand-up or weekly report. Review the text before sharing. AI summaries can contain errors.
 5. Switch to **Personal Journal** for reflections, mood and timestamps. Existing journal entries stay in place.
+
+**Keep Today short.** The three newest entries appear as single-line previews. Tap a preview for the full text or use **Edit** to correct it. The project filter applies to the timeline. Daily and weekly summaries still include all projects. **View history** or **Show earlier** opens a searchable panel with morning, afternoon and evening groups. Switch to **All dates** to find previous work. Select a type count to narrow the list.
+
+**Resolve a blocker.** Open the blocker and choose **Resolve blocker**. Write a new result for today, or select an existing non-blocker entry from the same project dated on or after the blocker. Reopening keeps the result. Deleting a linked solution reopens its blockers.
+
+**Review a project.** Each project shows its two latest work entries and a searchable history. The Tasks and Notes panels size independently. They preview five tasks, two backlog items and three notes. Select **View all** for a full list with search. Date sorting puts pinned notes first. On phones use **•••** for task actions.
+
+**Ask about past work.** In **Ask UltraNote**, choose a local provider and **Work Log** or **All sources**. Search for the original issue or a solution, then choose **Open** to check the source. Work entries stay out of cloud and MCP search.
 
 Work Log saves without an AI model. Summaries use the [local server model configured for research briefings](#daily-research-briefing), in order of preference LM Studio, llama.cpp, then Ollama. Only work entries for the selected period are used, including their timestamps, project names and types. Personal journal text, moods, daily notes and scratchpad content are excluded. There is no cloud fallback.
 

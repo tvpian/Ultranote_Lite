@@ -22,6 +22,7 @@ const WorkLog=(()=>{
     if(!log||!(log.revision>(db.workLog?.revision||0))) return;
     db.workLog=log;
     refresh?.();
+    WorkHistory.sync();
   }
   async function post(path,payload){
     const res=await fetch('/api/work-log'+path,{method:'POST',headers:{
@@ -58,17 +59,20 @@ const WorkLog=(()=>{
         </fieldset>
       </form>
       <div role="alert" id="workError"></div>
+      <div id="workTimeline"></div>
       <div id="workSummary">
-        <div class="wl-row"><strong>Work summary</strong><span class="wl-local">Local AI</span></div>
+        <div class="wl-row"><strong>Work summary</strong><span class="wl-local">Local AI · All projects</span></div>
+        <div class="wl-generate">
         <div class="wl-row wl-switch" role="group" aria-label="Summary period">
           <button type="button" data-scope="daily">Daily</button>
           <button type="button" data-scope="weekly">Weekly</button>
         </div>
-        <div class="wl-row wl-generate"><span id="workRange"></span><button class="btn" id="workGenerate"></button></div>
+          <button class="btn" id="workGenerate"></button>
+        </div>
+        <span id="workRange"></span>
         <div role="status" id="workStatus"></div>
         <div id="workReport"></div>
-      </div>
-      <div id="workTimeline"></div>`;
+      </div>`;
     const form=find('#workForm');
     const {entry,project,kind,time}=form.elements;
     for(const p of db.projects||[]) if(!p.deletedAt&&!p.archivedAt) project.add(new Option(p.name,p.id));
@@ -134,32 +138,19 @@ const WorkLog=(()=>{
       }
       refresh?.();
     };
-    function timeline(entries){
-      const list=find('#workTimeline');
-      list.innerHTML=entries.length?`<div class="wl-count">${entries.length} ${entries.length===1?'entry':'entries'} · ${dateLabel(day)}</div>`:
-        '<div class="wl-count">No work entries yet for this day.</div>';
-      for(const row of entries){
-        const article=document.createElement('article');
-        article.innerHTML=`<div class="wl-row"><time>${esc(row.time)}</time><strong>${esc(row.kind)}</strong>
-          <span>${esc(row.project)}</span><button type="button" class="wl-link" data-edit-work>Edit</button></div>
-          <p>${esc(row.text)}</p>`;
-        const edit=article.querySelector('button');
-        edit.disabled=!!draft.busy;
-        edit.setAttribute('aria-label','Edit work entry at '+row.time);
-        edit.onclick=async()=>{
-          if(draft.text&&draft.id!==row.id&&!await showConfirm('Discard the current draft to edit this entry?','Discard')) return;
-          Object.assign(draft,{id:row.id,version:row.version,text:row.text,projectId:row.projectId,
-            project:row.project,time:row.time,kind:row.kind,error:''});
-          fill();
-          find('#workDelete').hidden=false;
-          entry.focus();
-        };
-        list.append(article);
-      }
+    async function edit(row){
+      if(draft.busy) return;
+      if(draft.text&&draft.id!==row.id&&!await showConfirm('Discard the current draft to edit this entry?','Discard')) return;
+      Object.assign(draft,{id:row.id,version:row.version,text:row.text,projectId:row.projectId,
+        project:row.project,time:row.time,kind:row.kind,error:''});
+      fill();
+      find('#workDelete').hidden=false;
+      entry.focus();
     }
     const remove=find('#workDelete');
     remove.onclick=async()=>{
-      if(!await showConfirm('Delete this work entry? Its daily and weekly summaries will be cleared.','Delete')) return;
+      const linked=db.workLog.entries.some(e=>!e.deletedAt&&e.resolvedBy===draft.id);
+      if(!await showConfirm('Delete this work entry? Affected summaries will be cleared.'+(linked?' Linked blockers will reopen.':''),'Delete')) return;
       draft.busy=true;
       fill();
       try{
@@ -232,7 +223,7 @@ const WorkLog=(()=>{
       const range=period(day,draft.scope);
       const rows=(db.workLog?.entries||[]).filter(r=>!r.deletedAt&&range.start<=r.day&&r.day<=range.end);
       const daily=rows.filter(r=>r.day===day).sort((a,b)=>b.time.localeCompare(a.time)||b.createdAt.localeCompare(a.createdAt));
-      timeline(daily);
+      WorkHistory.timeline(find('#workTimeline'),daily,day,draft,edit);
       const report=db.workLog?.reports.find(r=>r.scope===range.scope&&r.start===range.start);
       const dates=draft.scope==='daily'?dateLabel(day):dateLabel(range.start)+' – '+dateLabel(range.end);
       find('#workRange').textContent=dates+' · '+rows.length+(rows.length===1?' entry':' entries');
@@ -264,6 +255,6 @@ const WorkLog=(()=>{
     refresh=()=>{if(active()){if(find('fieldset').disabled!==!!draft.busy) fill();draw();}};
     draw();
   }
-  return {mount,receive};
+  return {mount,receive,post,message,newId,kinds};
 })();
 if(typeof module!=='undefined') module.exports=WorkLog;

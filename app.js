@@ -4614,6 +4614,65 @@ function renderToday(){
   window.addEventListener('keydown', globalDailyKeyHandler, handlerOpts);
   window._todayKeyHandler = globalDailyKeyHandler;
 }
+// Keep one live list with its original action handlers. Move it into the
+// full-height reader for search, then put it back when the reader closes.
+function projectPreview(list,records,label,limit){
+  let button=list.previewButton;
+  if(!button){
+    button=document.createElement('button');
+    button.className='wh-history';
+    button.dataset.full=list.id;
+    list.after(button);
+    list.previewButton=button;
+    button.onclick=()=>{
+      const panel=document.createElement('dialog');
+      panel.className='wh-sheet project-reader';
+      panel.setAttribute('aria-label','Project '+label);
+      panel.innerHTML='<div class="wh-head"><strong></strong><button class="btn" autofocus>Close</button></div>'+
+        '<div class="wh-tools"><input type="search"></div><div class="wh-body"><div class="muted" role="status"></div></div>';
+      const input=panel.querySelector('input');
+      input.placeholder='Search '+label;
+      input.setAttribute('aria-label',input.placeholder);
+      panel.querySelector('strong').textContent='Project '+label;
+      panel.querySelector('button').onclick=()=>panel.close();
+      const area=panel.querySelector('.wh-body');
+      const restore=()=>{
+        if(list.parentNode===area){
+          button.before(list);
+          list.filterPreview();
+        }
+      };
+      panel.onclose=()=>{restore();panel.remove();};
+      // Existing note and task editors take over the workspace.
+      panel.addEventListener('click',event=>{
+        if(event.target.closest('[data-open],[data-edit],[data-b],[data-drop]')){
+          panel.close();
+          restore();
+        }
+      },true);
+      document.body.append(panel);
+      area.append(list);
+      input.oninput=()=>{list.filterPreview();area.scrollTop=0;};
+      list.filterPreview();
+      panel.showModal();
+    };
+  }
+  const rows=Array.from(list.children).slice(list.id==='projBacklogList'?1:0);
+  button.hidden=records.length<=limit;
+  button.textContent='View all '+records.length+' '+label;
+  list.filterPreview=()=>{
+    const panel=list.closest('.project-reader');
+    const query=panel?.querySelector('input[type=search]').value.trim().toLowerCase();
+    let total=0;
+    records.forEach((record,i)=>{
+      const match=panel?(!query||[record.title,record.content,record.description,...(record.tags||[])].join(' ').toLowerCase().includes(query)):i<limit;
+      rows[i].hidden=!match;
+      if(match) total++;
+    });
+    if(panel) panel.querySelector('[role=status]').textContent=query?total+' of '+records.length+' matching':'';
+  };
+  list.filterPreview();
+}
 function renderProjects(){
   const selectorHTML = db.projects && db.projects.length ? `
     <div id="projectSelectorContainer" class="card">
@@ -4661,8 +4720,9 @@ function renderProjects(){
         </select>
         <button id="addNote" class="btn acc">Add Note</button>
       </div>
+      <section id="projectWork" aria-label="Project work history"></section>
     </div>
-    <div class="grid-2">
+    <div class="grid-2 project-columns">
       <div class="card">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <strong>Project Tasks</strong>
@@ -4694,6 +4754,7 @@ function renderProjects(){
       </div>
     </div>`;
   wireReferencePromptsCard();
+  WorkHistory.project(selectedProject.id);
   // Exclude deleted tasks when retrieving project tasks/backlog
   function getProjectTasks(){
     // Exclude tasks that have been soft-deleted (deletedAt) or moved to backlog. Only
@@ -4713,9 +4774,10 @@ function renderProjects(){
   }
   function getProjectNotes(){ return db.notes.filter(n=> n.projectId===currentProjectId && (!n.type || n.type==='note') && !n.deletedAt); }
   function drawNotes(){
-    const notes = getProjectNotes().sort((a,b)=> sortBy==="title"? a.title.localeCompare(b.title) : b.updatedAt.localeCompare(a.updatedAt));
+    const notes = getProjectNotes().sort((a,b)=> sortBy==="title"? (a.title||'').localeCompare(b.title||'') :
+      Number(!!b.pinned)-Number(!!a.pinned)||(b.updatedAt||'').localeCompare(a.updatedAt||''));
     const listEl = document.getElementById("notes");
-    if(!notes.length){ listEl.innerHTML = `<div class='card muted'>No notes yet. Add one above.</div>`; return; }
+    if(!notes.length){ listEl.innerHTML = `<div class='card muted'>No notes yet. Add one above.</div>`; projectPreview(listEl,notes,'notes',3); return; }
     listEl.innerHTML = notes.map(n=> `<div class="card">
       <div class="row" style="justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
         <strong style="flex:1;min-width:0;word-break:break-word;">${htmlesc(n.title)}</strong>
@@ -4731,8 +4793,9 @@ function renderProjects(){
         <button class="btn" data-del="${n.id}">Delete</button>
       </div>
     </div>`).join("");
+    projectPreview(listEl,notes,'notes',3);
     listEl.querySelectorAll('[data-open]').forEach(b=> b.onclick = ()=> openNote(b.dataset.open));
-    listEl.querySelectorAll('[data-pin]').forEach(b=> b.onclick = ()=> { const note=db.notes.find(x=>x.id===b.dataset.pin); if(note){ note.pinned=!note.pinned; save(); drawNotes(); } });
+    listEl.querySelectorAll('[data-pin]').forEach(b=> b.onclick = ()=> { const note=db.notes.find(x=>x.id===b.dataset.pin); if(note){ updateNote(note.id,{pinned:!note.pinned}); drawNotes(); } });
     listEl.querySelectorAll('[data-del]').forEach(b=> b.onclick = async ()=> {
       const note = db.notes.find(x => x.id === b.dataset.del);
       const tCount = note ? db.tasks.filter(t => t.noteId === note.id && !t.deletedAt).length : 0;
@@ -4821,14 +4884,19 @@ function renderProjects(){
           <input type="checkbox" ${t.status==="DONE"?"checked":''} data-id="${t.id}" style="flex-shrink:0;"/>
           <span class="${t.status==='DONE'?'muted':''}" style="border-left:3px solid ${colors[t.priority||'medium']};padding-left:8px;word-break:break-word;flex:1;min-width:0;">${LinkLabels.html(t.title)}${t.due ? ` <span class='pill'>${formatDateString(t.due)}</span>` : ''}</span>
         </label>
-        <div class='row' style='gap:6px;flex-shrink:0;flex-wrap:wrap;'>
-          <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
+        <div class='row task-actions' style='gap:6px;flex-shrink:0;flex-wrap:wrap;'>
+          <button class='btn phone-only' aria-label='Project task actions' aria-expanded='false'>•••</button>
+          <button class='btn' aria-label='Edit task' data-edit='${t.id}' style='font-size:11px;'>✎</button>
           ${t.status!=='DONE'?`<button class='btn' data-b='${t.id}' style='font-size:13px;padding:2px 6px;' title='Send to backlog (optional reason)'>📦</button>`:''}
           ${t.status!=='DONE'?`<button class='btn' data-drop='${t.id}' style='font-size:13px;padding:2px 6px;color:#f88;' title='Drop with required reason'>⊘</button>`:''}
-          <button class='btn' data-del='${t.id}'>✕</button>
+          <button class='btn' aria-label='Delete task' data-del='${t.id}'>✕</button>
         </div>
       </div>`;
     }).join("");
+    projectPreview(list,tasks,'tasks',5);
+    list.querySelectorAll('.task-actions .phone-only').forEach(btn=>btn.onclick=()=>{
+      btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
+    });
     list.querySelectorAll("input[type=checkbox]").forEach(cb=> cb.onchange = ()=>{ setTaskStatus(cb.dataset.id, cb.checked?"DONE":"TODO"); drawTasks(); refreshStats(); drawBacklog(); });
     list.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=>{ deleteTask(b.dataset.del); drawTasks(); refreshStats(); drawBacklog(); });
     list.querySelectorAll('[data-b]').forEach(b=> b.onclick = async ()=>{
@@ -4852,7 +4920,9 @@ function renderProjects(){
         <button class='btn' data-r='${t.id}' style='font-size:11px;'>Restore</button>
         <button class='btn' data-del='${t.id}' style='font-size:11px;'>✕</button>
       </div>
-    </div>`).join("") : `<div class='muted' style='font-size:12px;'>No backlog tasks</div>`); list.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=> { setTaskStatus(b.dataset.r,'TODO'); drawTasks(); drawBacklog(); }); list.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=> { deleteTask(b.dataset.del); drawBacklog(); refreshStats(); });
+    </div>`).join("") : `<div class='muted' style='font-size:12px;'>No backlog tasks</div>`);
+    projectPreview(list,tasks,'backlog tasks',2);
+    list.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=> { setTaskStatus(b.dataset.r,'TODO'); drawTasks(); drawBacklog(); refreshStats(); }); list.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=> { deleteTask(b.dataset.del); drawBacklog(); refreshStats(); });
   }
   drawTasks();
   drawNotes();

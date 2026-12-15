@@ -11,6 +11,14 @@ const trimURL=s=>String(s||'').replace(/https?:\/\/[^\s]+/gi,raw=>{
 function records(db,local){
   const list=workspaceSources(db);
   if(!local) return list;
+  const work=live(db.workLog?.entries);
+  const byId=new Map(work.map(row=>[row.id,row]));
+  for(const row of work){
+    const solution=byId.get(row.resolvedBy);
+    const status=row.kind==='Blocker'?(solution?'Resolved':'Open'):'';
+    list.push({id:'work:'+row.id,title:[row.day,row.time,row.project,status,row.kind].filter(Boolean).join(' · '),
+      text:join([row.text,solution&&'Resolution · '+solution.day+' · '+solution.text])});
+  }
   const notes=new Map(live(db.notes).map(n=>['notes:'+n.id,n]));
   const titles=new Map();
   for(const s of list){

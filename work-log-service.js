@@ -10,9 +10,39 @@ function commit(db,write){
   db.workLog.revision++;
   return write(db)?success(db.workLog):fail(500,'Could not save the work log. Please retry.');
 }
+const validId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
+const validTime=time=>typeof time==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+// Store the relationship on the blocker. Reopening keeps the result as history.
+function resolution(log,blocker,input,now,changed){
+  if(blocker.kind!=='Blocker') return fail(400,'Only blockers can be resolved.');
+  if(input.action==='reopen'){
+    if(!blocker.resolvedBy) return conflict();
+    delete blocker.resolvedBy;
+  }else{
+    const {resultId,solution}=input;
+    if(blocker.resolvedBy||!validId(resultId)||blocker.id===resultId) return conflict();
+    let result=log.entries.find(e=>e.id===resultId);
+    if(solution){
+      const text=typeof solution.text==='string'?solution.text.trim():'';
+      if(result||!text||text.length>1500||!validDay(solution.day)||solution.day<blocker.day||!validTime(solution.time))
+        return fail(400,'Check the resolution date, time and text.');
+      result={id:resultId,day:solution.day,time:solution.time,kind:'Result',text,
+        projectId:blocker.projectId,project:blocker.project,createdAt:now,updatedAt:now,version:1};
+      log.entries.push(result);
+      changed.add(result.day);
+    }else if(!result||result.deletedAt||result.version!==input.resultVersion||result.kind==='Blocker'||
+      result.projectId!==blocker.projectId||result.day<blocker.day){
+      return fail(409,'Choose a current entry in the same project dated on or after this blocker.');
+    }
+    blocker.resolvedBy=resultId;
+  }
+  blocker.updatedAt=now;
+  blocker.version++;
+}
 function change(input,read,write){
   const {action,id,day,time,kind,projectId='',version}=input||{};
-  if(!['add','edit','delete'].includes(action)||!validDay(day)||typeof id!=='string'||!/^[0-9a-f]{32}$/.test(id))
+  if(!['add','edit','delete','resolve','reopen'].includes(action)||!validDay(day)||!validId(id))
     return fail(400,'Invalid work entry.');
   const db=read();
   if(!db) return fail(503,'Workspace unavailable.');
@@ -20,14 +50,29 @@ function change(input,read,write){
   const existing=log.entries.find(e=>e.id===id);
   const now=new Date().toISOString();
   if(action!=='add'&&(!existing||existing.day!==day||existing.version!==version||existing.deletedAt)) return conflict();
-  if(action==='delete'){
+  const changed=new Set([day]);
+  const linked=log.entries.filter(e=>!e.deletedAt&&e.resolvedBy===id);
+  if(action==='resolve'||action==='reopen'){
+    const error=resolution(log,existing,input,now,changed);
+    if(error) return error;
+  }else if(action==='delete'){
+    for(const blocker of linked){
+      delete blocker.resolvedBy;
+      blocker.updatedAt=now;
+      blocker.version++;
+      changed.add(blocker.day);
+    }
+    delete existing.resolvedBy;
     existing.deletedAt=now;
     existing.text='';
     existing.version++;
   }else{
     const text=typeof input.text==='string'?input.text.trim():'';
-    if(!kinds.includes(kind)||!text||text.length>1500||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||
+    if(!kinds.includes(kind)||!text||text.length>1500||!validTime(time)||
       typeof projectId!=='string'||projectId.length>200) return fail(400,'Check the time, type and entry (up to 1,500 characters).');
+    if((existing?.resolvedBy&&(kind!=='Blocker'||projectId!==existing.projectId))||
+      (linked.length&&(kind==='Blocker'||projectId!==existing.projectId)))
+      return fail(409,'Reopen the linked blocker before changing this project or relationship.');
     const item={day,time,kind,text,projectId};
     if(action==='add'&&existing){
       // Lost response after a successful save. Do not insert a second row.
@@ -40,7 +85,7 @@ function change(input,read,write){
     else log.entries.push({...item,id,version:1,createdAt:now,updatedAt:now});
   }
   // Never present an old report as current after an addition, correction or deletion.
-  log.reports=log.reports.filter(r=>day<r.start||day>r.end);
+  log.reports=log.reports.filter(r=>![...changed].some(d=>d>=r.start&&d<=r.end));
   return commit(db,write);
 }
 
@@ -56,7 +101,8 @@ const instructions=[
 function sources(db,{start,end}){
   return (db?.workLog?.entries||[]).filter(e=>!e.deletedAt&&start<=e.day&&e.day<=end)
     .sort((a,b)=>a.day.localeCompare(b.day)||a.time.localeCompare(b.time)||a.createdAt.localeCompare(b.createdAt))
-    .map(({id,day,time,project,kind,text,version},i)=>({id,version,record:{source:i+1,day,time,project,kind,text}}));
+    .map(({id,day,time,project,kind,text,version,resolvedBy},i)=>({id,version,
+      record:{source:i+1,day,time,project,kind,text,...(kind==='Blocker'?{status:resolvedBy?'Resolved':'Open'}:{})}}));
 }
 function batches(rows){
   // Fit the local model's context without dropping the end of a busy week.

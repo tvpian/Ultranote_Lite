@@ -22,6 +22,7 @@ def check_entry(page):
     assert 'no-store' in response.headers['cache-control']
     assert view.is_visible('.scene svg')
     assert view.get_attribute('html','data-palette')=='black'
+    assert view.evaluate("getComputedStyle(document.querySelector('.card')).backgroundImage.includes('gradient')")
     assert view.evaluate("document.documentElement.scrollWidth<=innerWidth")
     view.click('#reveal')
     assert view.get_attribute('#pw','type')=='text'
@@ -389,6 +390,10 @@ def check_signed_out_capture(browser,url):
     phone.set_default_timeout(5500)
     assert context.request.post(url+'/api/capture',data={},headers={'X-Requested-With':'XMLHttpRequest'}).status==401
     phone.goto(url+'/?dest=ask#capture=https%3A%2F%2Fexample.org%2Fsign-in%3Fa%3Db%2Bc%26q%3D1')
+    assert phone.evaluate('''()=>getComputedStyle(document.body).backgroundColor==='rgb(8, 23, 40)' &&
+      document.activeElement.id!=='pw' && document.querySelector('button[type=submit]').getBoundingClientRect().bottom<innerHeight''')
+    if os.getenv('ULTRA_SHOTS'):
+        phone.screenshot(path='/tmp/compact-login.png')
     phone.fill('[name=password]','temporary-fixture')
     phone.press('[name=password]','Enter')
     phone.wait_for_selector('.phone-capture[open]')
@@ -1167,6 +1172,99 @@ def check_work_log(page,go,save):
     print('Work log and journal passed')
 
 
+def check_compact(page,go,save):
+    go('today')
+    page.evaluate("""()=>{
+      db.projects.push({id:'compact',name:'Perception',createdAt:nowISO(),updatedAt:nowISO()});
+      render();
+    }""")
+    save()
+    page.set_viewport_size({'width':360,'height':740})
+    page.wait_for_timeout(400)
+    def add(first,last):
+        page.evaluate("""async ([first,last])=>{
+          for(let i=first;i<=last;i++){
+            const text=i===30?'Camera clock drift':('Prototype '+i+' · '+'Long measurement. '.repeat(79)+'END');
+            await WorkLog.post('',{action:'add',id:WorkLog.newId(),day:todayKey(),kind:i===30?'Blocker':'Experiment',
+              time:(i===30?'23':i===29?'15':'10')+':'+String(i).padStart(2,'0'),projectId:i===29?'':'compact',text});
+          }
+        }""",[first,last])
+    add(1,3)
+    page.wait_for_selector('#workTimeline article:nth-of-type(3)')
+    size=lambda:page.locator('#workTimeline').evaluate('el=>el.offsetHeight')
+    before=size()
+    add(4,30)
+    assert size()<=before+8 and size()<270
+    assert page.locator('#workTimeline article').count()==3
+    assert page.locator('#workTimeline').evaluate('el=>el.scrollWidth<=el.clientWidth')
+    page.select_option('#workTimeline select','compact')
+    page.click('#workTimeline .wh-history')
+    page.wait_for_selector('.wh-sheet[open]')
+    assert page.locator('.wh-sheet .wh-row').count()==29
+    assert page.locator('.wh-sheet').evaluate('el=>el.scrollWidth<=el.clientWidth')
+    page.select_option('.wh-sheet [data-project]','*')
+    for group in ['Morning','Afternoon','Evening']:
+        assert group in page.inner_text('.wh-sheet .wh-body')
+    page.fill('.wh-tools input','Prototype 21')
+    assert page.locator('.wh-sheet .wh-row').count()==1
+    page.click('.wh-sheet .wh-preview')
+    assert page.locator('.wh-sheet[open]').last.locator('p').inner_text().endswith('END')
+    assert page.locator('.wh-sheet[open]').last.evaluate('el=>el.offsetHeight<=innerHeight')
+    page.keyboard.press('Escape')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('.wh-sheet',state='detached')
+    page.locator('#workTimeline .wh-preview').first.click()
+    page.click('button:text("Resolve blocker")')
+    page.fill('.wh-sheet textarea','Resynced the camera clock')
+    page.click('button:text("Mark resolved")')
+    page.wait_for_selector('.wh-sheet',state='detached')
+    assert 'Resolved' in page.inner_text('#workTimeline')
+    page.set_viewport_size({'width':1360,'height':900})
+    page.wait_for_timeout(400)
+    go('ask')
+    page.select_option('#askScope','work')
+    page.fill('#question','Camera clock drift')
+    page.click('button:text("Find sources")')
+    page.locator('#excerpts [data-source-index]').first.click()
+    assert 'Resynced' in page.inner_text('.wh-sheet')
+    page.click('.wh-head button')
+    page.evaluate("""()=>{
+      for(let i=0;i<16;i++){
+        createNote({title:'Device '+i,content:'Experiment record '+i,projectId:'compact',type:'note'});
+        createTask({title:'Test protocol '+i,projectId:'compact',priority:'medium'});
+      }
+      openProjectContext('compact');
+    }""")
+    assert page.locator('#projectWork .wh-row').count()==2
+    page.click('#projectWork .btn')
+    assert page.locator('.wh-sheet .wh-row').count()==30
+    page.click('.wh-head button')
+    assert page.locator('#notes > .card:visible').count()==3
+    assert page.locator('#taskList > .row:visible').count()==5
+    assert page.locator('.project-columns').evaluate("el=>getComputedStyle(el).alignItems==='start'")
+    page.click('[data-full=notes]')
+    page.fill('.project-reader input[type=search]','record 15')
+    assert page.locator('.project-reader #notes > .card:visible').count()==1
+    page.click('.project-reader [data-pin]:visible')
+    page.click('.project-reader .wh-head button')
+    page.wait_for_selector('.project-reader',state='detached')
+    assert 'Device 15' in page.locator('#notes .card').first.inner_text()
+    page.set_viewport_size({'width':360,'height':740})
+    page.wait_for_timeout(400)
+    page.click('[data-full=taskList]')
+    page.fill('.project-reader input[type=search]','protocol 12')
+    assert not page.is_visible('.project-reader #taskList .row:visible [data-edit]')
+    page.click('.project-reader .phone-only:visible')
+    assert page.is_visible('.project-reader #taskList [data-edit]:visible')
+    page.check('.project-reader #taskList input:visible')
+    assert page.evaluate("db.tasks.find(t=>t.title==='Test protocol 12').status==='DONE'")
+    page.click('.project-reader .wh-head button')
+    page.wait_for_selector('.project-reader',state='detached')
+    assert page.locator('#taskList > .row:visible').count()==5
+    page.set_viewport_size({'width':1360,'height':900})
+    print('Compact work logs, local Ask and project readers passed')
+
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -1298,6 +1396,7 @@ def exercise(browser, url):
     check_notebooks(page,go)
     check_insights(page,go,save)
     check_work_log(page,go,save)
+    check_compact(page,go,save)
     assert not errors, errors
     print('Workspace passed')
     context.close()

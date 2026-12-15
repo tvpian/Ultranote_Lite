@@ -33,7 +33,7 @@ These examples use sample records and simulated model responses.
 
 ## Ask across the workspace
 
-Choose your local model in **Ask UltraNote**. Leave **All sources** selected to search across saved notes, tasks, projects, Research Lab records and run logs, Reading entries, Library citations, annotations and selectable PDF pages.
+Choose your local model in **Ask UltraNote**. Leave **All sources** selected to search across the Work Log, saved notes, tasks, projects, Research Lab records and run logs, Reading entries, Library citations, annotations and selectable PDF pages.
 
 - Try “Which seasonal mapping papers disagree with my field experiment on shoreline error?” Include distinctive terms from your data.
 - **Ask locally** searches automatically when no results are loaded. **Find sources** lets you inspect up to 30 keyword matches, change the selection and ask using up to six excerpts of 3,000 characters each.

@@ -1,6 +1,6 @@
 const Ask=(()=>{
   const names={studio:'LM Studio · local',llama:'llama.cpp · local',ollama:'Ollama · local',openai:'OpenAI · cloud'};
-  const scopes={all:'All sources',lab:'Research Lab',papers:'Papers & PDFs',links:'Reading',notes:'Notes',tasks:'Tasks',projects:'Projects'};
+  const scopes={all:'All sources',work:'Work Log',lab:'Research Lab',papers:'Papers & PDFs',links:'Reading',notes:'Notes',tasks:'Tasks',projects:'Projects'};
   const e=htmlesc;
   function label(s){
     const type=s.id.split(':')[0];
@@ -14,6 +14,7 @@ const Ask=(()=>{
       const [note,file,page]=id.split(':');
       return Library.openPage(decodeURIComponent(note),file,Number(page));
     }
+    if(type==='work') return WorkHistory.openEntry(id);
     if(type==='notes'){
       const page=db.notes.find(n=>n.id===id && !n.deletedAt && n.type==='page');
       if(page && db.notebooks.some(b=>b.id===page.notebookId && Notebooks.regular(b))) return Notebooks.visit(page);
@@ -91,10 +92,10 @@ const Ask=(()=>{
     function configure(){
       scope.replaceChildren();
       for(const [key,name] of Object.entries(scopes)){
-        if(!cloud()||!['lab','links','papers'].includes(key)) scope.add(new Option(name,key));
+        if(!cloud()||!['work','lab','links','papers'].includes(key)) scope.add(new Option(name,key));
       }
       get('askHelp').textContent=cloud()?'Cloud mode includes notes, tasks and projects. Find and review excerpts before sending.':
-        'Search notes, tasks, projects, Research Lab, saved links and PDF pages. Ask locally uses up to six matches. Use Find sources to choose them yourself.';
+        'Search work logs, notes, tasks, projects, Research Lab, saved links and PDF pages. Ask locally uses up to six matches. Use Find sources to choose them yourself.';
       reset();
     }
     async function search(initialSeed){
