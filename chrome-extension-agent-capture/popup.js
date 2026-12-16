@@ -1,76 +1,224 @@
-const $ = (id) => document.getElementById(id);
+'use strict';
+const $=id=>document.getElementById(id);
+const extension=location.protocol==='chrome-extension:';
+const buttons=[...document.querySelectorAll('[data-place]')];
+let source, seconds, busy=false, pending;
 
-$('openOptions').addEventListener('click', (e) => {
-  e.preventDefault();
-  chrome.runtime.openOptionsPage();
-});
-
-$('kind').addEventListener('change', () => {
-  const isLink = $('kind').value === 'link';
-  $('urlLabel').style.display = isLink ? 'block' : 'none';
-  $('url').style.display = isLink ? 'block' : 'none';
-});
-
-// Pull the current page's selected text (if any) into the content box —
-// handy when you didn't right-click "Send selection" but opened the popup
-// instead (e.g. to also set a title/tags/project before sending).
-$('useSelection').addEventListener('click', async () => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab) return;
-  try {
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => window.getSelection().toString(),
-    });
-    if (result) $('content').value = result;
-  } catch (e) {
-    // Some pages (chrome://, the Web Store, etc.) block script injection — ignore.
-  }
-});
-
-function setStatus(ok, text) {
-  const el = $('status');
-  el.textContent = text;
-  el.className = ok ? 'ok' : 'err';
+function status(text,error=false){
+  $('status').textContent=text;
+  $('status').classList.toggle('err',error);
 }
 
-$('send').addEventListener('click', async () => {
-  const kind = $('kind').value;
-  const title = $('title').value.trim();
-  const content = $('content').value;
-  const tags = $('tags').value.split(',').map((s) => s.trim()).filter(Boolean);
-  const notebook = $('notebook').value.trim();
-  const project = $('project').value.trim();
-  const url = $('url').value.trim();
-
-  if (!title && !content) {
-    setStatus(false, 'Enter a title or content first.');
-    return;
+async function activePage(){
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab) return {};
+  const page={title:tab.title,url:tab.url};
+  try{
+    const [frame]=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},
+      func:()=>({url:location.href,title:document.title,selection:String(window.getSelection()),
+        seconds:Math.floor(document.querySelector('video')?.currentTime||0)})
+    });
+    return frame.result||page;
+  }catch{
+    // PDF viewers may expose a URL but restrict page scripts.
+    return page;
   }
-  if (kind === 'link' && !url) {
-    setStatus(false, 'URL is required for links.');
-    return;
-  }
-  if (['task', 'link', 'project'].includes(kind) && !title) {
-    setStatus(false, `Title is required for kind=${kind}.`);
-    return;
-  }
+}
 
-  const payload = { kind, title, content, tags };
-  if (notebook) payload.notebook = notebook;
-  if (project) payload.project = project;
-  if (url) payload.url = url;
+function bookmark(){
+  const hash=location.hash;
+  history.replaceState(null,'','/clip');
+  if(!hash.startsWith('#clip=')) return {};
+  try{return JSON.parse(decodeURIComponent(hash.slice(6)))||{};}catch{return {};}
+}
 
-  $('send').disabled = true;
-  setStatus(true, 'Sending…');
-  const resp = await chrome.runtime.sendMessage({ type: 'un-capture', payload });
-  $('send').disabled = false;
-
-  if (resp && resp.ok) {
-    setStatus(true, `✅ Saved: ${(resp.record && (resp.record.title || resp.record.name)) || '(untitled)'}`);
-    $('content').value = '';
-    $('title').value = '';
-  } else {
-    setStatus(false, `❌ ${(resp && resp.error) || 'Unknown error'}`);
+function displayPage(page){
+  const url=new URL(page.url);
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password) throw Error();
+  source=url;
+  const youtube=/^(?:(?:www\.|m\.)?youtube\.com|youtu\.be)$/.test(url.hostname);
+  const title=String(page.title||'').replace(/\s+/g,' ').trim();
+  $('headline').value=(youtube?title.replace(/ - YouTube$/,''):title).slice(0,500)||url.hostname;
+  $('annotation').value=String(page.selection||'').trim();
+  $('domain').textContent=url.host.replace(/^www\./,'');
+  $('domain').title=url.href;
+  seconds=Number(page.seconds);
+  if(youtube && Number.isSafeInteger(seconds) && seconds>0 && seconds<86400 &&
+     (url.searchParams.has('v') || url.hostname==='youtu.be' || /^\/(shorts|live|embed)\//.test(url.pathname))){
+    const time=new Date(seconds*1000).toISOString().slice(seconds>=3600?11:14,19);
+    $('moment').hidden=false;
+    $('moment').querySelector('span').textContent='Start at '+time;
   }
+  $('quick').hidden=false;
+  $('toggle').hidden=!extension;
+  $('close').hidden=extension;
+}
+
+async function init(){
+  document.body.classList.toggle('extension',extension);
+  $('openOptions').hidden=!extension;
+  $('openOptions').onclick=()=>chrome.runtime.openOptionsPage();
+  try{
+    displayPage(extension?await activePage():bookmark());
+  }catch{
+    if(extension){
+      $('manual').hidden=false;
+      $('close').hidden=true;
+      status('This tab has no shareable address. Paste text or a link instead.');
+    }else status('Open a web page and click Capture to UltraNote again.',true);
+  }
+  if(extension){
+    const {un_host}=await chrome.storage.local.get(['un_host']);
+    if(!un_host) status('Connect your UltraNote server in Settings first.',true);
+  }
+}
+
+function request(dest){
+  const url=new URL(source);
+  if(!$('moment').hidden && $('resume').checked){
+    url.searchParams.delete('start');
+    url.searchParams.set('t',seconds+'s');
+  }
+  const now=new Date();
+  const day=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  const clip={url:url.href,title:$('headline').value.trim(),note:$('annotation').value.trim()};
+  return {kind:'web-clip',requestId,day,dest,clip};
+}
+
+async function submit(payload){
+  if(extension) return chrome.runtime.sendMessage({type:'un-capture',payload});
+  const response=await fetch('/api/capture',{method:'POST',redirect:'error',
+    headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+    body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+  if(response.status===401) return {login:true,error:'Sign in, then retry here.'};
+  const body=await response.json();
+  if(!response.ok||!body.ok) return {error:body.error||'Save failed. Try again.'};
+  return body;
+}
+
+function lock(value){
+  for(const el of document.querySelectorAll('main input,main select,main textarea,main button:not(#openOptions,#retry,#close)')){
+    el.disabled=value;
+  }
+  $('close').disabled=busy;
+  $('url').disabled=value||$('kind').value!=='link';
+}
+
+async function save(payload){
+  if(busy) return;
+  if(payload.clip?.note.length>100000) return status('Shorten the selection to 100,000 characters or less.',true);
+  busy=true;
+  pending=null;
+  $('retry').hidden=$('login').hidden=true;
+  lock(true);
+  status('Saving…');
+  try{
+    const result=await submit(payload);
+    if(!result?.ok){
+      if(result?.unconfirmed) throw Error();
+      if(result?.login){
+        $('login').hidden=false;
+        if(extension){
+          // Opening another tab dismisses the popup. Carry the edited draft
+          // through sign-in the same way as the bookmarklet.
+          const draft=()=>{
+            const {url,title,note}=request(payload.dest).clip;
+            return result.host+'/clip#clip='+encodeURIComponent(JSON.stringify({url,title,selection:note}));
+          };
+          $('login').textContent='Continue in UltraNote';
+          $('login').href=draft();
+          $('login').onclick=()=>{
+            chrome.tabs.create({url:draft()});
+            return false;
+          };
+        }else{
+          $('retry').hidden=false;
+          pending=payload;
+        }
+      }
+      return status(result?.error||'Could not save. Check Settings.',true);
+    }
+    pending=null;
+    if(result.duplicate){
+      status('Already in Reading. Your existing note is unchanged. Choose Study note to keep a separate clip.');
+      return;
+    }
+    if(payload.kind!=='web-clip'){
+      status('Saved · '+(result.record.title||result.record.name||'Untitled'));
+      $('content').value=$('title').value='';
+      return;
+    }
+    if(!extension){
+      try{
+        const channel=new BroadcastChannel('ultranote-capture');
+        channel.postMessage({type:'captured',dest:payload.dest});
+        channel.close();
+      }catch{}
+    }
+    const label=buttons.find(b=>b.dataset.place===payload.dest).querySelector('strong').textContent;
+    $('quick').hidden=$('toggle').hidden=$('openOptions').hidden=true;
+    $('close').hidden=false;
+    $('close').textContent='Close';
+    document.body.classList.add('saved');
+    status('✓ Saved to '+label);
+    setTimeout(()=>window.close(),950);
+  }catch{
+    if(payload.kind==='web-clip'){
+      pending=payload;
+      $('retry').hidden=false;
+      status('Save unconfirmed. Check your connection and retry.',true);
+    }else status('Save unconfirmed. Check UltraNote before sending again.',true);
+  }finally{
+    busy=false;
+    lock(!!pending);
+  }
+}
+
+$('close').onclick=()=>window.close();
+$('retry').onclick=()=>save(pending);
+for(const b of buttons) b.onclick=()=>save(request(b.dataset.place));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!busy) window.close();
 });
+
+// Manual sends stay separate so a pasted draft never includes the active
+// tab's URL or selected text unless the user explicitly asks for it.
+$('toggle').onclick=()=>{
+  $('quick').hidden=!$('quick').hidden;
+  $('manual').hidden=!$('quick').hidden;
+  $('login').hidden=true;
+  $('toggle').textContent=$('manual').hidden?'More options →':'← Save this page';
+  status('');
+};
+$('kind').onchange=()=>{
+  const kind=$('kind').value;
+  $('urlLabel').hidden=kind!=='link';
+  $('url').disabled=kind!=='link';
+  $('url').required=kind==='link';
+  $('title').required=['link','task','project'].includes(kind);
+  $('title').placeholder=$('title').required?'Required':'Optional';
+  $('notebook').required=kind==='page';
+  if(kind==='link'&&source&&!$('url').value){
+    $('url').value=source.href;
+    if(!$('title').value) $('title').value=$('headline').value;
+  }
+};
+$('useSelection').onclick=async()=>{
+  const page=await activePage();
+  if(!page.selection) return status('Select text on a web page or paste it here.',true);
+  $('content').value=page.selection;
+  status('');
+};
+$('manual').onsubmit=e=>{
+  e.preventDefault();
+  const kind=$('kind').value, title=$('title').value.trim(), content=$('content').value;
+  if(!title&&!content.trim()) return status('Add a title or content.',true);
+  const tags=$('tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  const payload={kind,title,content,tags,notebook:$('notebook').value.trim(),project:$('project').value.trim()};
+  if(kind==='link') payload.url=$('url').value.trim();
+  if(['link','task','project'].includes(kind)) payload.description=content;
+  save(payload);
+};
+init();

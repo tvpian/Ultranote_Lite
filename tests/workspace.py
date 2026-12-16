@@ -1499,6 +1499,158 @@ def check_lists(page,go,save):
     print('Compact lists passed')
 
 
+def check_browser_capture(page,go,url):
+    from urllib.parse import quote
+    go('research')
+    link=page.locator('.research-bookmarklet')
+    link.wait_for(state='attached')
+    code=link.get_attribute('href')
+    video='https://www.youtube.com/watch?v=dgs9UzfB6Ao&list=R%2BX#paper'
+    site=page.context.new_page()
+    site.route('**/*',lambda route:route.fulfill(content_type='text/html',body="""
+        <title>Learning &amp; control - YouTube</title><video></video>
+        <pre>Highlight &amp; quote
+Second line https://example.org/path</pre>"""))
+    site.goto(video)
+    site.evaluate("""()=>{
+      document.querySelector('video').currentTime=194.9;
+      getSelection().selectAllChildren(document.querySelector('pre'))
+    }""")
+    def open_clip():
+        with page.context.expect_page(timeout=4000) as popup:
+            site.evaluate('(code)=>location.href=code',code)
+        child=popup.value
+        child.set_default_timeout(4500)
+        child.on('pageerror',lambda err:print(err))
+        child.wait_for_selector('#quick')
+        assert child.url==url+'/clip' and child.evaluate('window.opener===null')
+        assert child.input_value('#headline')=='Learning & control'
+        assert child.input_value('#annotation').startswith('Highlight & quote\nSecond line')
+        assert '03:14' in child.inner_text('#moment')
+        assert child.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
+        return child
+    child=open_clip()
+    child.check('#resume')
+    if os.getenv('ULTRA_SHOTS'):
+        child.screenshot(path='/tmp/webclip.png')
+    child.click('[data-place=reading]')
+    child.wait_for_selector('body.saved')
+    child.close()
+    db=lambda:page.context.request.get(url+'/api/db').json()
+    row=next(l for l in db()['links'] if 'dgs9UzfB6Ao' in l['url'])
+    assert row['title']=='Learning & control' and 't=194s' in row['url']
+    assert row['description'].endswith('https://example.org/path')
+    child=open_clip()
+    child.check('#resume')
+    child.fill('#annotation','Another quote')
+    child.click('[data-place=reading]')
+    child.get_by_text('Already in Reading',exact=False).wait_for()
+    assert child.input_value('#annotation')=='Another quote'
+    child.click('[data-place=note]')
+    child.wait_for_selector('body.saved')
+    child.close()
+    assert any('Another quote' in n['content'] and 't=194s' in n['content'] for n in db()['notes'])
+    site.close()
+
+    signed_out=page.context.browser.new_context(viewport={'width':320,'height':600})
+    clip=signed_out.new_page()
+    clip.goto(url+'/clip#clip='+quote(json.dumps(dict(url=video,title='Paper',selection='A & B'))))
+    clip.fill('[name=password]','temporary-fixture')
+    clip.press('[name=password]','Enter')
+    clip.wait_for_selector('#quick',timeout=5000)
+    assert clip.input_value('#annotation')=='A & B'
+    assert clip.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    signed_out.close()
+
+
+def check_extension(browser,url):
+    # Simulate only Chrome APIs. Run the shipped HTML, popup, settings and
+    # worker code against the password-protected server with and without a session.
+    profile=browser.new_context(viewport={'width':396,'height':600},color_scheme='dark')
+    profile.set_default_timeout(5000)
+    ext=root/'chrome-extension-agent-capture'
+    def serve(route):
+        file=ext/route.request.url.split('/')[-1]
+        if file.name=='popup.js':
+            source=file.read_text().replace("location.protocol==='chrome-extension:'","true")
+            return route.fulfill(content_type='text/javascript',body=source)
+        return route.fulfill(path=file)
+    profile.route(url+'/fixture/*',serve)
+    profile.add_init_script("""
+      let listener;
+      chrome.runtime={
+        onInstalled:{addListener(){}},
+        onMessage:{addListener(fn){listener=fn}},
+        sendMessage:m=>new Promise(resolve=>listener(m,{},resolve))
+      };
+      chrome.storage={local:{
+        get:async()=>JSON.parse(localStorage.getItem('settings')||'{}'),
+        set:async cfg=>localStorage.setItem('settings',JSON.stringify(cfg))
+      }};
+      chrome.permissions={request:async p=>p.origins[0]==='http://127.0.0.1/*'};
+      chrome.contextMenus={onClicked:{addListener(){}}};
+      chrome.tabs={query:async()=>[{id:1}]};
+      chrome.scripting={executeScript:async()=>[{result:{
+        title:'From Chrome',url:'https://example.org/test-article?one=2&three=4',selection:'First quote'
+      }}]};
+    """+(ext/'background.js').read_text())
+    settings=profile.new_page()
+    settings.goto(url+'/fixture/options.html')
+    settings.fill('#host',url)
+    settings.fill('#token','wrong')
+    settings.click('#save')
+    settings.get_by_text('Saved.',exact=True).wait_for()
+    settings.click('#test')
+    settings.get_by_text('Rejected',exact=False).wait_for()
+    settings.fill('#token','temporary-agent')
+    settings.click('#save')
+    settings.get_by_text('Saved.',exact=True).wait_for()
+    settings.click('#test')
+    settings.get_by_text('Connected to UltraNote.',exact=True).wait_for()
+
+    def open_popup():
+        popup=profile.new_page()
+        popup.goto(url+'/fixture/popup.html')
+        popup.wait_for_selector('#quick')
+        assert popup.input_value('#headline')=='From Chrome'
+        assert popup.input_value('#annotation')=='First quote'
+        assert popup.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        return popup
+    popup=open_popup()
+    if os.getenv('ULTRA_SHOTS'):
+        popup.screenshot(path='/tmp/extpreview.png')
+    popup.fill('#annotation','A draft survives sign-in')
+    popup.click('[data-place=today]')
+    popup.wait_for_selector('#login')
+    assert popup.get_attribute('#login','href').startswith(url+'/clip#clip=')
+    assert 'draft' in popup.get_attribute('#login','href')
+    popup.close()
+    profile.request.post(url+'/login',form={'password':'temporary-fixture'})
+    popup=open_popup()
+    popup.click('[data-place=today]')
+    popup.wait_for_selector('body.saved')
+    popup.close()
+    popup=open_popup()
+    popup.fill('#annotation','A\nB')
+    popup.click('[data-place=research]')
+    popup.wait_for_selector('body.saved')
+    popup.close()
+    popup=open_popup()
+    popup.click('#toggle')
+    popup.select_option('#kind','task')
+    popup.fill('#title','Manual task')
+    popup.fill('#content','My details')
+    popup.click('#send')
+    popup.get_by_text('Saved · Manual task').wait_for()
+    data=json.loads((temp/'data.json').read_text())
+    address='https://example.org/test-article?one=2&three=4'
+    task=next(t for t in data['tasks'] if 'From Chrome' in t['title'])
+    assert task['noteId'] and task['description']=='First quote' and address in task['title']
+    assert any('From Chrome — A B — '+address in n['content'] for n in data['notes'])
+    assert any(t.get('description')=='My details' and t['title']=='Manual task' for t in data['tasks'])
+    profile.close()
+
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -1632,6 +1784,9 @@ def exercise(browser, url):
     check_work_log(page,go,save)
     check_compact(page,go,save)
     check_lists(page,go,save)
+    check_browser_capture(page,go,url)
+    check_extension(browser,url)
+    print("Chrome captures passed")
     assert not errors, errors
     print('Workspace passed')
     context.close()
@@ -1642,7 +1797,7 @@ with tempfile.TemporaryDirectory() as directory:
     for pattern in ['*.js','*.html','*.css','ultranote*.png','ultranote.svg','manifest.json','quotes.json']:
         for file in root.glob(pattern):
             shutil.copy(file, temp)
-    for folder in ['node_modules','fonts']:
+    for folder in ['node_modules','fonts','chrome-extension-agent-capture']:
         (temp/folder).symlink_to(root/folder)
     data=json.loads((root/'data.template.json').read_text())
     data['settings']['seenTip'] = True
@@ -1652,7 +1807,7 @@ with tempfile.TemporaryDirectory() as directory:
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port=sock.getsockname()[1]
-    env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='temporary-fixture',LM_STUDIO_MODEL='fixture',ULTRA_LINK_METADATA='1')
+    env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='temporary-fixture',AGENT_API_TOKEN='temporary-agent',LM_STUDIO_MODEL='fixture',ULTRA_LINK_METADATA='1')
     (temp/'mock-local.cjs').write_text("""
       require('node:dns').promises.resolve4=async()=>['8.8.8.8'];
       require('node:https').get=(url,opts,cb)=>{

@@ -87,7 +87,7 @@ The optional local MCP server exposes read-only search and fetch tools.
 - **Project-aware tasks** with TODO / DONE / BACKLOG, due dates, priorities, recurring schedules, and per-project task carry-forward.
 - **Quick capture with prefix routing** (desktop `Alt+N`, mobile `+` FAB) — type one character to decide where it lands:
   - `!` high-priority task · `.` normal task · `>` full note · `j` today's journal · `#tag` idea with tag · _(no prefix)_ → idea
-- **🔬 Research mode**: silent inbox capture from a bookmarklet, **arXiv auto-parsing**, **topic-map picker** to file straight into the right project, and one-click undo.
+- **🔬 Research mode**: quick capture from Chrome, **arXiv auto-parsing**, **topic-map picker** to file straight into the right project, and one-click undo.
 - **📓 Notebooks** with multi-page markdown editing, **`[[wiki-links]]`** between notes (with alias support), and a **Map** view of the knowledge graph.
 - **� Monthly recurring habits + streak grid** — define a habit once (every day, weekdays only, Sundays, custom set), toggle it on Today, and the **Review** page renders a calendar heatmap of every ✅ / ❌ for the current month.
 - **Vault** — fast global search across notes, tasks, projects, links, and tags.
@@ -268,7 +268,7 @@ Open **Research → How to use Research** for a guide with shortcuts. [Read the 
 
 A capture-first inbox for things you stumble on while reading.
 
-- **Bookmarklet**: drag one link to your browser's bookmark bar from the Research dashboard. Clicking it on any page pops up a tiny on-page chooser — pick **📥 Research Inbox** (appends `[timestamp] page title — URL` for later triage) or **✅ Today's Tasks** (creates a TODO on today's daily note right away). The same UltraNote tab is reused so you don't pile up windows.
+- **Save from Chrome** with the bookmarks bar shortcut or the [optional extension](chrome-extension-agent-capture/README.md). Both offer the same four destinations as the phone chooser. [Set up Chrome capture](#save-from-chrome).
 - **`?capture=<text>&dest=research|today|ask` URL endpoint**: works with iOS/Android share sheets, automation tools, anything that can hit an HTTP URL. `dest` defaults to `research` if omitted.
 - **arXiv auto-parser**: pasting an arxiv.org link parses title, authors, abstract, categories, and saves a structured note ready to triage.
 - **Topic-map picker**: file an inbox item into an existing project topic, or create a new one in the same modal. Choice is remembered.
@@ -417,6 +417,31 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 - **Install to home screen** — Chrome's `⋮ → Add to Home screen` adds a launcher icon that opens UltraNote in standalone mode.
 
 <img src="docs/screenshots/today-compact.png" width="250" alt="Today on a phone"> <img src="docs/screenshots/reading-compact.png" width="250" alt="Sample article with local summary and suggested tags">
+
+### Save from Chrome
+
+**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. Replace any older copy after updating. There is no extension or token to configure.
+
+<p align="center">
+  <img src="docs/screenshots/chrome-capture.png" width="380" alt="Chrome capture example with a selected quote, an optional YouTube timestamp and four destinations">
+</p>
+
+1. On a page, optionally highlight a passage. Click **Capture to UltraNote**. Check the title and edit the text if you want.
+2. For a YouTube video, check **Start at** to save the current playback position when Chrome can read it. Leave it unchecked to keep the original URL.
+3. Pick **one** destination. The picker closes after confirming a new save.
+
+| What you want | Choose | What gets saved |
+|---|---|---|
+| Do something today | Today’s tasks | One linked task for your local date. The selection or note goes in its description. |
+| Read or watch later | Reading list | A link in To read with your note. If the link is already saved, the picker leaves your existing progress and note alone. |
+| Decide later | Research inbox | One entry to triage, even for a multi-line selection. |
+| Keep a quote or takeaway | Study note | A standalone note tagged `study`, with the source link and full passage. |
+
+For a paper walkthrough, save the video to **Reading list**. If you later hear a key insight, capture that moment as a **Study note**. There is no need to create a task for every video.
+
+The shortcut opens a small UltraNote window using your current browser session. The page title, address and selection travel in a URL fragment, which the picker removes on arrival. Nothing is written to your workspace until you choose a destination. Check the address before saving a private page. Chrome internal pages and some websites restrict bookmarklets or popups.
+
+Already using the toolbar extension? Reload **UltraNote Capture** at `chrome://extensions` after updating the unpacked folder. Keep just the shortcut or the extension, whichever is easier. The [extension guide](chrome-extension-agent-capture/README.md) covers setup and manual sends.
 
 ### Android clipboard and Share menu
 

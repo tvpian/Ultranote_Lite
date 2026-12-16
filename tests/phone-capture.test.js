@@ -76,3 +76,46 @@ test('invalid captures produce no writes',()=>{
   ]) assert.equal(f.save(input).status,400);
   assert.equal(f.writes,0);
 });
+
+const clip={url:'https://example.org/source?x=1&v=2#part',title:'Policy [video]\nexample',note:'Quote\nwith https://example.org/other'};
+
+test('web clips keep the selected text separate from a clickable Today task, and retry once',()=>{
+  const f=fixture({});
+  const payload={dest:'today',day:'2026-01-01',clip};
+  f.save(payload);
+  f.save(payload);
+  assert.equal(f.db.tasks.length,1);
+  assert.equal(f.db.tasks[0].description,clip.note);
+  assert.equal(f.db.tasks[0].noteId,f.db.notes[0].id);
+  const html=require('../link-labels').html(f.db.tasks[0].title);
+  assert.match(html,/Policy .*video.* example/);
+  assert.match(html,/source\?x=1&amp;v=2#part/);
+  assert.equal(f.save({...payload,clip:{...clip,note:'Changed'}}).status,409);
+});
+
+test('multi-line web clips stay together and duplicate saves preserve prior reading progress',()=>{
+  const f=fixture({});
+  f.save({dest:'research',clip});
+  assert.equal(f.db.notes[0].content.match(/- \[ \]/g).length,1);
+  assert.ok(f.db.notes[0].content.includes('Quote with https://example.org/other'));
+  f.save({dest:'reading',clip,requestId:'b'.repeat(32)});
+  const link=f.db.links[0];
+  assert.equal(link.title,'Policy [video] example');
+  assert.equal(link.url,clip.url);
+  link.status='READING';
+  const duplicate=f.save({dest:'reading',clip:{...clip,note:'New'},requestId:'c'.repeat(32)});
+  assert.equal(duplicate.body.duplicate,true);
+  assert.equal(f.db.links[0].description,clip.note);
+  assert.equal(f.db.links[0].status,'READING');
+  assert.equal(f.jobs.length,1);
+});
+
+test('invalid source URLs, oversized clips and split attempts do not write',()=>{
+  const f=fixture({});
+  for(const url of ['javascript:void(0)','https://user:secret@example.org/','https://example.org\nbad','file:///test']){
+    assert.equal(f.save({dest:'note',clip:{...clip,url}}).status,400);
+  }
+  assert.equal(f.save({dest:'research',split:true,clip}).status,400);
+  assert.equal(f.save({dest:'note',clip:{...clip,note:'a'.repeat(100001)}}).status,400);
+  assert.equal(f.writes,0);
+});

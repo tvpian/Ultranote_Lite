@@ -1,46 +1,26 @@
-# UltraNote Capture (Chrome extension)
+# UltraNote Capture for Chrome
 
-A small reference Chrome extension that sends content straight into your
-UltraNote Lite instance via `POST /api/agent/capture`, so you don't have to
-copy-paste results (e.g. from an OSINT research skill, ChatGPT, Gemini, or any
-web page) back into the app manually.
+Use the extension if you like a toolbar button, manual forms or right-click saves. For the same quick choices with no installation, use the [bookmarks bar shortcut](../README.md#save-from-chrome).
 
-It works two ways:
+## Set up once
 
-1. **Right-click → "Send selection to UltraNote…"** on any highlighted text
-   on any page. Uses your configured *default kind* (Note / Idea / Person /
-   Paper).
-2. **Toolbar popup** — paste content, pick a kind (note, idea, person, paper,
-   notebook page, task, link, project), optionally set a title/tags/
-   notebook/project, and send.
+1. Update the server and sign in to UltraNote in Chrome.
+2. At `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the `chrome-extension-agent-capture` folder. If already installed, update that folder and click **Reload** on UltraNote Capture. Existing settings stay in Chrome when reloading the same installation.
+3. Pin **UltraNote Capture**. Click its icon, open **Settings** and enter the server address you use to open the app, including the port. Use HTTPS or a trusted private network.
+4. Click **Save** and grant Chrome access to that host. Chrome host permissions cover the matching scheme and hostname across ports. Requests use the port in your saved address.
 
-## Setup
+## Save the current tab
 
-1. `chrome://extensions` → enable **Developer mode** → **Load unpacked** →
-   select this `chrome-extension-agent-capture/` folder.
-2. Click the extension's icon → **Configure host / token** (or right-click
-   the icon → Options).
-3. Fill in:
-   - **UltraNote host URL** — the address this browser can reach your app
-     at (e.g. your Tailscale `https://your-machine.ts.net` or
-     `http://100.x.x.x:3366`). No trailing slash.
-   - **Agent API token** — the `AGENT_API_TOKEN` value from the app's
-     `.env` file (see `server.js` in the main repo).
-4. Click **Save** — Chrome will prompt you to grant access to that specific
-   host (the extension only ever gets network access to the host you
-   configure here, nothing broader).
-5. Click **Test connection** to confirm the token is accepted before relying
-   on it.
+Highlight some text if you want to keep it. Click the toolbar icon, optionally edit the title or note and choose **Today’s tasks**, **Reading list**, **Research inbox** or **Study note**. On supported YouTube pages, check **Start at** to save the current moment. See [what each destination does](../README.md#save-from-chrome).
 
-## Using it
+Quick saves use the signed-in browser session at `/api/capture`. No API token is required. If Chrome cannot use your session, select **Continue in UltraNote**, sign in if asked and choose the destination again. If Chrome restricts a page, paste the content into the manual form or use UltraNote directly.
 
-- **Quick capture from any page**: select text → right-click → "Send
-  selection to UltraNote…". A small ✓/✗ badge flashes on the extension icon
-  to confirm success/failure (check the background service worker's console
-  via `chrome://extensions` → "service worker" link if something fails).
-- **Full control**: click the extension icon to open the popup, paste your
-  content, pick the right `kind`, optionally set title/tags/notebook/
-  project, and hit **Send to UltraNote**.
+## Optional manual and right-click saves
+
+These use the original create-only `/api/agent/capture` API. In **Settings**, enter the server’s `AGENT_API_TOKEN`, select the right-click destination, click **Save**, then **Test token**. Keep the token private.
+
+- **More options** opens the manual form. Choose a kind, paste content or click **Use selection**, add optional tags, notebook or project and click **Send to UltraNote**. For a task, link or project, the content becomes the description.
+- **Right-click → Send selection to UltraNote** sends just the highlighted text to your chosen default kind. A badge confirms success or failure. Use the toolbar picker to include the source link.
 
 ### `kind` reference
 

@@ -1,6 +1,7 @@
 // Background service worker for the UltraNote Capture extension.
 //
-// Two entry points into UltraNote's POST /api/agent/capture:
+// Quick saves use the browser session, just like the bookmarklet.
+// Two entry points use the original token-based POST /api/agent/capture:
 //  1. Right-click "Send selection to UltraNote…" on any highlighted text
 //     on any page (see contextMenus below).
 //  2. Messages forwarded from popup.js (the manual paste-and-send form).
@@ -32,25 +33,34 @@ async function getConfig() {
 // Core capture call, shared by the context menu handler and the popup.
 async function captureToUltraNote(payload) {
   const { host, token } = await getConfig();
-  if (!host || !token) {
-    return { ok: false, error: 'Configure the UltraNote host + token in the extension options first.' };
-  }
+  const quick=payload.kind==='web-clip';
+  if (!host) return {ok:false,error:'Set your server address in Settings.'};
+  if (!quick && !token) return {ok:false,error:'Add an agent token in Settings for manual saves.'};
   try {
-    const res = await fetch(`${host}/api/agent/capture`, {
-      method: 'POST',
+    // The agent token is create-only. Only an authenticated workspace
+    // session can append to the Research inbox. Never send both credentials.
+    const endpoint=quick?'/api/capture':'/api/agent/capture';
+    const res = await fetch(host+endpoint, {
+      method: 'POST', credentials:quick?'include':'omit', redirect:'error', signal:AbortSignal.timeout(12000),
       headers: {
         'Content-Type': 'application/json',
-        // Required by the server's CSRF guard on every /api/* POST.
         'X-Requested-With': 'XMLHttpRequest',
-        'Authorization': `Bearer ${token}`,
+        ...(quick?{}:{Authorization:'Bearer '+token}),
       },
       body: JSON.stringify(payload),
     });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, error: body.error || `HTTP ${res.status}` };
-    return { ok: true, record: body.record };
-  } catch (e) {
-    return { ok: false, error: String((e && e.message) || e) };
+    const body = await res.json().catch(() => null);
+    if (res.status===401 && quick) return {
+      login:true,host,error:'Continue in UltraNote to sign in, then choose where to save.'
+    };
+    if (res.status===401) return {ok:false,error:'Check your agent token in Settings.'};
+    if (!res.ok) return {ok:false,error:body?.error||'Could not save (HTTP '+res.status+').'};
+    if (!body?.ok || (!quick&&!body.record?.id)) {
+      return {ok:false,unconfirmed:true,error:'The server did not confirm the save.'};
+    }
+    return {ok:true,record:body.record,duplicate:body.duplicate};
+  } catch {
+    return {ok:false,unconfirmed:true,error:'Check the connection to UltraNote.'};
   }
 }
 
@@ -85,10 +95,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         // read-only, so this proves host+token both work without writing
         // any test data.
         const res = await fetch(`${host}/api/search?q=__connection_test__`, {
+          credentials:'omit',redirect:'error',signal:AbortSignal.timeout(8000),
           headers: { 'Authorization': `Bearer ${token}` },
         });
         if (res.status === 401) return sendResponse({ ok: false, error: 'Rejected: invalid token.' });
         if (!res.ok) return sendResponse({ ok: false, error: `HTTP ${res.status}` });
+        const data=await res.json().catch(()=>null);
+        if (!Array.isArray(data?.results)) return sendResponse({ok:false,error:'This address did not return UltraNote search results.'});
         sendResponse({ ok: true });
       } catch (e) {
         sendResponse({ ok: false, error: String((e && e.message) || e) });

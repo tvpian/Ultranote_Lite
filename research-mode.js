@@ -964,38 +964,18 @@ Things outside UltraNote that compound. Adopt one at a time.
       ? `<div class="research-scrollbox"><ul class="research-list">${items.map(p => `<li><button class="research-link" data-open-id="${p.id}">${esc(p.title)}</button> <span class="research-meta">${relTime(p.updatedAt)}</span></li>`).join('')}</ul></div>`
       : `<div class="research-empty">${empty}</div>`;
 
-    const origin = location.origin;
-    // Named target ('ultranote') makes the browser reuse the same tab/window on
-    // subsequent clicks instead of spawning a new instance each time.
-    // .focus() then brings it forward. Drop noopener so .focus() works.
-    // Clicking the bookmarklet doesn't open UltraNote directly — it first
-    // injects a tiny floating chooser onto the CURRENT page (works on any
-    // site: bookmarklet javascript: execution isn't subject to that page's
-    // CSP, and we only ever touch the DOM via JS property assignment, never
-    // inline <style>/<script> tags, so no CSP violation is possible). The
-    // user picks "Research Inbox" or "Today's Tasks" and *that* choice opens
-    // '${origin}/?capture=...&dest=...'. Clicking outside or "Cancel" just
-    // removes the chooser — nothing is sent anywhere.
-    const bookmarklet = `javascript:(function(){` +
-      `var sel=document.getSelection().toString();` +
-      `var text=(sel||document.title)+' — '+location.href;` +
-      `var old=document.getElementById('__un_cap_ov');if(old)old.remove();` +
-      `var ov=document.createElement('div');ov.id='__un_cap_ov';` +
-      `ov.style.cssText='position:fixed;z-index:2147483647;bottom:20px;right:20px;background:#1c2430;color:#fff;border:1px solid #394259;border-radius:10px;padding:12px 14px;font:14px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:8px;min-width:220px';` +
-      `var lbl=document.createElement('div');lbl.textContent='Save to UltraNote:';lbl.style.cssText='font-weight:600';ov.appendChild(lbl);` +
-      `function go(dest){var w=window.open('${origin}/?capture='+encodeURIComponent(text)+'&dest='+dest,'ultranote');if(w){try{w.focus();}catch(e){}}ov.remove();}` +
-      `function mk(t,d,bg){var b=document.createElement('button');b.textContent=t;` +
-        `b.style.cssText='cursor:pointer;border:1px solid #394259;background:'+bg+';color:#fff;border-radius:8px;padding:8px 10px;font:inherit;font-weight:600;text-align:left';` +
-        `b.onclick=function(){go(d);};ov.appendChild(b);}` +
-      `mk('📥 Research Inbox','research','#5073b8');` +
-      `mk('✅ Today\\'s Tasks','today','#3d8b5f');` +
-      `var c=document.createElement('button');c.textContent='Cancel';` +
-      `c.style.cssText='cursor:pointer;border:none;background:transparent;color:#97a5b8;font:inherit;padding:4px 0;text-align:left';` +
-      `c.onclick=function(){ov.remove();};ov.appendChild(c);` +
-      `document.body.appendChild(ov);` +
-      `setTimeout(function(){document.addEventListener('click',function h(e){if(!ov.contains(e.target)){ov.remove();document.removeEventListener('click',h);}});},10);` +
-      `})();`;
-
+    // Keep the page data out of HTTP URLs and the saved script free of
+    // credentials. The destination is always the installation that made it.
+    function capturePage(endpoint){
+      if(!/^https?:$/.test(location.protocol)) return;
+      const video=document.querySelector('video');
+      const clip={url:location.href,title:document.title,selection:String(window.getSelection()),
+        seconds:Math.floor(video?.currentTime||0)};
+      window.open(endpoint+encodeURIComponent(JSON.stringify(clip)),'_blank',
+        'popup,width=460,height=520,noopener,noreferrer');
+    }
+    const script='('+capturePage.toString()+')('+JSON.stringify(location.origin+'/clip#clip=')+')';
+    const bookmarklet='javascript:'+encodeURIComponent(script);
 
     content.innerHTML = `
       <style>
@@ -1141,10 +1121,10 @@ Things outside UltraNote that compound. Adopt one at a time.
             'Core notes stay deleted if you remove them. Use Restore to recreate any you removed by mistake.'
           )}
 
-          ${card('📌 Capture bookmarklet',
-            `<div style="margin-bottom:8px;">Drag this to your browser bookmark bar. Select text first to capture a quote instead of the page title.</div>
-             <a class="research-bookmarklet" draggable="true" href="${bookmarklet.replace(/"/g,'&quot;')}">📥 Capture to UltraNote</a>`,
-            'Clicking it pops up a tiny chooser — pick 📥 Research Inbox (triage later) or ✅ Today\'s Tasks (adds a TODO right now).'
+          ${card('Save from Chrome',
+            `<div style="margin-bottom:10px;">Drag this shortcut to your bookmarks bar. Click it on a page or video to save the link and any highlighted text.</div>
+             <a class="research-bookmarklet" draggable="true" href="${esc(bookmarklet)}">Capture to UltraNote</a>`,
+            'Choose Today, Reading list, Research inbox or Study note. No extension needed.'
           )}
         </div>
       </div>`;

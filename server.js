@@ -322,7 +322,9 @@ button:hover{filter:brightness(.92)}
   const drawScene=()=>document.querySelector('.scene').innerHTML=workspaceScenery();
   drawScene();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawScene);
-  if(location.hash.startsWith('#capture=')){
+  if(location.hash.startsWith('#clip=')){
+    document.querySelector('form').action='/login?dest=clip'+location.hash;
+  }else if(location.hash.startsWith('#capture=')){
     document.querySelector('form').action='/login?dest=ask'+location.hash;
   }
   const input=document.getElementById('pw');
@@ -372,7 +374,7 @@ app.post('/login', async (req, res) => {
     return req.session.regenerate(err=>{
       if (err) return res.sendStatus(500);
       req.session.authorized = true;
-      res.redirect(req.query.dest==='ask'?'/?dest=ask':'/');
+      res.redirect(req.query.dest==='clip'?'/clip':req.query.dest==='ask'?'/?dest=ask':'/');
     });
   }
 

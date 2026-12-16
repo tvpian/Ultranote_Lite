@@ -1,59 +1,72 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Send to UltraNote</title>
-<style>
-  body { width: 340px; font-family: system-ui, sans-serif; padding: 10px; }
-  label { display: block; font-size: 12px; margin-top: 8px; margin-bottom: 2px; color: #444; }
-  select, input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 4px; }
-  textarea { height: 100px; resize: vertical; }
-  button { margin-top: 10px; padding: 6px 10px; cursor: pointer; }
-  #status { margin-top: 8px; font-size: 12px; white-space: pre-wrap; }
-  #status.ok { color: #2e7d32; }
-  #status.err { color: #c62828; }
-  .row { display: flex; gap: 6px; align-items: center; }
-  .row > select { flex: 1; }
-  a { font-size: 11px; }
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Save to UltraNote</title>
+<link rel="stylesheet" href="capture.css">
 </head>
 <body>
-  <div class="row">
-    <select id="kind">
-      <option value="note">Note</option>
-      <option value="idea">Idea</option>
-      <option value="person">Person (People page)</option>
-      <option value="paper">Paper summary</option>
-      <option value="page">Notebook page</option>
-      <option value="task">Task</option>
-      <option value="link">Link</option>
-      <option value="project">Project</option>
-    </select>
-    <button id="useSelection" title="Fill content from the current page's text selection">Use selection</button>
-  </div>
-
-  <label for="title">Title (optional for note/idea/person/paper — required for task/link/project)</label>
-  <input id="title" type="text" placeholder="Leave blank to auto-extract from a '# Heading' line">
-
-  <label for="content">Content</label>
-  <textarea id="content" placeholder="Paste the full dossier / idea / summary here…"></textarea>
-
-  <label for="tags">Tags (comma separated, optional)</label>
-  <input id="tags" type="text" placeholder="robotics, to-read">
-
-  <label for="notebook">Notebook name (kind=page, or to override People)</label>
-  <input id="notebook" type="text" placeholder="e.g. Research">
-
-  <label for="project">Project name (optional)</label>
-  <input id="project" type="text" placeholder="e.g. Robot Learning">
-
-  <label id="urlLabel" for="url" style="display:none;">URL (required for kind=link)</label>
-  <input id="url" type="text" style="display:none;" placeholder="https://...">
-
-  <button id="send">Send to UltraNote</button>
-  <div id="status"></div>
-  <div style="margin-top:8px;"><a href="#" id="openOptions">Configure host / token</a></div>
-
-  <script src="popup.js"></script>
+<main>
+  <header>
+    <svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M6 7h5v10a4.5 4.5 0 0 0 9 0v-4h5v4a9.5 9.5 0 0 1-19 0zM14 10l5-5h8l-5 5z"/></svg>
+    <h1>Save to UltraNote</h1>
+    <button class="text" id="openOptions" hidden>Settings</button>
+    <button class="text" id="close">Cancel</button>
+  </header>
+  <section id="quick" hidden>
+    <div class="source">
+      <div class="row">
+        <span id="domain"></span>
+        <label id="moment" hidden><input type="checkbox" id="resume"><span></span></label>
+      </div>
+      <textarea rows="2" id="headline" aria-label="Page title" maxlength="500" dir="auto"></textarea>
+    </div>
+    <textarea id="annotation" rows="3" aria-label="Note or selection" dir="auto" placeholder="Add a note or quote (optional)"></textarea>
+    <div class="places">
+      <button data-place="today">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7.5 12 3 3 6-6"/></svg>
+        <strong>Today’s tasks</strong><small>Act on it today</small>
+      </button>
+      <button data-place="reading">
+        <svg viewBox="0 0 24 24"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5Z"/></svg>
+        <strong>Reading list</strong><small>Read or watch later</small>
+      </button>
+      <button data-place="research">
+        <svg viewBox="0 0 24 24"><path d="M3 13 6 4h12l3 9v7H3zm0 0h5l2 3h4l2-3h5"/></svg>
+        <strong>Research inbox</strong><small>Sort it later</small>
+      </button>
+      <button data-place="note">
+        <svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zm9 0v5h5M9 12h6m-6 4h4"/></svg>
+        <strong>Study note</strong><small>Keep with source</small>
+      </button>
+    </div>
+  </section>
+  <form id="manual" hidden>
+    <div class="row">
+      <select id="kind" aria-label="Save as">
+        <option value="note">Note</option><option value="idea">Idea</option>
+        <option value="person">Person</option><option value="paper">Paper summary</option>
+        <option value="page">Notebook page</option><option value="task">Task</option>
+        <option value="link">Link</option><option value="project">Project</option>
+      </select>
+      <button type="button" class="text" id="useSelection">Use selection</button>
+    </div>
+    <label>Title<input id="title" placeholder="Optional"></label>
+    <label id="urlLabel" hidden>Link<input type="url" id="url" placeholder="https://"></label>
+    <label>Content<textarea id="content" rows="3" placeholder="Paste or write here"></textarea></label>
+    <label>Tags<input id="tags" placeholder="robotics, to-read"></label>
+    <div class="row">
+      <label>Notebook<input id="notebook" placeholder="Research"></label>
+      <label>Project<input id="project" placeholder="Robot Learning"></label>
+    </div>
+    <button class="primary" id="send">Send to UltraNote</button>
+  </form>
+  <button class="text" id="toggle" hidden>More options →</button>
+  <div role="status" id="status"></div>
+  <a id="login" href="/login" target="_blank" rel="noopener" hidden>Sign in to UltraNote</a>
+  <button class="text" id="retry" hidden>Retry save</button>
+</main>
+<script src="popup.js"></script>
 </body>
 </html>
