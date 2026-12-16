@@ -872,6 +872,10 @@ Things outside UltraNote that compound. Adopt one at a time.
 `;
 
   // ------------------------------------------------------------------
+  // Reuse the same research prompts when upgrading an existing Study note.
+  window.paperOutline = () => PAPER_TEMPLATE.slice(PAPER_TEMPLATE.indexOf('## TL;DR')).trim();
+  const visiblePaper=(p,notes)=>SourceNotes.eligible(p)&&p.tags?.includes('paper')&&SourceNotes.primary(notes,p)===p;
+
   // Dashboard renderer (called by app.js render() when route==='research')
   // ------------------------------------------------------------------
   // Internal sub-view state for the Research route: 'dashboard' (default)
@@ -909,8 +913,8 @@ Things outside UltraNote that compound. Adopt one at a time.
     const topicMaps = pages
       .filter(p => p.title.startsWith('🗺️ Topic Map — ') && p.title !== '🗺️ Topic Maps — Index')
       .sort((a,b) => (b.updatedAt||'').localeCompare(a.updatedAt||''));
-    const papers = pages
-      .filter(p => (p.tags||[]).includes('paper'))
+    const papers = db.notes
+      .filter(p => visiblePaper(p,db.notes))
       .sort((a,b) => (b.updatedAt||'').localeCompare(a.updatedAt||''));
     const synths = pages
       .filter(p => (p.tags||[]).includes('synthesis') && !(p.tags||[]).includes('template'))
@@ -961,7 +965,7 @@ Things outside UltraNote that compound. Adopt one at a time.
       ? `<button class="research-doc" data-open-id="${note.id}">${esc(label || note.title)}</button>`
       : `<span style="color:var(--muted)">missing</span>`;
     const scrollList = (items, empty) => items.length
-      ? `<div class="research-scrollbox"><ul class="research-list">${items.map(p => `<li><button class="research-link" data-open-id="${p.id}">${esc(p.title)}</button> <span class="research-meta">${relTime(p.updatedAt)}</span></li>`).join('')}</ul></div>`
+      ? `<div class="research-scrollbox"><ul class="research-list">${items.map(p => `<li><button class="research-link" data-open-id="${p.id}">${esc(p.title)}</button> ${(p.tags||[]).includes('paper')?`<button class="research-chip" data-deep-id="${esc(p.id)}">Deep read</button>`:''}<span class="research-meta">${relTime(p.updatedAt)}</span></li>`).join('')}</ul></div>`
       : `<div class="research-empty">${empty}</div>`;
 
     // Keep the page data out of HTTP URLs and the saved script free of
@@ -1076,7 +1080,7 @@ Things outside UltraNote that compound. Adopt one at a time.
               <p>Use Reading for links you plan to revisit. Use Today for a specific action. At weekly triage, promote a source to a paper note, file it on a topic map or defer it.</p>
               <button class="btn" data-action="triage">Triage inbox</button><button class="btn" data-guide="links">Reading</button><button class="btn" data-guide="today">Today</button></section>
             <section><h3>3 · Study the evidence</h3>
-              <p>Write a paper note here or import a PDF in Library. The same paper note appears in Library. Select papers and choose Compare papers, or import Reading links from the Lab.</p>
+              <p>From Today or Reading, choose Notes → Deep read. In Sources, attach a PDF or connect the project link to your paper. Return here or in Library to continue reading.</p>
               <button class="btn" data-action="paper">New paper</button><button class="btn" data-guide="library">Library</button></section>
             <section><h3>4 · Connect ideas</h3>
               <p>Use a topic map to collect related papers and ideas. Ask UltraNote to find evidence across your notes, papers, saved links and Lab records. Check its numbered sources.</p>
@@ -1203,6 +1207,9 @@ Things outside UltraNote that compound. Adopt one at a time.
           if (typeof window.researchRestoreScaffold === 'function') window.researchRestoreScaffold();
         }
       };
+    });
+    content.querySelectorAll('[data-deep-id]').forEach(b=>b.onclick=async()=>{
+      if(await persistDB()) DeepReader.open(b.dataset.deepId,{refresh:()=>window.render()});
     });
     content.querySelectorAll('[data-open-id]').forEach(el => {
       el.onclick = () => {
@@ -1543,7 +1550,7 @@ Things outside UltraNote that compound. Adopt one at a time.
     if (!nb) { researchView = 'dashboard'; return renderDashboard(); }
 
     const items = (db.notes || [])
-      .filter(n => n.notebookId === nb.id && !n.deletedAt && n.type === 'page' && cfg.filter(n))
+      .filter(n => kind==='papers' ? visiblePaper(n,db.notes) : n.notebookId === nb.id && !n.deletedAt && n.type === 'page' && cfg.filter(n))
       .sort((a,b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
 
     const stripPrefix = (t) => cfg.titlePrefix && t.startsWith(cfg.titlePrefix) ? t.slice(cfg.titlePrefix.length) : t;
@@ -1553,6 +1560,7 @@ Things outside UltraNote that compound. Adopt one at a time.
         <div class="triage-meta">${esc(relTime(p.updatedAt))}</div>
         <div class="triage-text" contenteditable="true" spellcheck="false">${esc(stripPrefix(p.title))}</div>
         <div class="triage-actions">
+          ${kind==='papers'?'<button data-act="deep" aria-label="Deep read" title="Deep read">Read</button>':''}
           <button data-act="open" title="Open this note">📂</button>
           <button data-act="delete" title="Delete this note">🗑️</button>
         </div>
@@ -1577,6 +1585,8 @@ Things outside UltraNote that compound. Adopt one at a time.
         .triage-actions button{background:transparent;color:var(--text,inherit);border:1px solid var(--border,#444);width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:14px;padding:0;}
         .triage-actions button:hover{background:rgba(127,127,127,0.18);}
         .triage-actions button[data-act="delete"]:hover{background:rgba(239,68,68,0.20);border-color:#ef4444;}
+        .triage-actions button[data-act="deep"]{width:auto;padding-inline:7px;color:var(--acc);}
+        @media(max-width:600px){.triage-list .triage-row{grid-template-columns:1fr auto}.triage-list .triage-meta{display:none}}
         .triage-actions button[data-act="open"]:hover{background:var(--work-accent);border-color:var(--acc);}
       </style>
       <div class="triage-wrap">
@@ -1618,7 +1628,9 @@ Things outside UltraNote that compound. Adopt one at a time.
       row.querySelectorAll('.triage-actions button').forEach(btn => {
         btn.onclick = async () => {
           const act = btn.dataset.act;
-          if (act === 'open') {
+          if (act === 'deep') {
+            if(await persistDB()) DeepReader.open(id,{refresh:()=>renderManage(kind)});
+          } else if (act === 'open') {
             if (typeof window.openNote === 'function') window.openNote(id);
           } else if (act === 'delete') {
             if (!await showConfirm(`Delete "${stripPrefix(note.title)}"? You can recover it from the trash.`, "Delete")) return;

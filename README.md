@@ -348,13 +348,27 @@ A capture-first inbox for things you stumble on while reading.
 
 ### Take notes on a link from Today or Reading
 
-1. Save a link as usual. Tap **Notes** beside it in **Today** or **Reading**. Pick a notebook before you start writing, or use **Source notes**. Opening an empty editor creates nothing.
+1. Save a link as usual. Tap **Notes** beside it in **Today** or **Reading**. If you have a matching paper or Study note, it opens here. For a new note, choose a notebook or use **Source notes**. Opening an empty editor creates nothing.
 2. Write in the sheet. It saves after a short pause. **Save**, **Ctrl/Cmd+S** and **Done** also save pending changes. Wait for **Saved** before closing the browser. **Open page** opens the full notebook editor, where you can rename or move the page.
 3. Return through **Notes** on the same link. If you skipped bookmarking, open **Reading → All → Notes outside your list** or search for a phrase. **More → Save to Reading** adds the bookmark when you want to track progress. Checking off the task, finishing the read or deleting the bookmark keeps your page.
 
 YouTube timestamps and short links share one video page. arXiv PDF and abstract links share a page for the same version. For other websites, keep the same address. The original link is available from the notebook page. A reminder stays with its bookmark and appears under **Saved with this link**.
 
 The sheet requires a connection to your server. If another device edits the same page, compare the versions before choosing **Use latest** or **Append my draft**. Appending keeps your entire draft after the newer text. [Try the video walkthrough](docs/workspace-guide.md#take-notes-while-watching-a-paper-walkthrough).
+
+### Deep reading
+
+**One paper, one working note.** From a link in Today or Reading, open **Notes → Deep read**. For a new link, choose an existing note or **Start a note for this link → Open reader**. You can also use **Deep read** on a paper in Research, a Study note or a Library entry. The original editors, annotation tools, quick captures and reading progress remain available.
+
+[Desktop reader](docs/screenshots/reader-desktop.png) · [Phone paper view](docs/screenshots/reader-phone.png) · [Phone notes](docs/screenshots/reader-mobile.png) · [Worked example](docs/workspace-guide.md#read-a-paper-in-depth)
+
+- **Sources** connects the paper, project site and repository. Add each distinct URL once. Matching web highlights go into the same note. For a desktop PDF or clipboard text, choose that note in Paste session, Copy session or the Android Study picker. Ordinary Today and Reading shortcuts are unchanged.
+- **Attach PDF** adds the downloaded file to the note. UltraNote serves PDF.js locally and only loads it when needed. Use **Add paper outline** to append the Research prompts without replacing existing text. Attaching a PDF or adding the outline marks the note as a paper. **Mark as research paper** also works without a file.
+- Select text and choose **Highlight** to save the passage with its page reference. **Highlights** includes older Library annotations. Use **Figure** and drag a rectangle around a diagram, equation or scanned excerpt. Optional local OCR can add searchable text. **+ Page** inserts a reference into your writing. In **Preview**, a page reference takes you back to the PDF.
+- **Ask selection** lets you review the excerpt and question before sending them to your configured local model. **Add answer to notes** is optional. **+ Question** and **+ Experiment** link the paper in Research Lab. **+ Task** creates a follow-up for Today or a project. **Done** saves pending edits and your place in the PDF.
+- If you already have separate notes, open the one you want to keep using. Choose **Sources → Combine existing notes**, review the title and confirm. The reader brings across the other text, files and annotations and routes future Study captures here. The other editor retains its original copy. Later edits to that copy stay separate. UltraNote leaves older duplicate destinations alone until you combine them.
+
+Run `npm ci` after updating and restart the existing service. PDF.js declares Node.js 22.13 or newer for installation. This release was tested on Node.js 24. The reader needs a connection to your UltraNote server. Web links open externally and PDFs must be attached for page tools.
 
 ### Reading previews and local AI
 
@@ -458,13 +472,13 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 | Do something today | Today’s tasks | One linked task for your local date. The selection or note goes in its description. |
 | Read or watch later | Reading list | A link in To read with your note. If the link is already saved, the picker leaves your existing progress and note alone. |
 | Decide later | Research inbox | One entry to triage, even for a multi-line selection. |
-| Collect quotes or takeaways | Study note | The first capture creates a note tagged `study`. Later highlights from the same source go at the end of that note. |
+| Collect quotes or takeaways | Study note | Captures append to the matching note. A new source creates a note tagged `study`. |
 
-**Collect highlights while reading.** Highlight a passage, choose **Study note** and repeat on the next passage. Look for **Added to Study note** on subsequent saves. Search **Vault** for `#study` and a keyword. Each passage keeps its line breaks, with a divider between captures. Your edits and the original title stay in place. The same behavior applies to the extension's four quick saves when you choose **Study note**.
+**Collect highlights while reading.** Highlight a passage, choose **Study note** and repeat on the next passage. Look for **Added to Study note** on subsequent saves. Search **Library → Study notes** for the title or a keyword. Each passage keeps its line breaks, with a divider between captures. Your edits and the original title stay in place. The same behavior applies to the extension's four quick saves when you choose **Study note**.
 
 UltraNote recognizes ordinary section anchors, different pages of a PDF, YouTube timestamps, and arXiv abstract, HTML and PDF URLs for the same version. Different versions or unrelated URLs stay separate. Older notes with the `study` tag and the original source link on the first line can continue receiving highlights. If several match, UltraNote continues the most recently edited one and leaves the others intact.
 
-Study notes are separate from the notebook page you open through **Today** or **Reading → Notes**. For tracking reading progress, save a bookmark to **Reading list**. Clipboard text from other apps can go to a recent Study note, a new title or today's highlights.
+Use **Notes → Deep read** in Today or Reading to continue a linked Study note or paper. For tracking reading progress, save a bookmark to **Reading list**. Clipboard text from other apps can go to a recent Study note, a new title or today's highlights.
 
 The shortcut opens a small UltraNote window using your current browser session. The page title, address and selection travel in a URL fragment, which the picker removes on arrival. Nothing is written to your workspace until you choose a destination. Check the address before saving a private page. Chrome internal pages and some websites restrict bookmarklets or popups.
 
@@ -895,7 +909,7 @@ npx playwright install chromium
 ### Regression checks
 
 Run `npm test` for sync, MCP and provider tests. For the browser checks, install the Python
-`playwright` package and run `python -m playwright install chromium` if Chromium
+`playwright` and `reportlab` packages and run `python -m playwright install chromium` if Chromium
 isn't on your PATH. Run `python tests/workspace.py` for isolated server and browser integration tests. Run `python tests/palette.py` from the repository root.
 It serves the app in memory with synthetic records and blocks external requests.
 

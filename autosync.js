@@ -82,7 +82,7 @@
       _dbg('🔄 Auto-sync: Checking for remote changes...');
       const remote = await (typeof fetchDB==='function'? fetchDB(): null);
       if(!remote){ _dbg('📭 Auto-sync: No remote data received'); return; }
-      if(window.document?.querySelector?.('#insightCapture[open],#sourceNotes[open],.wh-sheet[open]')) return;
+      if(window.document?.querySelector?.('#insightCapture[open],#sourceNotes[open],#deepReader[open],.wh-sheet[open]')) return;
       if(!bypassTyping){
         const active = document.activeElement;
         const typing = (window.__typingUntil && Date.now() < window.__typingUntil) || (active && (active.tagName==='TEXTAREA' || (active.tagName==='INPUT' && /text|search|date|number|email|url|password/.test(active.type)) || active.isContentEditable)) || window._isTypingInForm;

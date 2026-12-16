@@ -11,7 +11,7 @@ Use the extension if you like a toolbar button, manual forms or right-click save
 
 ## Save highlights without opening the popup
 
-Select text on an HTTP or HTTPS page, right-click and choose **Save highlight to Study note**. Repeat with another passage. UltraNote saves the source title, page address and selected text. Find the combined note in **Vault** by searching `#study` and a keyword. This uses your signed-in Chrome profile. No agent token is needed.
+Select text on an HTTP or HTTPS page, right-click and choose **Save highlight to Study note**. Repeat with another passage. UltraNote saves the source title, page address and selected text. Search **Library → Study notes** for the title, then choose **Deep read**. To collect a project page, repository and paper together, add each URL once under **Sources**. For a PDF in another app, choose the same note in **Copy session**. This uses your signed-in Chrome profile. No agent token is needed.
 
 Pin the extension to see the save status on the tab where you made the selection.
 
@@ -51,7 +51,7 @@ Highlight some text if you want to keep it. Click the toolbar icon, optionally e
 
 Quick saves use the signed-in browser session at `/api/capture`. No API token is required. If Chrome cannot use your session, select **Continue in UltraNote**, sign in if asked and choose the destination again. If Chrome restricts a page, paste the content into the manual form or use UltraNote directly.
 
-**Try it twice.** Highlight a sentence on a webpage and choose **Study note**. Repeat with a second sentence. Look for **Added to Study note**. In UltraNote, open **Vault** and search for `#study` and the page title. Both passages should appear in one note. You can switch between the toolbar and the bookmarklet for the same source. Chrome anchors the extension popup to its toolbar icon. Use the updated bookmarklet for a window near the selection.
+**Try it twice.** Highlight a sentence on a webpage and choose **Study note**. Repeat with a second sentence. Look for **Added to Study note**. In UltraNote, open **Library → Study notes** and search for the title. Both passages should appear in one note. You can switch between the toolbar and the bookmarklet for the same source. Chrome anchors the extension popup to its toolbar icon. Use the updated bookmarklet for a window near the selection.
 
 ## Optional manual and text-only saves
 

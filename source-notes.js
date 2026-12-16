@@ -4,6 +4,12 @@ const SourceNotes=(()=>{
   // the notebook page. Leave Reading's own duplicate rules untouched.
   function key(raw){
     if(typeof raw!=='string'||raw.length>16000||!/^https?:\/\//i.test(raw)) return '';
+    try{
+      const u=new URL(raw);
+      if(!/^#(?:!|\/)/.test(u.hash)&&(!/[=?]/.test(u.hash)||u.hash.startsWith('#:~:text='))) u.hash='';
+      if(u.hostname==='arxiv.org') u.pathname=u.pathname.replace(/^\/html\//,'/abs/');
+      raw=u.href;
+    }catch{return '';}
     const item=labels.readingItem(raw);
     if(!item) return '';
     if(item.key.startsWith('arxiv:')||item.key.startsWith('doi:')) return item.key;
@@ -20,17 +26,59 @@ const SourceNotes=(()=>{
     if(/^#page=\d+/i.test(url.hash)&&item.kind==='PDF') url.hash='';
     return url.href;
   }
-  if(typeof document==='undefined') return {key};
+  // One identity across notebook pages, Library PDFs and standalone studies.
+  // Only declared source fields participate. Citations in free text are not aliases.
+  function eligible(n){
+    return !!n&&!n.deletedAt&&['note','page'].includes(n.type)&&!!(n.studyUrl||n.sourceUrl||
+      n.doi||n.tags?.some(t=>/^(paper|study)$/i.test(t))||n.attachments?.some(a=>a.type==='application/pdf'));
+  }
+  function addresses(n){
+    const urls=[...(n.reader?.links||[]),...(n.reader?.imported||[]),n.sourceUrl,n.studyUrl];
+    if(!n.id?.startsWith('conflict-')&&!n.title?.endsWith(' (Copy)')){
+      if(n.tags?.includes('paper')){
+        const link=/^- \*\*Link:\*\*\s*(?:\[[^\]\n]*\]\()?(https?:\/\/[^\s)]+)/im.exec(n.content||'');
+        if(link) urls.push(link[1]);
+      }
+      if(n.doi&&/^10\.\d+\//.test(n.doi)) urls.push('https://doi.org/'+n.doi);
+      if(!n.studyUrl&&!n.studyDay&&n.type==='note'&&n.tags?.includes('study')){
+        const ref=/^\[[^\]\r\n]*\]\((https?:\/\/[^\s]+)\)(?:\r?\n|$)/i.exec(n.content||'');
+        if(ref) urls.push(ref[1]);
+      }
+    }
+    return [...new Set(urls.filter(u=>key(u)))];
+  }
+  function primary(notes,n){
+    if(!n?.reader?.parent) return n;
+    return notes.find(p=>p.id===n.reader.parent&&eligible(p)&&p.reader?.joined?.includes(n.id))||n;
+  }
+  function allAddresses(notes,n){
+    return [...new Set([n,...(n.reader?.joined||[]).map(id=>notes.find(m=>m.id===id&&eligible(m))).filter(Boolean)].flatMap(addresses))];
+  }
+  function index(notes,{capture=false}={}){
+    const out=new Map(),rank=new Map();
+    for(const n of notes){
+      if(!eligible(n)) continue;
+      const page=primary(notes,n);
+      for(const url of addresses(n)){
+        const id=key(url);
+        // Preserve both existing destinations on installations that have a
+        // Study note AND a Today notebook page until the owner combines them.
+        const explicit=page!==n||n.reader?.links?.includes(url)||n.reader?.imported?.includes(url);
+        const study=n.studyUrl||(n.type==='note'&&n.tags?.includes('study'));
+        const score=explicit?6:n.sourceUrl?(capture?3:5):study?(capture?5:4):2;
+        const old=out.get(id);
+        if(!old||score>rank.get(id)||(score===rank.get(id)&&(page.updatedAt||'')>(old.updatedAt||''))){
+          out.set(id,page);rank.set(id,score);
+        }
+      }
+    }
+    return out;
+  }
+  if(typeof document==='undefined') return {key,eligible,index,addresses,allAddresses,primary};
 
   const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zm9 0v5h5M9 12h6m-6 4h4"/></svg>';
   function pageIndex(){
-    const map=new Map();
-    for(const p of db.notes){
-      if(!p.sourceUrl||p.deletedAt||p.type!=='page') continue;
-      const id=key(p.sourceUrl);
-      if(id) map.set(id,p);
-    }
-    return map;
+    return index(db.notes);
   }
   function paint(button,page){
     button.classList.toggle('has-notes',!!page);
@@ -97,11 +145,11 @@ const SourceNotes=(()=>{
   function outsideList(section,pages,query,tags,shelf,refresh){
     section.hidden=true;
     if(!pages.size||shelf!=='ALL') return [];
-    const remaining=new Map(pages);
-    for(const link of db.links) if(!link.deletedAt) remaining.delete(key(link.url));
+    const remaining=new Set(pages.values());
+    for(const link of db.links) if(!link.deletedAt) remaining.delete(pages.get(key(link.url)));
     const rows=[...remaining.values()].filter(p=>
       tags.every(t=>p.tags?.some(tag=>tag.toLowerCase()===t)) &&
-      (!query||[p.title,p.content,p.sourceUrl].some(v=>v?.toLowerCase().includes(query)))
+      (!query||[p.title,p.content,...allAddresses(db.notes,p)].some(v=>v?.toLowerCase().includes(query)))
     ).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
     if(!rows.length) return rows;
     section.hidden=false;
@@ -113,7 +161,7 @@ const SourceNotes=(()=>{
       const button=document.createElement('button');
       button.className='btn';
       button.textContent=p.title;
-      button.onclick=()=>open(p.sourceUrl,p.title,button,null,refresh);
+      button.onclick=()=>open(allAddresses(db.notes,p).find(u=>pages.get(key(u))===p),p.title,button,null,refresh);
       list.append(button);
     }
     return rows;
@@ -132,7 +180,12 @@ const SourceNotes=(()=>{
       <div class="sn-heading"><div><a target="_blank" rel="noopener noreferrer" data-url></a>
         <h2></h2></div><button class="btn" data-close>Done</button></div>
       <div class="sn-location"><label><span>Notebook</span> <select data-no-fancy="1" aria-label="Notebook"></select></label>
+        <button class="btn" data-deep disabled>Deep read</button>
         <button class="btn" data-notebook hidden>Open page</button></div>
+      <div data-start hidden>
+        <select data-target aria-label="Choose paper" data-no-fancy="1"></select>
+        <button class="btn acc" data-begin>Open reader</button>
+      </div>
       <details data-context hidden><summary>Saved with this link</summary><p></p></details>
       <div class="sn-bar">
         <button class="btn" data-toggle="format">Format</button>
@@ -204,11 +257,13 @@ const SourceNotes=(()=>{
       page=result.page;
       if(!page) return;
       base=page.updatedAt;
-      last=page.content.replace(/\r\n?/g,'\n');
+      last=(page.content||'').replace(/\r\n?/g,'\n');
       if(replace) editor.value=last;
       get('h2').textContent=page.title;
-      if(![...book.options].some(o=>o.value===page.notebookId)) book.add(new Option(result.book.title,page.notebookId));
-      book.value=page.notebookId;
+      if(![...book.options].some(o=>o.value===page.notebookId)) book.add(new Option(result.book?.title||'Study note',page.notebookId||''));
+      book.value=page.notebookId||'';
+      book.closest('label').hidden=!page.notebookId;
+      get('[data-start]').hidden=true;
       book.disabled=true;
       showBook.hidden=false;
       paint(origin,page);
@@ -238,6 +293,7 @@ const SourceNotes=(()=>{
         loaded=true;
         for(const b of panel.querySelectorAll('.sn-bar button,.sn-actions button,select')) b.disabled=false;
         book.disabled=!!page;
+        get('[data-deep]').disabled=false;
         editor.disabled=false;
         commit.textContent='Save';
         changed();
@@ -339,7 +395,26 @@ const SourceNotes=(()=>{
     };
     panel.oncancel=e=>{e.preventDefault();leave();};
     get('[data-close]').onclick=()=>leave();
-    showBook.onclick=()=>leave(()=>Notebooks.visit(page));
+    showBook.onclick=()=>leave(()=>page.type==='page'&&db.notebooks.some(b=>b.id===page.notebookId&&!b.system)?Notebooks.visit(page):openNote(page.id));
+    const start=get('[data-start]'),target=get('[data-target]');
+    get('[data-deep]').onclick=async()=>{
+      if(!await flush()) return;
+      if(page) return leave(()=>DeepReader.open(page.id,{refresh}));
+      target.replaceChildren(new Option('Start a note for this link',''));
+      for(const n of db.notes.filter(n=>eligible(n)&&primary(db.notes,n)===n).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))){
+        target.add(new Option(n.title,n.id));
+      }
+      start.hidden=!start.hidden;
+    };
+    get('[data-begin]').onclick=async()=>{
+      if(target.value&&!page&&!dirty()){
+        if(await DeepReader.open(target.value,{url,refresh})) panel.close();
+        else tell('Could not link the paper. Refresh your notes and retry.',true);
+        return;
+      }
+      if(!page&&!dirty()) editor.value='# '+caption;
+      if(await flush()&&page) leave(()=>DeepReader.open(page.id,{refresh}));
+    };
     get('[data-ask]').onclick=async()=>{
       if(!await flush()) return;
       if(!page) return tell('Write some notes first.');
@@ -461,6 +536,6 @@ const SourceNotes=(()=>{
     };
     load();
   }
-  return {open,key,pageIndex,attach,paint,outsideList};
+  return {open,key,pageIndex,eligible,addresses,allAddresses,primary,index,attach,paint,outsideList};
 })();
 if(typeof module!=='undefined') module.exports=SourceNotes;

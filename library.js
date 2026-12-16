@@ -1,6 +1,7 @@
 // Research sources stay on their original note records.
 const Library = (() => {
   const e = htmlesc;
+  let studyOnly=false;
   let query = '', tag = '', papersOnly = true;
   const picked = new Set();
   const pdfs = n => (n.attachments||[]).filter(a=>a.type==='application/pdf');
@@ -67,7 +68,7 @@ const Library = (() => {
   }
 
   function draw() {
-    const notes=db.notes.filter(n=>!n.deletedAt);
+    const notes=db.notes.filter(n=>!n.deletedAt).sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
     const byId=new Map(notes.map(n=>[n.id,n]));
     for (const id of picked) if (!byId.has(id)) picked.delete(id);
     const allTags=[...new Set(notes.flatMap(tags))].sort();
@@ -76,7 +77,7 @@ const Library = (() => {
     content.innerHTML=`<section class="studio">
       <div class="work-row"><h2>Library</h2><label class="btn">Import PDF<input hidden type="file" id="importPaper" accept="application/pdf"></label></div>
       <div class="work-row"><input type="search" id="libraryQuery" placeholder="Search text, authors or annotations" aria-label="Search library" value="${e(query)}">
-      <select id="libraryKind" aria-label="Source type"><option value="papers">Papers</option><option value="all" ${papersOnly?'':'selected'}>All notes</option></select>
+      <select id="libraryKind" aria-label="Source type"><option value="papers">Papers</option><option value="study" ${studyOnly?'selected':''}>Study notes</option><option value="all" ${papersOnly||studyOnly?'':'selected'}>All notes</option></select>
       <select id="libraryTag" aria-label="Tag"><option value="">All tags</option>${allTags.map(t=>`<option ${t===tag?'selected':''} value="${e(t)}">#${e(t)}</option>`).join('')}</select></div>
       <div class="work-row"><strong id="picked"></strong><button class="btn" id="clearPicked">Clear</button>
       <button class="btn" id="bib">Export BibTeX</button><button class="btn" id="comparePapers">Compare papers</button><button class="btn" id="synthesis">Create synthesis</button>
@@ -91,25 +92,26 @@ const Library = (() => {
     function show() {
       count();
       const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-      matches=index.filter(x=>(!papersOnly||x.isPaper)&&(!tag||x.tags.includes(tag))&&terms.every(t=>x.text.includes(t))).map(x=>x.n);
+      matches=index.filter(x=>(studyOnly?SourceNotes.eligible(x.n):!papersOnly||x.isPaper)&&(!tag||x.tags.includes(tag))&&terms.every(t=>x.text.includes(t))).map(x=>x.n);
       status(matches.length ? matches.length+' sources' : 'No matches. Try All notes or import a PDF.');
-      CompactLists.attach(get('sources'),'library sources',{key:[query,papersOnly,tag],data:matches,render:n=>`<article class="work-task" data-source="${e(n.id)}">
+      CompactLists.attach(get('sources'),'library sources',{key:[query,papersOnly,studyOnly,tag],data:matches,render:n=>`<article class="work-task" data-source="${e(n.id)}">
         <div class="work-row"><input type="checkbox" aria-label="Select ${e(n.title)}" ${picked.has(n.id)?'checked':''}>
-        <button data-read>${e(n.title || 'Untitled')}</button><button class="btn" data-cite>Citation</button>
+        <button data-read>${e(n.title || 'Untitled')}</button>${SourceNotes.eligible(n)?'<button class="btn" data-deep>Deep read</button>':''}<button class="btn" data-cite>Citation</button>
         ${pdfs(n).map((a,i)=>`<button class="btn" data-pdf="${i}">Annotate · ${e(a.name)}</button>`).join('')}</div>
         <small>${e(citation(n))} · ${e(tags(n).map(t=>'#'+t).join(' '))}</small></article>`});
     }
-    get('sources').onclick=ev=>{
+    get('sources').onclick=async ev=>{
       const row=ev.target.closest('[data-source]');
       if (!row) return;
       const n=byId.get(row.dataset.source), el=ev.target;
       if (el.type==='checkbox') {if(el.checked) picked.add(n.id);else picked.delete(n.id);count();}
       if (el.hasAttribute('data-read')) openNote(n.id);
+      if (el.hasAttribute('data-deep')&&await persistDB()) DeepReader.open(n.id,{refresh:draw});
       if (el.hasAttribute('data-cite')) metadata(n);
       if (el.hasAttribute('data-pdf')) annotate(n,pdfs(n)[Number(el.dataset.pdf)]);
     };
     get('libraryQuery').oninput=ev=>{query=ev.target.value;show();};
-    get('libraryKind').onchange=ev=>{papersOnly=ev.target.value==='papers';show();};
+    get('libraryKind').onchange=ev=>{papersOnly=ev.target.value==='papers';studyOnly=ev.target.value==='study';show();};
     get('libraryTag').onchange=ev=>{tag=ev.target.value;show();};
     get('clearPicked').onclick=()=>{picked.clear();show();};
     get('importPaper').onchange=async ev=>{
@@ -120,7 +122,7 @@ const Library = (() => {
         const a=await uploadAttachmentFile(file);
         const n=createNote({title:file.name.replace(/\.pdf$/i,''),tags:['paper'],content:'# Reading notes\n'});
         updateNote(n.id,{attachments:[a]});
-        if (route==='library') {query=tag='';draw();metadata(n);}
+        if (route==='library') {query=tag='';studyOnly=false;papersOnly=true;draw();metadata(n);}
       } catch(err) {status(err.message);}
     };
     get('bib').onclick=()=>{

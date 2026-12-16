@@ -81,7 +81,7 @@ function appendEntry(page,entry,now){
 // Reapply only the unseen, verified suffix. Never guess after other edits.
 function preserveAppends(server,client,receipts){
   if(!server.insightRev||server.insightRev===(client.insightRev||0)) return true;
-  const missing=(receipts||[]).filter(r=>r.id===server.id&&r.revision>(client.insightRev||0));
+  const missing=(receipts||[]).filter(r=>r.id===server.id&&r.revision>(client.insightRev||0)).sort((a,b)=>a.revision-b.revision);
   if(!missing.length||missing.length!==server.insightRev-(client.insightRev||0)) return false;
   const content=server.content||'';
   for(const [i,r] of missing.entries()){
@@ -103,7 +103,7 @@ function install(app,read,write){
 }
 function conflictCopy(page){
   const id='conflict-'+hash(JSON.stringify([page.id,page.title,page.content,page.tags]));
-  const {sourceUrl,studyUrl,studyDay,...copy}=page;
+  const {sourceUrl,studyUrl,studyDay,reader,...copy}=page;
   return {...copy,id,title:page.title+' (conflict copy)',insightRev:0};
 }
 module.exports={capture,install,appendEntry,preserveAppends,conflictCopy};

@@ -29,38 +29,6 @@ function webClip(clip){
   return {title,note,ref,item};
 }
 
-// Keep ordinary section anchors together, but don't merge distinct documents
-// in apps that use hash routing. Keep the original address in the note.
-function studyKey(raw){
-  if(typeof raw!=='string'||!/^https?:\/\//i.test(raw)) return '';
-  let url;
-  try{url=new URL(raw);}catch{return '';}
-  if(!/^#(?:!|\/)|^#.*[=?]/.test(url.hash)||url.hash.startsWith('#:~:text=')) url.hash='';
-  if(url.hostname==='arxiv.org') url.pathname=url.pathname.replace(/^\/html\//,'/abs/');
-  return sources.key(url.href);
-}
-
-function findStudy(notes,url){
-  const key=studyKey(url);
-  if(!key) return;
-  let legacy;
-  for(const n of notes){
-    if(n.deletedAt||n.type!=='note'||n.studyDay) continue;
-    if(n.studyUrl){
-      if(studyKey(n.studyUrl)===key) return n;
-      continue;
-    }
-    // Older bookmarklets wrote a single Markdown source link on line one.
-    // Never sweep up unrelated notes that merely mention the URL.
-    if(!n.tags?.includes('study')||n.id?.startsWith('conflict-')||n.title?.endsWith(' (Copy)')) continue;
-    const ref=/^\[[^\]\r\n]*\]\((https?:\/\/[^\s]+)\)(?:\r?\n|$)/i.exec(n.content||'');
-    if(ref && studyKey(ref[1])===key && (!legacy||(n.updatedAt||'')>(legacy.updatedAt||''))) legacy=n;
-  }
-  return legacy;
-}
-
-const isStudy=n=>n.type==='note'&&!n.deletedAt&&Array.isArray(n.tags)&&n.tags.includes('study');
-
 function saveCapture(input,read,write,readingJobs,image){
   const {requestId,dest,day,split=false,studyId,studyTitle}=input||{};
   const clip=webClip(input?.clip);
@@ -109,6 +77,7 @@ function saveCapture(input,read,write,readingJobs,image){
   }
   function addHighlight(target,entry){
     Object.assign(receipt,appendEntry(target,(target.content?'---\n\n':'')+entry,now));
+    (target.reader??={}).lastCapture=now;
     receipt.study='appended';
     log('note',target,{title:target.title,type:'note',action:'highlight'},'update');
   }
@@ -137,7 +106,7 @@ function saveCapture(input,read,write,readingJobs,image){
   }else if(dest==='study'){
     // Plain clipboard text has no reliable source. Never guess from an open
     // browser tab or the last link saved. A chosen note must still exist.
-    const target=!studyTitle&&db.notes?.find(n=>isStudy(n)&&(studyId?n.id===studyId:n.studyDay===day));
+    const target=!studyTitle&&sources.primary(db.notes||[],db.notes?.find(n=>sources.eligible(n)&&(studyId?n.id===studyId:n.studyDay===day)));
     if(target){
       addHighlight(target,entryText);
       receipt.studyId=target.id;
@@ -152,7 +121,7 @@ function saveCapture(input,read,write,readingJobs,image){
   }else if(dest==='note'){
     if(!clip) note(labels.plain(text.split('\n')[0]).slice(0,90),text,{tags:['study']});
     else{
-      const target=findStudy(db.notes||[],text);
+      const target=sources.index(db.notes||[],{capture:true}).get(sources.key(text));
       if(!target){
         note(clip.title,[clip.ref,clip.note].filter(Boolean).join('\n\n'),{tags:['study'],studyUrl:text});
         receipt.study='created';
@@ -162,7 +131,7 @@ function saveCapture(input,read,write,readingJobs,image){
         const link=target.content?.includes(']('+text+')')?'':clip.ref;
         const entry=[link,clip.note].filter(Boolean).join('\n\n');
         if(!entry) return {body:{ok:true,study:'existing'}};
-        target.studyUrl??=text;
+        if(target.type==='note'&&!target.reader?.links?.length&&!target.reader?.joined?.length&&!target.sourceUrl) target.studyUrl??=text;
         addHighlight(target,entry);
       }
     }
@@ -216,9 +185,13 @@ function install(app,read,write,readingJobs){
     res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}).send(page);
   });
   app.get('/api/study-notes',(_req,res)=>{
-    const notes=(read()?.notes||[]).filter(isStudy)
+    const all=read()?.notes||[];
+    const notes=all.filter(n=>sources.eligible(n)&&sources.primary(all,n)===n)
       .sort((a,b)=>String(b.updatedAt||'').localeCompare(a.updatedAt||''))
-      .map(({id,title,updatedAt,createdAt,studyDay})=>({id,title,updatedAt:updatedAt||createdAt,studyDay}));
+      // The existing picker suggests today's most recent Study destination.
+      // Merely editing a paper or adding a PDF must not redirect clipboard text.
+      .map(n=>({id:n.id,title:n.title,studyDay:n.studyDay,
+        updatedAt:n.type==='note'&&n.tags?.includes('study')?n.updatedAt||n.createdAt:n.reader?.lastCapture}));
     res.set('Cache-Control','no-store').json({notes});
   });
   app.post('/api/capture',async(req,res)=>{

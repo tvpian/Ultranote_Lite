@@ -576,6 +576,7 @@ phoneCapture.install(app,readData,writeData,readingJobs);
 const insights=require('./insight-service');
 insights.install(app,readData,writeData);
 require('./source-note-service').install(app,readData,writeData);
+require('./reader-service').install(app,readData,writeData,attachmentPath);
 
 app.get('/api/db', (req, res) => {
   res.set('Cache-Control','no-store');
@@ -711,7 +712,7 @@ app.post('/api/db', (req, res) => {
       if(collection==='notes'){
         if(s?.sourceUrl) r.sourceUrl=s.sourceUrl;
         else delete r.sourceUrl;
-        for(const key of ['studyUrl','studyDay']){
+        for(const key of ['studyUrl','studyDay','reader']){
           if(s?.[key]) r[key]=s[key];
           else delete r[key];
         }
@@ -728,7 +729,7 @@ app.post('/api/db', (req, res) => {
       const unseenCapture=collection==='notes' && (s.type==='page'||s.type==='note') && !r.deletedAt && (r.insightRev||0)<s.insightRev;
       if(unseenCapture){
         if(!(ts(r)>ts(s))) return;
-        if(!insights.preserveAppends(s,r,s.type==='note'?current.captureReceipts:current.insightReceipts)){
+        if(!insights.preserveAppends(s,r,[...(current.captureReceipts||[]),...(current.insightReceipts||[])])){
           const copy=insights.conflictCopy(r);
           if(!map.has(copy.id)) map.set(copy.id,copy);
           insightConflicts.push(copy.id);
@@ -1256,7 +1257,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/source-notes.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/source-notes.js', '/deep-reader.js', '/deep-reader.css', '/paper-view.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);

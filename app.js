@@ -6,6 +6,7 @@
 // This fires at capture phase before any element-level handler or browser default.
 (function() {
   function _globalCtrlS(e) {
+    if(document.getElementById('deepReader')?.open) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) {
       if (typeof window._doSaveNote === 'function') {
         e.preventDefault();
@@ -15,6 +16,7 @@
     }
   }
   function _globalCtrlL(e) {
+    if(document.getElementById('deepReader')?.open) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'l' || e.key === 'L' || e.code === 'KeyL')) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -4649,6 +4651,7 @@ function renderToday(){
     window._draftKeyHandler = null;
   }
   const globalDailyKeyHandler = (e) => {
+    if(document.getElementById('deepReader')?.open) return;
     // Support Ctrl (Windows/Linux) and Meta (Mac) without Shift
     const isCtrl = e.ctrlKey || e.metaKey;
     if (isCtrl && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) {
@@ -7779,6 +7782,7 @@ function openPageInNotebook(pageId, nbId){
              value='${htmlesc((p.tags||[]).map(t=>'#'+t).join(' '))}'
              style='width:100%;margin-bottom:8px;font-size:13px;box-sizing:border-box;' />
       <div class='note-toolbar note-toolbar-view'>
+        ${SourceNotes.eligible(p)?'<button class="btn" id="pgDeep">Deep read</button>':''}
         <button id='pgToggleModeBtn' class='btn acc' style='font-size:12px;' title='Cycle Edit → Split → Preview'>Split</button>
         <button id='pgOutlineToggleBtn' class='btn' style='font-size:12px;' title='Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this page'>📑 Outline</button>
         ${!p.parentPageId ? `<button id='pgAddSubpage' class='btn' style='font-size:12px;margin-left:auto;' title='Create a sub-page nested under this one'>+ Sub-page</button>` : ''}
@@ -8047,6 +8051,10 @@ function openPageInNotebook(pageId, nbId){
   window._pgFlush = () => { if(_autosaveTimer) doSavePage(true); };
 
   document.getElementById('pgSave').onclick = doSavePage;
+  document.getElementById('pgDeep')?.addEventListener('click',async()=>{
+    window._pgFlush();
+    if(await persistDB()) DeepReader.open(p.id);
+  });
 
   const pgAddSubpageBtn = document.getElementById('pgAddSubpage');
   if(pgAddSubpageBtn){
@@ -8552,6 +8560,7 @@ function openNote(id){
       <div class="note-toolbar note-toolbar-view">
         <button id="toggleModeBtn" class="btn acc" style="font-size:12px;" title="Cycle Edit → Split → Preview">Split</button>
         <button id="outlineToggleBtn" class="btn" style="font-size:12px;" title="Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this note">📑 Outline</button>
+        ${SourceNotes.eligible(n)?'<button class="btn" id="noteDeep">Deep read</button>':''}
         <button class="btn" id="askNote">Ask about note</button><span class="note-toolbar-hint">Ctrl+S saves · / commands · [[ links</span>
       </div>
 
@@ -8674,6 +8683,10 @@ function openNote(id){
   };
   saveBtn.onclick = doSaveNote;
   window._doSaveNote = doSaveNote;
+  document.getElementById('noteDeep')?.addEventListener('click',async()=>{
+    if(window._editorDirty) doSaveNote();
+    if(await persistDB()) DeepReader.open(n.id);
+  });
   document.getElementById('askNote').onclick=async()=>{
     doSaveNote();
     if(await persistDB()) Ask.start(['notes:'+n.id]);
@@ -8814,7 +8827,7 @@ function openNote(id){
       renderAttachmentsList();
       // Free the on-disk blob for out-of-band attachments (legacy inline-base64
       // records have no server-side file to clean up, so skip the call for those).
-      if (removed && !removed.data) {
+      if (removed && !removed.data && !db.notes.some(other=>other.attachments?.some(a=>a.id===id))) {
         fetch('/api/attachments/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
           .catch(()=>{ /* non-critical: an orphaned file on disk is harmless */ });
       }

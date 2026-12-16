@@ -11,7 +11,7 @@ These examples use sample records and simulated model responses.
 | What you have | Where it goes | What to do next |
 |---|---|---|
 | A thought or link you haven't evaluated | Research → Capture | At triage, promote it to a paper note, file it on a topic map or defer it. Reading copies a link without removing the original line. |
-| A link you intend to read | Reading | Tap Notes for your notebook page. Use More on a phone to add a reminder or get a public preview. |
+| A link you intend to read | Reading | Tap Notes to continue an existing study or start one. Use More on a phone to add a reminder or get a public preview. |
 | A concrete commitment | Today | Write an action such as “Reproduce figure 2”. Use Planner to schedule longer work. |
 | An author to remember | People | Save an affiliation, topics or current work. Radar opens a draft watch. Review the provider choices and click Follow to save. Follow up creates a task due today, linked to the person. |
 | A person, lab or topic you want to monitor | Research → Research Radar | Follow supported sources and check the daily briefing. Save interesting results to Reading or Today. |
@@ -20,6 +20,19 @@ These examples use sample records and simulated model responses.
 | A question that needs testing | Research Lab | Import sources, compare methods, check a gap, write a falsifiable question and track experiments. Create a publication when you have results. |
 | A reflection on your work | Review | Pick a date range and open the reflection note. It starts with completions and proposed priorities. Reopening the same period returns to the saved note. |
 | A summary of the field | Research → Monthly synthesis | Describe what changed, the evidence that changed your mind and the questions still open. Update your topic maps. |
+
+## Read a paper in depth
+
+Suppose you saved a robot learning project to Today on your phone. You want to know whether its reward model would work on your camera recordings.
+
+1. Open **Today → Notes → Deep read** beside that task. If asked, select the paper you already started or create a note for this link. Keep the original task open while you read.
+2. In **Sources**, add the paper and repository URLs. Download the paper and choose **Attach PDF**. If you already imported it in Library, choose that record at step 1 or combine the two notes here. You only need one attachment.
+3. Choose **Add paper outline** if you want the Research prompts. Write your question under Problem. Read the figures and results first. Under Results, record the baseline, metric and evaluation conditions.
+4. Select a claim and choose **Highlight**. Capture the corresponding chart with **Figure**. Under My take, explain the evidence and what you still need to test. **+ Page** links your comment to the current page. Use **Preview** to jump back later.
+5. For a difficult passage, choose **Ask selection** and ask “What assumptions does this make about the camera?” Check the answer against the paper. Add it to your note only if useful.
+6. Choose **+ Experiment** to create a linked Research Lab experiment such as “Compare reward rankings under two camera angles”. For a smaller action, use **+ Task**. Check off the original Today task when your reading goal is complete.
+
+On a phone, switch between **Paper** and **Notes**. **Done** takes you back to the screen you started from. Resume via **Library → Study notes → Deep read** or the same link. Use **Sources** to change PDFs if the note has several.
 
 ## Take notes while watching a paper walkthrough
 

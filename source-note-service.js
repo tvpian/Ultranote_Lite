@@ -1,7 +1,7 @@
-// A source note is an ordinary notebook page. The URL on the page is
-// independent of the lifetime of a task or Reading entry. No capture hooks.
+// Resolve existing papers and studies first. New notes start as notebook
+// pages independent of the lifetime of a task or Reading entry.
 const {randomUUID}=require('node:crypto');
-const {key}=require('./source-notes');
+const {key,index}=require('./source-notes');
 const personal=b=>b&&!b.deletedAt&&!b.system&&b.name!=='People'&&b.title;
 const fail=(status,error)=>({status,body:{error}});
 
@@ -14,9 +14,9 @@ function change(input,read,write){
   const db=read();
   if(!db) return fail(503,'Workspace unavailable.');
   const notes=db.notes??=[],books=db.notebooks??=[];
-  let page=notes.find(n=>!n.deletedAt&&n.type==='page'&&n.sourceUrl&&key(n.sourceUrl)===identity);
-  let book=page&&books.find(b=>b.id===page.notebookId&&personal(b));
-  if(page&&!book) return fail(409,'Restore the notebook to access these notes.');
+  let page=index(notes).get(identity);
+  let book=page&&books.find(b=>b.id===page.notebookId&&(personal(b)||(!b.deletedAt&&b.title==='🔬 Research')));
+  if(page?.type==='page'&&!book) return fail(409,'Restore the notebook to access these notes.');
   const result=(status=200,error)=>({status,body:{ok:status===200,error,page:page||null,book:book||null}});
   if(action==='open') return result();
   if(page && page.content===content) return result(); // lost acknowledgement
@@ -43,7 +43,7 @@ function change(input,read,write){
       if(n.deletedAt && n.type==='page' && n.sourceUrl && key(n.sourceUrl)===identity) delete n.sourceUrl;
     }
     notes.push(page);
-  }else if(input.confirmShrink!==true && (!content.trim() || (page.content.length>=500 && content.length<page.content.length/2))){
+  }else if(input.confirmShrink!==true && (!content.trim() || (page.content?.length>=500 && content.length<page.content.length/2))){
     return fail(422,'This removes most of your saved notes. Save the shorter version?');
   }
   // Share the notebook editor's revision guard. This edit is not an
