@@ -1825,18 +1825,32 @@ def check_extension(browser,url):
         return route.fulfill(path=file)
     profile.route(url+'/fixture/*',serve)
     profile.add_init_script("""
-      let listener;
+      let listener, changed;
+      window.commands=[];
+      window.feedbackLog={};
       chrome.runtime={
-        onInstalled:{addListener(){}},
+        onInstalled:{addListener(fn){window.install=fn}},
         onMessage:{addListener(fn){listener=fn}},
         sendMessage:m=>new Promise(resolve=>listener(m,{},resolve))
       };
-      chrome.storage={local:{
+      chrome.storage={onChanged:{addListener(fn){changed=fn}},local:{
         get:async()=>JSON.parse(localStorage.getItem('settings')||'{}'),
-        set:async cfg=>localStorage.setItem('settings',JSON.stringify(cfg))
+        set:async cfg=>{
+          localStorage.setItem('settings',JSON.stringify(cfg));
+          changed({un_token:{newValue:cfg.un_token}},'local');
+        }
       }};
       chrome.permissions={request:async p=>p.origins[0]==='http://127.0.0.1/*'};
-      chrome.contextMenus={onClicked:{addListener(){}}};
+      chrome.contextMenus={
+        onClicked:{addListener(fn){window.menuClick=fn}},
+        removeAll(cb){window.commands=[];cb()},
+        create(command){commands.push(command)}
+      };
+      chrome.action={
+        setBadgeText({tabId,text}){feedbackLog.tabId=tabId;feedbackLog.badge=text},
+        setBadgeBackgroundColor(){},
+        setTitle({title}){feedbackLog.title=title}
+      };
       chrome.tabs={query:async()=>[{id:1}]};
       chrome.scripting={executeScript:async()=>[{result:{
         title:'From Chrome',url:'https://example.org/test-article?one=2&three=4',selection:'First quote'
@@ -1844,7 +1858,37 @@ def check_extension(browser,url):
     """+(ext/'background.js').read_text())
     settings=profile.new_page()
     settings.goto(url+'/fixture/options.html')
+    settings.evaluate('()=>install()')
+    commands=settings.evaluate('commands')
+    assert len(commands)==1 and commands[0]['title']=='Save highlight to Study note'
+    assert commands[0]['contexts']==['selection']
+    assert settings.input_value('#defaultKind')=='off'
+    study=commands[0]['id']
+    address='https://example.org/test-article?one=2&three=4'
+    requests=[]
+    settings.on('request',lambda r:requests.append(r) if '/api/' in r.url else None)
+
+    def right_click(text,source=address,command=study):
+        info=dict(selectionText=text,menuItemId=command,linkUrl='https://example.org/unrelated')
+        if source:
+            info['pageUrl']=source
+        return settings.evaluate("""async info=>{
+          window.feedbackLog={};
+          await menuClick(info,{id:42,title:'From Chrome',url:'https://example.org/fallback'});
+          return feedbackLog;
+        }""",info)
+
+    assert right_click('No server')['badge']=='!'
+    assert right_click('   ')=={}
+    assert right_click('Private','file:///local.pdf')['badge']=='!'
+    assert right_click('Hidden','https://user:password@example.org/x')['badge']=='!'
+    assert not requests
     settings.fill('#host',url)
+    settings.click('#save')
+    settings.get_by_text('Saved.',exact=True).wait_for()
+    assert right_click('Signed out')['badge']=='IN'
+    assert len(profile.pages)==1
+    assert requests[-1].url==url+'/api/capture' and 'authorization' not in requests[-1].headers
     settings.fill('#token','wrong')
     settings.click('#save')
     settings.get_by_text('Saved.',exact=True).wait_for()
@@ -1874,13 +1918,43 @@ def check_extension(browser,url):
     assert 'draft' in popup.get_attribute('#login','href')
     popup.close()
     profile.request.post(url+'/login',form={'password':'temporary-fixture'})
-    for text,message in [('Highlight one','Study note created'),('Highlight two','Added to Study note')]:
+    settings.fill('#token','')
+    settings.click('#save')
+    settings.wait_for_function("!JSON.parse(localStorage.settings).un_token")
+    result=right_click('First from right-click\nLine two')
+    assert result['tabId']==42 and result['badge']=='✓' and 'created' in result['title']
+    assert len(profile.pages)==1
+    first=requests[-1].post_data_json
+    assert first['dest']=='note' and first['clip']['url']==address
+    assert first['clip']['title']=='From Chrome'
+    assert 'authorization' not in requests[-1].headers
+    for text,message in [('Highlight one','Added to Study note'),('Highlight two','Added to Study note')]:
         popup=open_popup()
         popup.fill('#annotation',text)
         popup.click('[data-place=note]')
         popup.wait_for_selector('body.saved')
         assert message in popup.inner_text('#status')
         popup.close()
+    settings.fill('#token','temporary-agent')
+    settings.select_option('#defaultKind','idea')
+    settings.click('#save')
+    settings.wait_for_function('commands.length===2')
+    assert 'Added' in right_click('Third from menu',address+'#conclusion')['title']
+    assert 'authorization' not in requests[-1].headers
+    assert first['requestId']!=requests[-1].post_data_json['requestId']
+    assert right_click('Tab fallback',None)['badge']=='✓'
+    assert requests[-1].post_data_json['clip']['url']=='https://example.org/fallback'
+    assert right_click('Text only',command=settings.evaluate('commands[1].id'))['badge']=='✓'
+    assert requests[-1].url==url+'/api/agent/capture'
+    assert requests[-1].post_data_json=={'kind':'idea','content':'Text only'}
+    settings.select_option('#defaultKind','off')
+    settings.click('#save')
+    settings.wait_for_function('commands.length===1')
+    assert settings.evaluate('commands[0].id')==study
+    assert len(profile.pages)==1
+    settings.route('**/api/capture',lambda route:route.abort(),times=1)
+    assert 'unconfirmed' in right_click('Offline')['title']
+    assert len(profile.pages)==1
     popup=open_popup()
     popup.click('[data-place=today]')
     popup.wait_for_selector('body.saved')
@@ -1898,7 +1972,12 @@ def check_extension(browser,url):
     popup.click('#send')
     popup.get_by_text('Saved · Manual task').wait_for()
     data=json.loads((temp/'data.json').read_text())
-    address='https://example.org/test-article?one=2&three=4'
+    highlights=[n for n in data['notes'] if n.get('studyUrl','').startswith(address)]
+    assert len(highlights)==1 and 'study' in highlights[0]['tags']
+    body=highlights[0]['content']
+    assert body.startswith('[From Chrome]('+address+')\n\nFirst from right-click\nLine two')
+    assert 'Highlight one' in body and 'Highlight two' in body and body.endswith('Third from menu')
+    assert 'Signed out' not in body and 'Offline' not in body
     task=next(t for t in data['tasks'] if 'From Chrome' in t['title'])
     assert task['noteId'] and task['description']=='First quote' and address in task['title']
     assert any('From Chrome — A B — '+address in n['content'] for n in data['notes'])

@@ -467,7 +467,9 @@ Study notes are separate from the notebook page you open through **Today** or **
 
 The shortcut opens a small UltraNote window using your current browser session. The page title, address and selection travel in a URL fragment, which the picker removes on arrival. Nothing is written to your workspace until you choose a destination. Check the address before saving a private page. Chrome internal pages and some websites restrict bookmarklets or popups.
 
-Already using the toolbar extension? Reload **UltraNote Capture** at `chrome://extensions` after updating the unpacked folder. Keep just the shortcut or the extension, whichever is easier. The [extension guide](chrome-extension-agent-capture/README.md) covers setup and manual sends.
+**Skip the popup with UltraNote Capture 1.3.** Highlight text on a webpage, right-click and choose **Save highlight to Study note**. The extension saves the selected text with the page title and source URL to the same Study note as the bookmarklet. A green ✓ on the pinned icon confirms the save. The command uses your existing UltraNote sign-in. No token is required.
+
+Already using the toolbar extension? Reload **UltraNote Capture** at `chrome://extensions` after updating the unpacked folder. The [extension guide](chrome-extension-agent-capture/README.md) covers setup, status badges and the optional text-only command.
 
 ### Android clipboard and Share menu
 

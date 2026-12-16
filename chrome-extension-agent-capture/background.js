@@ -1,9 +1,8 @@
 // Background service worker for the UltraNote Capture extension.
 //
-// Quick saves use the browser session, just like the bookmarklet.
+// Quick saves and Study highlights use the signed-in browser session.
 // Two entry points use the original token-based POST /api/agent/capture:
-//  1. Right-click "Send selection to UltraNote…" on any highlighted text
-//     on any page (see contextMenus below).
+//  1. The optional text-only selection command.
 //  2. Messages forwarded from popup.js (the manual paste-and-send form).
 //
 // All network calls live here (not in popup.js / content scripts) so there
@@ -12,13 +11,25 @@
 // permission is requested per-host at save time.
 
 const MENU_ID = 'send-selection-to-ultranote';
+const STUDY_ID = 'save-highlight-to-study-note';
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: 'Send selection to UltraNote…',
-    contexts: ['selection'],
+// Chrome groups multiple commands under a submenu. Keep just one command
+// unless the user has configured the older token-based destination.
+async function installMenus() {
+  const {token, defaultKind} = await getConfig();
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: STUDY_ID, title: 'Save highlight to Study note', contexts: ['selection'],
+      documentUrlPatterns: ['http://*/*','https://*/*'],
+    });
+    if (token && defaultKind !== 'off') chrome.contextMenus.create({
+      id: MENU_ID, title: 'Send selection to UltraNote (text only)', contexts: ['selection'],
+    });
   });
+}
+chrome.runtime.onInstalled.addListener(installMenus);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.un_token || changes.un_defaultKind)) installMenus();
 });
 
 async function getConfig() {
@@ -26,19 +37,19 @@ async function getConfig() {
   return {
     host: (cfg.un_host || '').replace(/\/+$/, ''),
     token: cfg.un_token || '',
-    defaultKind: cfg.un_defaultKind || 'note',
+    defaultKind: cfg.un_defaultKind || (cfg.un_token ? 'note' : 'off'),
   };
 }
 
 // Core capture call, shared by the context menu handler and the popup.
-async function captureToUltraNote(payload) {
-  const { host, token } = await getConfig();
+async function captureToUltraNote(payload, config) {
+  const { host, token } = config || await getConfig();
   const quick=payload.kind==='web-clip';
   if (!host) return {ok:false,error:'Set your server address in Settings.'};
   if (!quick && !token) return {ok:false,error:'Add an agent token in Settings for manual saves.'};
   try {
-    // The agent token is create-only. Only an authenticated workspace
-    // session can append to the Research inbox. Never send both credentials.
+    // Only a signed-in session can append to a Study note or the inbox.
+    // The legacy agent token remains create-only.
     const endpoint=quick?'/api/capture':'/api/agent/capture';
     const res = await fetch(host+endpoint, {
       method: 'POST', credentials:quick?'include':'omit', redirect:'error', signal:AbortSignal.timeout(12000),
@@ -64,20 +75,57 @@ async function captureToUltraNote(payload) {
   }
 }
 
-// Lightweight, asset-free feedback for the context-menu flow (avoids needing
-// the "notifications" permission + a bundled icon just for a checkmark).
-function flashBadge(ok) {
-  chrome.action.setBadgeText({ text: ok ? '\u2713' : '\u00d7' });
-  chrome.action.setBadgeBackgroundColor({ color: ok ? '#2e7d32' : '#c62828' });
-  setTimeout(() => chrome.action.setBadgeText({ text: '' }), 3000);
+// Use the page where the selection was made, even if the user has since
+// switched tabs or selected text inside a hyperlink.
+function studyHighlight(info, tab) {
+  let source;
+  try { source = new URL(info.pageUrl || tab?.url); } catch {}
+  if (!source || !['http:', 'https:'].includes(source.protocol) || source.username || source.password) {
+    return {ok:false, error:'Select text on a web page with a shareable address.'};
+  }
+  const note = info.selectionText.trim();
+  if (note.length > 100000) return {ok:false, error:'Select up to 100,000 characters.'};
+  const title = (tab?.title || '').replace(/\s+/g, ' ').trim().slice(0,500) || source.hostname;
+  return captureToUltraNote({
+    kind:'web-clip', dest:'note', requestId:crypto.randomUUID().replaceAll('-',''),
+    clip:{url:source.href, title, note},
+  });
 }
 
-chrome.contextMenus.onClicked.addListener(async (info) => {
-  if (info.menuItemId !== MENU_ID || !info.selectionText) return;
-  const { defaultKind } = await getConfig();
-  const result = await captureToUltraNote({ kind: defaultKind, content: info.selectionText });
-  flashBadge(result.ok);
-  if (!result.ok) console.warn('UltraNote capture failed:', result.error);
+// Feedback stays on the originating tab. Keep failures visible until the
+// next attempt so the user can read the reason by hovering over the icon.
+const badgeTimers = new Map();
+function updateBadge(tabId, text, title, color) {
+  // The source tab may have closed while the server was saving.
+  return Promise.allSettled([
+    chrome.action.setTitle({tabId,title}),
+    chrome.action.setBadgeBackgroundColor({tabId,color}),
+    chrome.action.setBadgeText({tabId,text}),
+  ]);
+}
+function feedback(tabId, result) {
+  clearTimeout(badgeTimers.get(tabId));
+  badgeTimers.delete(tabId);
+  const message = result.login ? 'Sign in to UltraNote and save the highlight again.'
+    : result.unconfirmed ? 'Save unconfirmed. Check Vault before trying again.'
+    : result.error || (result.study === 'appended' ? 'Added to Study note' :
+      result.study === 'created' ? 'Study note created' : 'Saved');
+  updateBadge(tabId,result.ok?'✓':result.login?'IN':'!','UltraNote · '+message,result.ok?'#2e7d32':'#c62828');
+  if (result.ok) badgeTimers.set(tabId,setTimeout(() => {
+    badgeTimers.delete(tabId);
+    updateBadge(tabId,'','Send to UltraNote','#2e7d32');
+  },3000));
+}
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (!info.selectionText?.trim()) return;
+  if (info.menuItemId === STUDY_ID) {
+    feedback(tab?.id, await studyHighlight(info, tab));
+  } else if (info.menuItemId === MENU_ID) {
+    const config = await getConfig();
+    if (config.defaultKind === 'off') return;
+    feedback(tab?.id, await captureToUltraNote({kind:config.defaultKind, content:info.selectionText}, config));
+  }
 });
 
 // Messages from popup.js

@@ -8,7 +8,7 @@
 <body class="settings">
 <main>
   <h1>UltraNote Capture</h1>
-  <p>Quick saves use your UltraNote sign-in in this browser.</p>
+  <p>Highlight text and right-click <b>Save highlight to Study note</b>. Your UltraNote sign-in connects highlights from the same page.</p>
   <label>Server address
     <input id="host" type="url" placeholder="https://your-machine.ts.net" autocomplete="off">
   </label>
@@ -16,9 +16,10 @@
   <label>Agent API token (optional)
     <input id="token" type="password" autocomplete="off">
   </label>
-  <div class="hint">Only needed for More options and right-click saves. Use AGENT_API_TOKEN from your server.</div>
-  <label>Send right-click selections to
+  <div class="hint">Only needed for More options and the extra text-only command. Study notes use your browser sign-in.</div>
+  <label>Extra right-click command (text only)
   <select id="defaultKind">
+    <option value="off">Off — show only Study note</option>
     <option value="note">Note</option>
     <option value="idea">Idea</option>
     <option value="person">Person (People page)</option>

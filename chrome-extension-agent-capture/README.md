@@ -9,6 +9,20 @@ Use the extension if you like a toolbar button, manual forms or right-click save
 3. Pin **UltraNote Capture**. Click its icon, open **Settings** and enter the server address you use to open the app, including the port. Use HTTPS or a trusted private network.
 4. Click **Save** and grant Chrome access to that host. Chrome host permissions cover the matching scheme and hostname across ports. Requests use the port in your saved address.
 
+## Save highlights without opening the popup
+
+Select text on an HTTP or HTTPS page, right-click and choose **Save highlight to Study note**. Repeat with another passage. UltraNote saves the source title, page address and selected text. Find the combined note in **Vault** by searching `#study` and a keyword. This uses your signed-in Chrome profile. No agent token is needed.
+
+Pin the extension to see the save status on the tab where you made the selection.
+
+| Badge | What to do |
+|---|---|
+| Green ✓ | Saved. Keep reading. |
+| Red IN | Sign in to UltraNote in the same Chrome profile, then save the selection again. |
+| Red ! | Hover over the icon for details. If the save is unconfirmed, check Vault before repeating it. |
+
+If Chrome groups the commands under **UltraNote Capture**, set **Settings → Extra right-click command (text only) → Off** and click **Save** to keep just the Study note command. Chrome can restrict context menus on some pages and PDF viewers. For a timestamp or your own comment, use the toolbar picker.
+
 ## Save the current tab
 
 Highlight some text if you want to keep it. Click the toolbar icon, optionally edit the title or note and choose **Today’s tasks**, **Reading list**, **Research inbox** or **Study note**. On supported YouTube pages, check **Start at** to save the current moment. See [what each destination does](../README.md#save-from-chrome).
@@ -17,12 +31,12 @@ Quick saves use the signed-in browser session at `/api/capture`. No API token is
 
 **Try it twice.** Highlight a sentence on a webpage and choose **Study note**. Repeat with a second sentence. Look for **Added to Study note**. In UltraNote, open **Vault** and search for `#study` and the page title. Both passages should appear in one note. You can switch between the toolbar and the bookmarklet for the same source. Chrome anchors the extension popup to its toolbar icon. Use the updated bookmarklet for a window near the selection.
 
-## Optional manual and right-click saves
+## Optional manual and text-only saves
 
-These use the original create-only `/api/agent/capture` API. In **Settings**, enter the server’s `AGENT_API_TOKEN`, select the right-click destination, click **Save**, then **Test token**. Keep the token private.
+These use the original create-only `/api/agent/capture` API. In **Settings**, enter the server’s `AGENT_API_TOKEN`, optionally select a destination for the extra text-only command, click **Save**, then **Test token**. Keep the token private.
 
 - **More options** opens the manual form. Choose a kind, paste content or click **Use selection**, add optional tags, notebook or project and click **Send to UltraNote**. For a task, link or project, the content becomes the description.
-- **Right-click → Send selection to UltraNote** sends just the highlighted text to your chosen default kind. A badge confirms success or failure. Use the toolbar picker to include the source link.
+- **Right-click → Send selection to UltraNote (text only)** sends just the highlighted text to your chosen destination. Choose **Save highlight to Study note** to keep the source and group highlights.
 
 ### `kind` reference
 

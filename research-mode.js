@@ -1154,7 +1154,7 @@ Things outside UltraNote that compound. Adopt one at a time.
                  <li>Pin <b>UltraNote Capture</b>. Open its Settings and enter <code>${esc(location.origin)}</code> as the server address.</li>
                  <li>Save, allow access and sign in to UltraNote in the same Chrome profile. Quick saves need no token.</li>
                </ol>
-               Highlight a passage and choose <b>Study note</b> from the toolbar to collect highlights from the same source.
+               Highlight a passage, right-click and choose <b>Save highlight to Study note</b>. A green ✓ confirms the save. Find your highlights in Vault with <code>#study</code>.
              </details>`,
             'Choose Today, Reading list, Research inbox or Study note. No extension needed.'
           )}

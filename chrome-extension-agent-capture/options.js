@@ -4,7 +4,7 @@ async function load() {
   const cfg = await chrome.storage.local.get(['un_host', 'un_token', 'un_defaultKind']);
   $('host').value = cfg.un_host || '';
   $('token').value = cfg.un_token || '';
-  $('defaultKind').value = cfg.un_defaultKind || 'note';
+  $('defaultKind').value = cfg.un_defaultKind || (cfg.un_token ? 'note' : 'off');
 }
 load();
 
