@@ -577,6 +577,7 @@ app.get('/api/db', (req, res) => {
   const data = readData();
   if (!data) return res.status(200).json({});
   delete data.insightReceipts;
+  delete data.captureReceipts;
   res.json(data);
 });
 
@@ -705,6 +706,8 @@ app.post('/api/db', (req, res) => {
       if(collection==='notes'){
         if(s?.sourceUrl) r.sourceUrl=s.sourceUrl;
         else delete r.sourceUrl;
+        if(s?.studyUrl) r.studyUrl=s.studyUrl;
+        else delete r.studyUrl;
       }
       if (!s) {
         map.set(r.id, r); return; // new record from client
@@ -715,10 +718,10 @@ app.post('/api/db', (req, res) => {
       if (s.deletedAt && !r.deletedAt && ts(r) <= ts(s)) {
         return; // server deleted and client copy is same-age or older — keep deletion
       }
-      const unseenCapture=collection==='notes' && s.type==='page' && !r.deletedAt && (r.insightRev||0)<s.insightRev;
+      const unseenCapture=collection==='notes' && (s.type==='page'||s.studyUrl) && !r.deletedAt && (r.insightRev||0)<s.insightRev;
       if(unseenCapture){
         if(!(ts(r)>ts(s))) return;
-        if(!insights.preserveAppends(s,r,current.insightReceipts)){
+        if(!insights.preserveAppends(s,r,s.studyUrl?current.captureReceipts:current.insightReceipts)){
           const copy=insights.conflictCopy(r);
           if(!map.has(copy.id)) map.set(copy.id,copy);
           insightConflicts.push(copy.id);
@@ -763,6 +766,7 @@ app.post('/api/db', (req, res) => {
   if(rebasedPages.length) result.rebasedPages=rebasedPages;
   // Retry receipts belong on disk only. Keep them out of every sync round trip.
   delete merged.insightReceipts;
+  delete merged.captureReceipts;
   if(req.query.noEcho!=='1') result.db=merged;
   res.json(result);
 });

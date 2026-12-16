@@ -145,7 +145,7 @@ async function save(payload){
     }
     pending=null;
     if(result.duplicate){
-      status('Already in Reading. Your existing note is unchanged. Choose Study note to keep a separate clip.');
+      status('Already in Reading. Choose Study note to collect highlights from this source.');
       return;
     }
     if(payload.kind!=='web-clip'){
@@ -165,7 +165,8 @@ async function save(payload){
     $('close').hidden=false;
     $('close').textContent='Close';
     document.body.classList.add('saved');
-    status('✓ Saved to '+label);
+    const study={created:'Study note created',appended:'Added to Study note',existing:'Already in Study note'};
+    status('✓ '+(study[result.study]||'Saved to '+label));
     setTimeout(()=>window.close(),950);
   }catch{
     if(payload.kind==='web-clip'){

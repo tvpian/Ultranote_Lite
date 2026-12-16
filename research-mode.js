@@ -969,10 +969,32 @@ Things outside UltraNote that compound. Adopt one at a time.
     function capturePage(endpoint){
       if(!/^https?:$/.test(location.protocol)) return;
       const video=document.querySelector('video');
-      const clip={url:location.href,title:document.title,selection:String(window.getSelection()),
+      const selection=window.getSelection();
+      const clip={url:location.href,title:document.title,selection:String(selection||''),
         seconds:Math.floor(video?.currentTime||0)};
+      // window.open positions the outer frame, but sizes the content area.
+      // Leave room for the browser bar and keep the picker on this display.
+      const width=Math.min(460,screen.availWidth),height=Math.min(520,Math.max(240,screen.availHeight-80));
+      const edgeX=screen.availLeft??0,edgeY=screen.availTop??0;
+      const clamp=(x,min,max)=>Math.round(Math.max(min,Math.min(x,max)));
+      let left=screenX+(outerWidth-width)/2,top=screenY+(outerHeight-height)/2;
+      if(selection?.rangeCount&&!selection.isCollapsed){
+        const rects=Array.from(selection.getRangeAt(0).getClientRects()).filter(r=>
+          r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth);
+        const r=selection.direction==='backward'?rects[0]:rects.at(-1);
+        if(r){
+          const x=screenX+(outerWidth-innerWidth)/2;
+          const y=screenY+outerHeight-innerHeight;
+          const right=x+r.right+12,before=x+r.left-width-12;
+          const end=x+(selection.direction==='backward'?r.left:r.right);
+          left=right+width<=edgeX+screen.availWidth?right:before>=edgeX?before:end-width*0.7;
+          top=y+r.bottom-height*0.75;
+        }
+      }
+      left=clamp(left,edgeX,edgeX+screen.availWidth-width);
+      top=clamp(top,edgeY,edgeY+screen.availHeight-height-80);
       window.open(endpoint+encodeURIComponent(JSON.stringify(clip)),'_blank',
-        'popup,width=460,height=520,noopener,noreferrer');
+        'popup,width='+width+',height='+height+',left='+left+',top='+top+',noopener,noreferrer');
     }
     const script='('+capturePage.toString()+')('+JSON.stringify(location.origin+'/clip#clip=')+')';
     const bookmarklet='javascript:'+encodeURIComponent(script);
@@ -1123,7 +1145,17 @@ Things outside UltraNote that compound. Adopt one at a time.
 
           ${card('📌 Save from Chrome',
             `<div style="margin-bottom:10px;">Drag this bookmarklet to your bookmarks bar. Click it on a page or video to save the link and any highlighted text.</div>
-             <a class="research-bookmarklet" draggable="true" href="${esc(bookmarklet)}">📥 Capture to UltraNote</a>`,
+             <a class="research-bookmarklet" draggable="true" href="${esc(bookmarklet)}">📥 Capture to UltraNote</a>
+             <details style="margin-top:12px;">
+               <summary style="cursor:pointer;">Set up the Chrome extension</summary>
+               <ol style="padding-left:20px;overflow-wrap:anywhere;">
+                 <li>In desktop Chrome, open <code>chrome://extensions</code> and enable Developer mode.</li>
+                 <li>Choose <b>Load unpacked</b> and select the <code>chrome-extension-agent-capture</code> folder from your UltraNote installation.</li>
+                 <li>Pin <b>UltraNote Capture</b>. Open its Settings and enter <code>${esc(location.origin)}</code> as the server address.</li>
+                 <li>Save, allow access and sign in to UltraNote in the same Chrome profile. Quick saves need no token.</li>
+               </ol>
+               Highlight a passage and choose <b>Study note</b> from the toolbar to collect highlights from the same source.
+             </details>`,
             'Choose Today, Reading list, Research inbox or Study note. No extension needed.'
           )}
         </div>

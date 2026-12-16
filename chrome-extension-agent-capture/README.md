@@ -15,6 +15,8 @@ Highlight some text if you want to keep it. Click the toolbar icon, optionally e
 
 Quick saves use the signed-in browser session at `/api/capture`. No API token is required. If Chrome cannot use your session, select **Continue in UltraNote**, sign in if asked and choose the destination again. If Chrome restricts a page, paste the content into the manual form or use UltraNote directly.
 
+**Try it twice.** Highlight a sentence on a webpage and choose **Study note**. Repeat with a second sentence. Look for **Added to Study note**. In UltraNote, open **Vault** and search for `#study` and the page title. Both passages should appear in one note. You can switch between the toolbar and the bookmarklet for the same source. Chrome anchors the extension popup to its toolbar icon. Use the updated bookmarklet for a window near the selection.
+
 ## Optional manual and right-click saves
 
 These use the original create-only `/api/agent/capture` API. In **Settings**, enter the server’s `AGENT_API_TOKEN`, select the right-click destination, click **Save**, then **Test token**. Keep the token private.

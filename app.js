@@ -163,7 +163,7 @@ async function persistDB(){
         if(page) receiveAppend?.(page);
       }
       WorkLog.receive(result.db?.workLog);
-      if(result.insightConflicts?.length) showQuickToast('Both edits kept. Check the notebook for a conflict copy.');
+      if(result.insightConflicts?.length) showQuickToast('Both edits kept. Search Vault for “conflict copy”.');
       if (result && result.db && typeof result.db === 'object') {
         const notEditing = !window._editorDirty && !window._isTypingInForm &&
                            !(window.__typingUntil && Date.now() < window.__typingUntil);
@@ -8656,7 +8656,7 @@ function openNote(id){
     }
   }
   const saveBtn = document.getElementById('save');
-  const pageRevision=n.type==='page'?Insights.trackEditor(document.getElementById('contentBox'),n,renderPreview):()=>({});
+  const pageRevision=Insights.trackEditor(document.getElementById('contentBox'),n,renderPreview);
   const doSaveNote = () => {
     const tagText = document.getElementById('tags').value;
     const tags = tagText ? tagText.split(/\s+/).map(t => t.startsWith('#') ? t.slice(1) : t).filter(Boolean) : [];

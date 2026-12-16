@@ -4,6 +4,8 @@ const {randomUUID,createHash}=require('node:crypto');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const labels=require('./link-labels');
+const sources=require('./source-notes');
+const {appendEntry}=require('./insight-service');
 
 function isCapture(req){
   return req.method==='GET' && /^\/+(?:index\.html)?$/.test(req.path) &&
@@ -27,6 +29,36 @@ function webClip(clip){
   return {title,note,ref,item};
 }
 
+// Keep ordinary section anchors together, but don't merge distinct documents
+// in apps that use hash routing. Keep the original address in the note.
+function studyKey(raw){
+  if(typeof raw!=='string'||!/^https?:\/\//i.test(raw)) return '';
+  let url;
+  try{url=new URL(raw);}catch{return '';}
+  if(!/^#(?:!|\/)|^#.*[=?]/.test(url.hash)||url.hash.startsWith('#:~:text=')) url.hash='';
+  if(url.hostname==='arxiv.org') url.pathname=url.pathname.replace(/^\/html\//,'/abs/');
+  return sources.key(url.href);
+}
+
+function findStudy(notes,url){
+  const key=studyKey(url);
+  if(!key) return;
+  let legacy;
+  for(const n of notes){
+    if(n.deletedAt||n.type!=='note') continue;
+    if(n.studyUrl){
+      if(studyKey(n.studyUrl)===key) return n;
+      continue;
+    }
+    // Older bookmarklets wrote a single Markdown source link on line one.
+    // Never sweep up unrelated notes that merely mention the URL.
+    if(!n.tags?.includes('study')||n.id?.startsWith('conflict-')||n.title?.endsWith(' (Copy)')) continue;
+    const ref=/^\[[^\]\r\n]*\]\((https?:\/\/[^\s]+)\)(?:\r?\n|$)/i.exec(n.content||'');
+    if(ref && studyKey(ref[1])===key && (!legacy||(n.updatedAt||'')>(legacy.updatedAt||''))) legacy=n;
+  }
+  return legacy;
+}
+
 function saveCapture(input,read,write,readingJobs){
   const {requestId,dest,day,split=false}=input||{};
   const clip=webClip(input?.clip);
@@ -46,11 +78,13 @@ function saveCapture(input,read,write,readingJobs){
   const signature=createHash('sha256').update(JSON.stringify([dest,day,split,clip?[text,clip.title,clip.note]:text])).digest('hex');
   const receipts=db.captureReceipts||[];
   const prior=receipts.find(r=>r.requestId===requestId);
-  if(prior) return prior.signature===signature ? {body:{ok:true}} : invalid('This request has already been used.',409);
+  const answer=r=>({body:r.study?{ok:true,study:r.study}:{ok:true}});
+  if(prior) return prior.signature===signature ? answer(prior) : invalid('This request has already been used.',409);
+  const receipt={requestId,signature};
 
   const stamp=()=>({id:randomUUID(),createdAt:now,updatedAt:now});
-  function log(type,row,detail){
-    (db.activity??=[]).push({id:randomUUID(),ts:now,type:type+':create',entityType:type,entityId:row.id,detail});
+  function log(type,row,detail,action='create'){
+    (db.activity??=[]).push({id:randomUUID(),ts:now,type:type+':'+action,entityType:type,entityId:row.id,detail});
   }
   function note(title,content,fields){
     const n={...stamp(),title,content,tags:[],projectId:null,dateIndex:null,type:'note',pinned:false,attachments:[],links:[],...fields};
@@ -81,8 +115,24 @@ function saveCapture(input,read,write,readingJobs){
       log('task',t,{title,projectId:null,priority:t.priority,due:null});
     }
   }else if(dest==='note'){
-    if(clip) note(clip.title,[clip.ref,clip.note].filter(Boolean).join('\n\n'),{tags:['study']});
-    else note(labels.plain(text.split('\n')[0]).slice(0,90),text,{tags:['study']});
+    if(!clip) note(labels.plain(text.split('\n')[0]).slice(0,90),text,{tags:['study']});
+    else{
+      const target=findStudy(db.notes||[],text);
+      if(!target){
+        note(clip.title,[clip.ref,clip.note].filter(Boolean).join('\n\n'),{tags:['study'],studyUrl:text});
+        receipt.study='created';
+      }else{
+        // A second link alone is useful when it points at another timestamp
+        // or PDF page. Keep a plain repeat from inserting an empty section.
+        const link=target.content?.includes(']('+text+')')?'':clip.ref;
+        const entry=[link,clip.note].filter(Boolean).join('\n\n');
+        if(!entry) return {body:{ok:true,study:'existing'}};
+        target.studyUrl??=text;
+        Object.assign(receipt,appendEntry(target,(target.content?'---\n\n':'')+entry,now));
+        receipt.study='appended';
+        log('note',target,{title:target.title,type:'note',action:'highlight'},'update');
+      }
+    }
   }else{
     let inbox=db.notes?.find(n=>!n.deletedAt && n.title==='📥 Inbox');
     if(!inbox){
@@ -103,10 +153,10 @@ function saveCapture(input,read,write,readingJobs){
     inbox.updatedAt=now;
   }
   if(db.activity?.length>2000) db.activity=db.activity.slice(-2000);
-  db.captureReceipts=[...receipts.slice(-127),{requestId,signature}];
+  db.captureReceipts=[...receipts.slice(-127),receipt];
   if(!write(db)) return invalid('Save failed. Please retry.',500);
   if(link) readingJobs.auto(link);
-  return {body:{ok:true}};
+  return answer(receipt);
 }
 
 function install(app,read,write,readingJobs){

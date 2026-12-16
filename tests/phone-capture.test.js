@@ -132,3 +132,84 @@ test('old Chrome captures discard YouTube tab counts without changing annotation
   assert.equal(f.db.links[0].url,url);
   assert.equal(f.db.links[0].description,clip.note);
 });
+
+function studyWriter(f){
+  let seq=0;
+  return (url,note,title='Paper')=>f.save({dest:'note',requestId:(++seq).toString(16).padStart(32,'0'),clip:{url,note,title}}).body.study;
+}
+
+test('Study note collects highlights in order, keeping edits and making retries safe',()=>{
+  const f=fixture({});
+  const save=studyWriter(f);
+  assert.equal(save(clip.url,'First'),'created');
+  const original=f.db.notes[0];
+  original.title='My edited title';
+  original.content+='\nMy own words';
+  original.pinned=true;
+  original.tags.push('robotics');
+  original.attachments.push({id:'img'});
+  const payload={dest:'note',clip,requestId:'b'.repeat(32)};
+  assert.equal(f.save(payload,true).status,500);
+  assert.equal(f.writes,1);
+  assert.equal(f.save(payload).body.study,'appended');
+  assert.equal(f.save(payload).body.study,'appended');
+  assert.equal(save(clip.url,''),'existing');
+  assert.equal(f.writes,2);
+  assert.equal(f.db.notes.length,1);
+  const current=f.db.notes[0];
+  assert.equal(current.content,original.content+'\n\n---\n\n'+clip.note);
+  for(const field of ['id','createdAt','title','tags','pinned','attachments']) assert.deepEqual(current[field],original[field]);
+  assert.equal(f.db.activity.at(-1).type,'note:update');
+  assert.equal(f.db.links,undefined);
+  assert.equal(f.db.tasks,undefined);
+  assert.deepEqual(f.jobs,[]);
+});
+
+test('recognizes the same paper, PDF, section and video but keeps distinct sources separate',()=>{
+  const f=fixture({});
+  const save=studyWriter(f);
+  for(const [start,other,different] of [
+    ['https://arxiv.org/abs/2401.12345v1','https://arxiv.org/pdf/2401.12345v1.pdf#page=4','https://arxiv.org/html/2401.12345v2'],
+    ['https://example.org/paper.pdf#page=1','https://example.org/paper.pdf#page=3','https://example.org/other.pdf'],
+    ['https://example.org/article?doc=one#intro','https://example.org/article?doc=one&utm_source=test#results','https://example.org/article?doc=two'],
+    ['https://youtu.be/dgs9UzfB6Ao?t=30','https://www.youtube.com/watch?v=dgs9UzfB6Ao&t=110s','https://www.youtube.com/watch?v=ASsL_czEuLA'],
+    ['https://example.org/app#/paper/1','https://example.org/app#/paper/1','https://example.org/app#/paper/2']
+  ]){
+    assert.equal(save(start,'One'),'created');
+    assert.equal(save(other,'Two','New tab title'),'appended');
+    const body=f.db.notes.at(-1).content;
+    assert.ok(body.includes(start)&&body.includes(other)&&body.includes('One')&&body.endsWith('Two'));
+    assert.equal(save(different,'Three'),'created');
+  }
+  assert.equal(save('https://arxiv.org/html/2401.12345v1#S1','HTML'),'appended');
+  assert.equal(f.db.notes.length,10);
+});
+
+test('continues the newest recognizable legacy Study note without changing older copies or Reading pages',()=>{
+  const legacy={type:'note',tags:['study'],content:'[Paper]('+clip.url+')\n\nOriginal',title:'Original',updatedAt:'2026-04-01'};
+  const notes=[{...legacy,id:'old',updatedAt:'2026-01-01'},{...legacy,id:'current'},
+    {...legacy,id:'trash',deletedAt:'2026-05-01'}, {...legacy,id:'plain',tags:[]},
+    {...legacy,id:'reading',type:'page',sourceUrl:clip.url},
+    {...legacy,id:'copy',title:'Original (Copy)',updatedAt:'2026-05-01'}];
+  const f=fixture({notes});
+  const save=studyWriter(f);
+  assert.equal(save(clip.url,'Next'),'appended');
+  assert.equal(f.db.notes[1].studyUrl,clip.url);
+  assert.ok(f.db.notes[1].content.endsWith('Next'));
+  assert.deepEqual(f.db.notes.filter(n=>n.id!=='current'),notes.filter(n=>n.id!=='current'));
+  f.db.notes[1].content='Rewritten';
+  assert.equal(save(clip.url,'Later'),'appended');
+  assert.match(f.db.notes[1].content,/^Rewritten[\s\S]*Later$/);
+});
+
+test('trash stays deleted and plain clipboard captures without a source stay independent',()=>{
+  const f=fixture({});
+  const save=studyWriter(f);
+  save(clip.url,'Old');
+  f.db.notes[0].deletedAt='2026-01-01';
+  assert.equal(save(clip.url,'New'),'created');
+  assert.ok(f.db.notes[0].content.endsWith('Old'));
+  for(const id of ['e','f']) f.save({requestId:id.repeat(32),dest:'note',text:'First line\n'+clip.url});
+  assert.equal(f.db.notes.length,4);
+  assert.ok(f.db.notes.slice(2).every(n=>!n.studyUrl&&n.content==='First line\n'+clip.url));
+});

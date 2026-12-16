@@ -1693,6 +1693,8 @@ def check_browser_capture(page,go,url):
     link=page.locator('.research-bookmarklet')
     link.wait_for(state='attached')
     assert '📥 Capture to UltraNote' in link.inner_text()
+    setup=page.locator('.research-card-body:has(.research-bookmarklet) details')
+    assert url in setup.text_content() and 'chrome-extension-agent-capture' in setup.text_content()
     code=link.get_attribute('href')
     video='https://www.youtube.com/watch?v=dgs9UzfB6Ao&list=R%2BX#paper'
     site=page.context.new_page()
@@ -1701,7 +1703,40 @@ def check_browser_capture(page,go,url):
         <pre>Highlight &amp; quote
 Second line https://example.org/path</pre>"""))
     site.goto(video)
+    # Headless Chromium can ignore popup coordinates. Check the actual request
+    # made by the generated bookmarklet, then let Chromium open the real picker.
     site.evaluate("""()=>{
+      const original=window.open;
+      window.open=(url,target,options)=>{
+        window.placement=Object.fromEntries(options.split(',').map(part=>part.split('=')));
+        if(window.probe) return;
+        return original.call(window,url,target,options);
+      };
+      window.probe=true;
+    }""")
+    site.evaluate('(code)=>location.href=code',code)
+    site.wait_for_function("window.placement!==undefined")
+    assert site.evaluate("""()=>{
+      const {left,top,width,height}=placement;
+      return Math.abs(left-(screenX+(outerWidth-width)/2))<=1 &&
+        Math.abs(top-(screenY+(outerHeight-height)/2))<=1;
+    }""")
+    site.evaluate("""()=>{
+      const pre=document.querySelector('pre');
+      pre.style.cssText='position:absolute;right:15px;bottom:15px;margin:0';
+      getSelection().selectAllChildren(pre);
+      window.placement=null;
+    }""")
+    site.evaluate('(code)=>location.href=code',code)
+    site.wait_for_function("window.placement!==null")
+    assert site.evaluate("""()=>{
+      const {left,top,width,height}=placement;
+      const r=Array.from(getSelection().getRangeAt(0).getClientRects()).at(-1);
+      return +left>=0 && Number(left)+Number(width)<r.left && Number(top)+Number(height)<=screen.availHeight;
+    }""")
+    site.evaluate("""()=>{
+      window.probe=false;
+      document.querySelector('pre').style.cssText='position:absolute;left:100px;top:480px;margin:0';
       document.querySelector('video').currentTime=194.9;
       getSelection().selectAllChildren(document.querySelector('pre'))
     }""")
@@ -1720,6 +1755,13 @@ Second line https://example.org/path</pre>"""))
         assert child.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
         return child
     child=open_clip()
+    assert site.evaluate("""()=>{
+      const {left,top,width,height}=placement;
+      const r=Array.from(getSelection().getRangeAt(0).getClientRects()).at(-1);
+      return Math.abs(left-(screenX+(outerWidth-innerWidth)/2+r.right+12))<=1 &&
+        +top>=0 && +top<r.bottom && Number(left)+Number(width)<=screen.availWidth &&
+        Number(top)+Number(height)<=screen.availHeight;
+    }""")
     child.check('#resume')
     if os.getenv('ULTRA_SHOTS'):
         child.screenshot(path='/tmp/webclip.png')
@@ -1738,8 +1780,24 @@ Second line https://example.org/path</pre>"""))
     assert child.input_value('#annotation')=='Another quote'
     child.click('[data-place=note]')
     child.wait_for_selector('body.saved')
+    assert 'Study note created' in child.inner_text('#status')
     child.close()
-    assert any('Another quote' in n['content'] and 't=194s' in n['content'] for n in db()['notes'])
+    original=next(n for n in db()['notes'] if 'Another quote' in n['content'] and 't=194s' in n['content'])
+    child=open_clip()
+    child.fill('#annotation','New observation\nSecond line')
+    child.click('[data-place=note]')
+    child.wait_for_selector('body.saved')
+    assert 'Added to Study note' in child.inner_text('#status')
+    child.close()
+    study=[n for n in db()['notes'] if 'dgs9UzfB6Ao' in n.get('studyUrl','')]
+    assert len(study)==1 and study[0]['id']==original['id']
+    assert study[0]['content'].startswith(original['content']) and study[0]['content'].endswith('New observation\nSecond line')
+    # An open editor saving pre-highlight text should keep both edits.
+    original.update(content=original['content']+'\nMy edit',updatedAt='2090-01-01T00:00:00.000Z')
+    response=page.context.request.post(url+'/api/db',data={'notes':[original]},headers={'X-Requested-With':'XMLHttpRequest'})
+    assert response.ok and response.json()['rebasedPages']==[original['id']]
+    merged=next(n for n in db()['notes'] if n['id']==original['id'])
+    assert 'My edit' in merged['content'] and merged['content'].count('New observation')==1
     site.close()
 
     signed_out=page.context.browser.new_context(viewport={'width':320,'height':600})
@@ -1816,6 +1874,13 @@ def check_extension(browser,url):
     assert 'draft' in popup.get_attribute('#login','href')
     popup.close()
     profile.request.post(url+'/login',form={'password':'temporary-fixture'})
+    for text,message in [('Highlight one','Study note created'),('Highlight two','Added to Study note')]:
+        popup=open_popup()
+        popup.fill('#annotation',text)
+        popup.click('[data-place=note]')
+        popup.wait_for_selector('body.saved')
+        assert message in popup.inner_text('#status')
+        popup.close()
     popup=open_popup()
     popup.click('[data-place=today]')
     popup.wait_for_selector('body.saved')

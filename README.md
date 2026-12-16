@@ -448,7 +448,7 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
   <img src="docs/screenshots/chrome-capture.png" width="380" alt="Chrome capture example with a selected quote, an optional YouTube timestamp and four destinations">
 </p>
 
-1. On a page, optionally highlight a passage. Click **Capture to UltraNote**. Check the title and edit the text if you want.
+1. On a page, optionally highlight a passage. Click **Capture to UltraNote**. The updated bookmarklet asks Chrome to open beside your selection or near the center of the current window. Your browser or window manager may adjust placement. Check the title and edit the text if you want.
 2. For a YouTube video, check **Start at** to save the current playback position when Chrome can read it. Leave it unchecked to keep the original URL.
 3. Pick **one** destination. The picker closes after confirming a new save.
 
@@ -457,9 +457,13 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 | Do something today | Today’s tasks | One linked task for your local date. The selection or note goes in its description. |
 | Read or watch later | Reading list | A link in To read with your note. If the link is already saved, the picker leaves your existing progress and note alone. |
 | Decide later | Research inbox | One entry to triage, even for a multi-line selection. |
-| Keep a quote or takeaway | Study note | A standalone note tagged `study`, with the source link and full passage. |
+| Collect quotes or takeaways | Study note | The first capture creates a note tagged `study`. Later highlights from the same source go at the end of that note. |
 
-For a paper walkthrough, save the video to **Reading list** and tap **Notes** to keep adding to the same page. The browser picker’s **Study note** option still creates a standalone note.
+**Collect highlights while reading.** Highlight a passage, choose **Study note** and repeat on the next passage. Look for **Added to Study note** on subsequent saves. Search **Vault** for `#study` and a keyword. Each passage keeps its line breaks, with a divider between captures. Your edits and the original title stay in place. The same behavior applies to the extension's four quick saves when you choose **Study note**.
+
+UltraNote recognizes ordinary section anchors, different pages of a PDF, YouTube timestamps, and arXiv abstract, HTML and PDF URLs for the same version. Different versions or unrelated URLs stay separate. Older notes with the `study` tag and the original source link on the first line can continue receiving highlights. If several match, UltraNote continues the most recently edited one and leaves the others intact.
+
+Study notes are separate from the notebook page you open through **Today** or **Reading → Notes**. For tracking reading progress, save a bookmark to **Reading list**. Plain Android clipboard text still creates an independent note because it lacks a reliable source address.
 
 The shortcut opens a small UltraNote window using your current browser session. The page title, address and selection travel in a URL fragment, which the picker removes on arrival. Nothing is written to your workspace until you choose a destination. Check the address before saving a private page. Chrome internal pages and some websites restrict bookmarklets or popups.
 

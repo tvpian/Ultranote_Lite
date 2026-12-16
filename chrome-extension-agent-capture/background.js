@@ -58,7 +58,7 @@ async function captureToUltraNote(payload) {
     if (!body?.ok || (!quick&&!body.record?.id)) {
       return {ok:false,unconfirmed:true,error:'The server did not confirm the save.'};
     }
-    return {ok:true,record:body.record,duplicate:body.duplicate};
+    return {ok:true,record:body.record,duplicate:body.duplicate,study:body.study};
   } catch {
     return {ok:false,unconfirmed:true,error:'Check the connection to UltraNote.'};
   }

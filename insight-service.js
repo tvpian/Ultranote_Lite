@@ -61,16 +61,20 @@ function capture(input,read,write){
   }
   const body=kind==='Quote'?text.split(/\r?\n/).map(line=>'> '+line).join('\n'):text;
   const entry=['## '+[day,name,kind].filter(Boolean).join(' · '),body,source?'— '+source:''].filter(Boolean).join('\n\n');
-  const append=(page.content?'\n\n':'')+entry;
-  const from=page.content?.length||0;
-  const revision=(page.insightRev||0)+1;
-  page.content=(page.content||'')+append;
-  page.updatedAt=new Date(Math.max(Date.parse(now),(Date.parse(page.updatedAt)||0)+1)).toISOString();
-  page.insightRev=revision;
+  const receipt=appendEntry(page,entry,now);
   db.insightRoutes=[...(db.insightRoutes||[]).filter(r=>r.key!==key),{key,pageId:page.id}];
-  db.insightReceipts=[...receipts.slice(-255),{requestId,signature,id:page.id,revision,from,digest:hash(page.content)}];
+  db.insightReceipts=[...receipts.slice(-255),{requestId,signature,...receipt}];
   if(!write(db)) return fail('Save failed. Your entry is still here. Try again.',500);
   return answer(book,page);
+}
+
+// Both notebook insights and browser highlights can arrive during an edit.
+function appendEntry(page,entry,now){
+  const from=page.content?.length||0;
+  page.content=(page.content||'')+(from?'\n\n':'')+entry;
+  page.updatedAt=new Date(Math.max(Date.parse(now),(Date.parse(page.updatedAt)||0)+1)).toISOString();
+  page.insightRev=(page.insightRev||0)+1;
+  return {id:page.id,revision:page.insightRev,from,digest:hash(page.content)};
 }
 
 // A page editor on another device may still have the pre-capture text.
@@ -99,7 +103,7 @@ function install(app,read,write){
 }
 function conflictCopy(page){
   const id='conflict-'+hash(JSON.stringify([page.id,page.title,page.content,page.tags]));
-  const {sourceUrl,...copy}=page;
+  const {sourceUrl,studyUrl,...copy}=page;
   return {...copy,id,title:page.title+' (conflict copy)',insightRev:0};
 }
-module.exports={capture,install,preserveAppends,conflictCopy};
+module.exports={capture,install,appendEntry,preserveAppends,conflictCopy};
