@@ -48,7 +48,7 @@ def check_appearance(page):
     page.emulate_media(color_scheme='dark')
     palette = lambda: page.get_attribute('html', 'data-palette')
     page.click('#themeToggle')
-    for choice in ['dark', 'black', 'glacier', 'ember', 'canopy', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
+    for choice in ['gold','rose','ink','folio','dark', 'black', 'glacier', 'ember', 'canopy', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
         page.click('[data-choice='+choice+']')
         assert palette() == choice
         assert page.evaluate("db.settings.theme") == 'dark'
@@ -60,12 +60,60 @@ def check_appearance(page):
           };
           const value = name => lum(document.documentElement.style.getPropertyValue('--'+name).slice(1));
           const ratio = (a,b) => (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+          const minimum=document.documentElement.hasAttribute('data-contrast') ? 7 : 4.5;
           return ['fg','muted','acc'].every(key => ['card','bg','header-bg'].every(bg =>
-            ratio(value(key),value(bg))>=4.5)) && ratio(value('action'),1)>=4.5;
+            ratio(value(key),value(bg))>=minimum)) && ratio(value('action'),1)>=4.5;
         }"""), choice
+    for choice in ['gold','rose','ink','folio']:
+        page.click('[data-choice='+choice+']')
+        assert page.locator('html[data-contrast]').count()==1
+        assert page.get_attribute('html','data-reading-style')==('book' if choice=='folio' else 'clear')
+        assert page.evaluate('''()=> {
+          const style=s=>getComputedStyle(document.querySelector(s));
+          return style('.type-sample strong').fontFamily===style('#dailyPreview').fontFamily &&
+            style('.type-sample p').fontSize===style('#dailyPreview').fontSize;
+        }''')
+    page.click('[data-style-choice=standard]')
     page.keyboard.press('Escape')
     assert palette() == 'dark'
+    assert page.get_attribute('html','data-reading-style')=='standard'
+    assert not page.locator('html[data-contrast]').count()
     page.click('#themeToggle')
+    page.click('[data-choice=gold]')
+    page.click('[data-style-choice=book]')
+    page.click('[data-resize="2"]')
+    page.click('#shortLines')
+    page.click('#followSystem')
+    page.click('[data-choice=folio]')
+    with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
+        page.click('[data-apply]')
+    page.reload()
+    page.wait_for_selector('html[data-palette=gold][data-reading-style=book][data-short-lines]')
+    assert page.locator('#dailyPreview').evaluate("el=>getComputedStyle(el).fontSize")=='22px'
+    assert page.locator('#dailyContent').evaluate("el=>getComputedStyle(el).fontSize")!='22px'
+    page.emulate_media(color_scheme='light')
+    page.wait_for_selector('html[data-palette=folio][data-reading-style=book]')
+    page.set_viewport_size({'width':320,'height':640})
+    page.click('#mobileAppearance')
+    page.click('[data-style-choice=clear]')
+    assert not page.is_checked('#shortLines')
+    assert page.inner_text('.reading-adjust output')=='18 px'
+    for _ in range(11):
+        page.click('[data-resize="2"]')
+    assert page.is_disabled('[data-resize="2"]')
+    assert page.locator('.type-sample p').evaluate("el=>getComputedStyle(el).fontSize")=='40px'
+    assert page.evaluate('''()=>[...document.querySelectorAll('#appearance,.appearance-body,.contrast-grid,.type-sample')]
+        .every(el=>el.scrollWidth<=el.clientWidth)''')
+    page.emulate_media(color_scheme='dark')
+    page.wait_for_selector('html[data-palette=gold][data-reading-style=book]')
+    page.click('#followSystem')
+    page.click('[data-choice=folio]')
+    assert page.get_attribute('html','data-reading-style')=='clear'
+    page.click('[data-cancel]')
+    assert palette()=='gold'
+    page.set_viewport_size({'width':1360,'height':900})
+    page.click('#themeToggle')
+    page.click('#followSystem')
     page.click('[data-choice=black]')
     with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
         page.click('[data-apply]')
@@ -1739,7 +1787,13 @@ def check_source_notes(page,go,save,url):
     assert 't=525s' in pages()[0]['content']
     page.click('#sourceNotes [data-preview]')
     assert page.locator('#sourceNotes [data-rendered] a').first.get_attribute('href').endswith('t=525s')
+    page.click('#sourceNotes [data-read-focus]')
+    assert not page.is_visible('#sourceNotes .sn-actions')
+    assert page.is_visible('#sourceNotes [data-rendered] a')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#sourceNotes .sn-actions')
     page.click('#sourceNotes [data-preview]')
+    assert text in page.input_value('#sourceText')
     if os.getenv('ULTRA_SHOTS'): page.screenshot(path='/tmp/src-wide.png')
     page.locator('#sourceText').evaluate('(el,n)=>el.setSelectionRange(0,n)',len(text))
     page.click('#sourceNotes [data-kind=Quote]')

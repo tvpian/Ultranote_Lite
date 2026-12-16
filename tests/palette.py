@@ -156,9 +156,84 @@ def check(browser, mobile):
     page.close()
 
 
+def check_reading(browser):
+    page=browser.new_page(viewport={'width':1440,'height':1050},service_workers="block")
+    page.set_default_timeout(5500)
+    page.route("**/*", serve)
+    page.goto("http://ultranote.test/")
+    page.click('#themeToggle')
+    # Check actual browser colors after the cascade, including color-mix and custom accents.
+    results=page.evaluate("""()=>{
+      const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+      function lum(color){
+        c.fillStyle=color; c.fillRect(0,0,1,1);
+        const [r,g,b]=[...c.getImageData(0,0,1,1).data].map(v=>v/255)
+          .map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+        return .2126*r+.7152*g+.0722*b;
+      }
+      function contrast(a,b){
+        const x=lum(a),y=lum(b);
+        return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+      }
+      const css=s=>getComputedStyle(document.querySelector(s)),errors=[];
+      for(const card of document.querySelectorAll('.contrast-card')){
+        card.click();
+        for(const option of document.querySelectorAll('[data-accent]')){
+          option.click();
+          const background=css('.type-sample').backgroundColor;
+          const main=css('.type-sample p'),link=css('.type-sample strong');
+          const active=css('[data-apply]'),control=css('[data-resize="2"]');
+          const levels=[contrast(main.color,background),contrast(link.color,background),
+            contrast(css('.reading-adjust output').color,background),
+            contrast(active.color,active.backgroundColor),contrast(control.borderLeftColor,background)];
+          if(levels.some((v,i)=>v<[7,7,7,7,3][i])) errors.push([card.dataset.choice,option.dataset.accent,levels]);
+        }
+        document.querySelector('[data-accent=auto]').click();
+      }
+      return errors;
+    }""")
+    assert not results,results
+    page.click('[data-choice=ink]')
+    page.click('[data-style-choice=clear]')
+    page.click('[data-apply]')
+    page.evaluate("""()=>{
+      const url='https://example.org/policy';
+      db.links.push({id:'study',title:'Learning from one demonstration',url,status:'NEW',
+        updatedAt:nowISO(),metadata:{title:'Learning from one demonstration',summary:'How do we measure generalization?'}});
+      route='links';render();
+    }""")
+    assert page.locator('.reading-abstract').evaluate("e=>getComputedStyle(e).fontSize")=='18px'
+    page.click('[data-source-notes]')
+    page.wait_for_selector('#sourceText:enabled')
+    text=('A policy can reproduce a demonstration from the original starting pose. '
+          'Does it still work when we move the object?\n\n'
+          'Hold the camera fixed and change only the starting pose. Compare the results across trials.\n\n')*8
+    page.fill('#sourceText',text)
+    page.click('#sourceNotes [data-preview]')
+    page.click('#sourceNotes [data-read-focus]')
+    assert page.locator('#sourceNotes [data-rendered]').evaluate("e=>getComputedStyle(e).fontSize")=='18px'
+    page.add_style_tag(content="""#sourceNotes * {line-height:1.5 !important;
+        letter-spacing:.12em !important;word-spacing:.16em !important;}
+        #sourceNotes p {margin-bottom:2em !important;}""")
+    for width in (1280,375,320):
+        page.set_viewport_size({'width':width,'height':700})
+        page.evaluate("document.documentElement.style.fontSize='200%'")
+        assert page.locator('#sourceNotes [data-rendered]').evaluate("e=>getComputedStyle(e).fontSize")=='36px'
+        assert page.evaluate("""()=>['#sourceNotes','#sourceNotes [data-rendered]'].every(s=>{
+            const el=document.querySelector(s);
+            return el.scrollWidth<=el.clientWidth+1;
+        })"""),width
+    page.keyboard.press('Escape')
+    page.click('#sourceNotes [data-preview]')
+    assert page.input_value('#sourceText')==text
+    page.close()
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
     for mobile in (False, True):
         check(browser, mobile)
         print("Passed", "mobile" if mobile else "desktop")
+    check_reading(browser)
+    print('Passed reading contrast, focus and reflow')
     browser.close()

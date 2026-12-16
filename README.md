@@ -389,8 +389,14 @@ The model receives only the retrieved title and an excerpt. A **Local AI summary
 
 Open **Themes** in the header or tap the circle on a phone. Choose a palette and press **Apply**. Cancel or Escape restores the previous look. Each palette remembers its own accent. The first swatch restores **Default**, which also clears a violet accent inherited from an older version.
 
+**Reading research notes**. Start with **Ink → Clear** for proofreading or **Black gold → Clear** for a pure black screen. **Black rose** offers a pink accent on black. **Folio → Book** uses a warm cream page and serif text. Adjust **A−**, **A+** and **Short lines** in the sample. Each palette remembers its own reading settings. Choose **Standard** to return to the original typography.
+
+Open a link’s **Notes → Preview → Focus** to read without the writing controls. **Escape** exits focus and keeps the note open. [See the examples, evidence and test results](docs/reading-themes.md).
+
 | Pure black background | Default accent | Optional Today landscape |
 |---|---|---|
+| Black gold | Yellow | Golden horizon |
+| Black rose | Pink | Rose horizon |
 | [True black](docs/screenshots/black-tasks.png) | White | Moonlit mountains |
 | [Glacier](docs/screenshots/theme-glacier.png) | Ice blue | Alpine peaks and a ringed planet |
 | [Ember](docs/screenshots/theme-ember.png) | Amber | Desert sunset |
@@ -402,7 +408,7 @@ Turn off **Follow system** to keep one palette all day. For automatic switching,
 
 [Phone sign-in](docs/screenshots/sign-in-phone.png) · [Phone picker](docs/screenshots/appearance-phone.png) · [Today on a phone](docs/screenshots/black-today-phone.png)
 
-![UltraNote Appearance panel with twelve themes](docs/screenshots/appearance.png)
+![UltraNote Appearance panel with high contrast, reading controls and the original twelve themes](docs/screenshots/appearance.png)
 
 ### Sync and offline drafts
 

@@ -82,7 +82,10 @@ const SourceNotes=(()=>{
       event.preventDefault();
       if(!event.repeat) panel.querySelector('[data-save]').click();
     }
-    if(event.key==='Escape'&&panel.querySelector('[data-extra]:not([hidden])')){
+    if(event.key==='Escape'&&panel.classList.contains('sn-focused')){
+      event.preventDefault();
+      panel.querySelector('[data-read-focus]').click();
+    }else if(event.key==='Escape'&&panel.querySelector('[data-extra]:not([hidden])')){
       event.preventDefault();
       panel.querySelector('[data-toggle][aria-expanded=true]').click();
     }
@@ -133,6 +136,7 @@ const SourceNotes=(()=>{
       <details data-context hidden><summary>Saved with this link</summary><p></p></details>
       <div class="sn-bar">
         <button class="btn" data-toggle="format">Format</button>
+        <button class="btn" data-read-focus aria-pressed="false" hidden>Focus</button>
         <button class="btn" data-toggle="time" hidden>Timestamp</button>
         <button class="btn" data-preview>Preview</button>
         <button class="btn" data-toggle="more">More</button>
@@ -147,7 +151,7 @@ const SourceNotes=(()=>{
       </div>
       <div class="sn-editor">
         <textarea id="sourceText" aria-label="Source notes" placeholder="Write what you learned, questions to revisit, or next steps…" disabled></textarea>
-        <div class="md-preview" data-rendered hidden></div>
+        <div class="md-preview" data-rendered tabindex="0" role="region" aria-label="Reading preview" hidden></div>
       </div>
       <div class="sn-actions">
         <button class="btn" data-kind="Insight">+ Insight</button>
@@ -259,6 +263,7 @@ const SourceNotes=(()=>{
       }
       if(!data.ok){
         if(data.status===409&&data.page){
+          if(panel.classList.contains('sn-focused')) readingFocus(false);
           conflict=data;
           get('[data-conflict]').hidden=false;
           get('[data-conflict] pre').textContent=data.page.content;
@@ -376,9 +381,23 @@ const SourceNotes=(()=>{
         toggle(button.dataset.toggle);
       };
     }
+    const focus=get('[data-read-focus]');
+    function readingFocus(on){
+      if(on&&conflict) return get('[data-conflict]').scrollIntoView({block:'nearest'});
+      toggle('');
+      panel.classList.toggle('sn-focused',on);
+      focus.setAttribute('aria-pressed',String(on));
+      focus.textContent=on?'Exit focus':'Focus';
+      if(on) preview.focus({preventScroll:true});
+      else focus.focus({preventScroll:true});
+    }
+    focus.onclick=()=>readingFocus(!panel.classList.contains('sn-focused'));
     get('[data-preview]').onclick=e=>{
+      if(panel.classList.contains('sn-focused')) readingFocus(false);
       preview.hidden=!preview.hidden;
       editor.hidden=!preview.hidden;
+      focus.hidden=preview.hidden;
+      get('[data-toggle=format]').hidden=!preview.hidden;
       e.currentTarget.textContent=preview.hidden?'Preview':'Write';
       toggle('');
       if(preview.hidden) editor.focus();
