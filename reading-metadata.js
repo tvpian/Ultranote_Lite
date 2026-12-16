@@ -5,6 +5,7 @@ const {localModel,generateJSON}=require('./local-model');
 const dns=require('node:dns').promises;
 const ip=require('ipaddr.js');
 const {Parser}=require('htmlparser2');
+const labels=require('./link-labels');
 
 function publicPage(raw){
   const url=new URL(raw);
@@ -82,6 +83,22 @@ function parsePage(html){
 
 async function extract(raw,load=download){
   const url=publicPage(raw);
+  // A public video page often just says "YouTube". Request the title
+  // by video ID, without leaking a playlist, timestamp or share parameters.
+  if(['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(url.hostname)){
+    const parts=url.pathname.split('/').filter(Boolean);
+    const id=url.hostname==='youtu.be'?parts[0]:parts[0]==='watch'?url.searchParams.get('v'):
+      ['embed','shorts','live'].includes(parts[0])?parts[1]:null;
+    if(id && /^[a-zA-Z0-9_-]{11}$/.test(id)){
+      try{
+        const video=encodeURIComponent('https://www.youtube.com/watch?v='+id);
+        const data=JSON.parse(await load('https://www.youtube.com/oembed?format=json&url='+video));
+        const title=clean(data.title,300);
+        if(title) return {title,authors:clean(data.author_name),excerpt:'',body:'',keywords:[]};
+      }catch{ /* The page may still expose Open Graph tags. */ }
+      url.href='https://www.youtube.com/watch?v='+id;
+    }
+  }
   if(['arxiv.org','www.arxiv.org'].includes(url.hostname)){
     url.pathname=url.pathname.replace(/^\/pdf\//,'/abs/').replace(/\.pdf$/i,'');
   }
@@ -91,7 +108,9 @@ async function extract(raw,load=download){
     return {title:clean(m.title?.[0],240),authors:clean(m.author?.map(a=>a.name||[a.given,a.family].join(' ')).join(', '),400),
       excerpt,body:'',keywords:m.subject||[]};
   }
-  return parsePage(await load(url.href));
+  const page=parsePage(await load(url.href));
+  if(/^(youtube|sign in|access denied|just a moment[.]*|attention required!.*)$/i.test(page.title)) page.title='';
+  return page;
 }
 
 async function localSummary(page){
@@ -116,10 +135,10 @@ async function enrich(raw,load,model=localSummary){
   return {title:page.title,authors:page.authors,summary:summary||clean(page.excerpt,450),ai:!!summary,suggestions};
 }
 
-function install(app,read,write,worker=enrich){
+function install(app,read,write,worker=enrich,lookup=extract){
   const pending=new Set();
   let tail=Promise.resolve(),version=Date.now();
-  function schedule(link){
+  function schedule(link,titleOnly=false){
     if(!link || link.deletedAt || pending.size>=100) return false;
     const {id,url}=link;
     const key=JSON.stringify([id,url]);
@@ -130,11 +149,29 @@ function install(app,read,write,worker=enrich){
       const matches=l=>l && !l.deletedAt && l.url===url;
       if(!matches(current())) return;
       let metadata;
-      try {metadata=await worker(url);} catch {metadata={unavailable:true};}
+      try {
+        metadata=titleOnly?{title:(await lookup(url)).title}:await worker(url);
+      } catch {metadata={unavailable:true};}
       const db=read();
       const live=db?.links?.find(l=>l.id===id);
       if(!matches(live)) return;
-      live.metadata=metadata;
+      if(titleOnly){
+        // Metadata belongs to the server. Never write a fetched title into
+        // the user's title, reorder their list or overwrite concurrent edits.
+        if(!labels.readingDetails(live).needsTitle) return;
+        const fetched=labels.readingDetails({url,metadata});
+        live.metadata={...live.metadata};
+        if(fetched.needsTitle) live.metadata.titleUnavailable=true;
+        else{
+          live.metadata.title=fetched.title;
+          delete live.metadata.unavailable;
+          delete live.metadata.titleUnavailable;
+        }
+      }else if(!metadata.unavailable){
+        if(!metadata.title && live.metadata?.title) metadata.title=live.metadata.title;
+        live.metadata=metadata;
+      }else if(!live.metadata?.title) live.metadata=metadata;
+      else return;
       if(write(db)) version++;
     }).catch(()=>console.warn('Reading metadata update failed')).finally(()=>pending.delete(key));
     return true;
@@ -143,6 +180,19 @@ function install(app,read,write,worker=enrich){
     const items=Number(req.query.after)===version?[]:(read()?.links||[])
       .filter(l=>!l.deletedAt && l.metadata).map(({id,url,metadata})=>({id,url,metadata}));
     res.set('Cache-Control','no-store').json({version,pending:pending.size,items});
+  });
+  app.post('/api/reading/titles',(req,res)=>{
+    const targets=req.body?.links;
+    if(!Array.isArray(targets)||!targets.length||targets.length>25)
+      return res.status(400).json({error:'Select up to 25 bookmarks.'});
+    const links=new Map((read()?.links||[]).map(l=>[l.id,l]));
+    let queued=0;
+    for(const target of targets){
+      const link=links.get(target?.id);
+      if(!link || link.deletedAt || link.url!==target.url || !labels.readingDetails(link).needsTitle) continue;
+      if(schedule(link,true)) queued++;
+    }
+    res.status(202).json({queued});
   });
   app.post('/api/reading/refresh',(req,res)=>{
     const link=read()?.links?.find(l=>l.id===req.body?.id);

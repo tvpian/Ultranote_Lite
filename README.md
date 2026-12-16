@@ -348,6 +348,10 @@ A capture-first inbox for things you stumble on while reading.
 
 ### Reading previews and local AI
 
+**Finding a link later.** The bookmark button keeps the full name of a labeled link or the title shared with a single URL. Reading can also display an older bookmark using a matching task name or a saved preview. The original address stays intact, including any video timestamp. Search the full title even if it takes more than two lines to display. Tap **More** on a phone to see the full name.
+
+**Find titles** appears when your current shelf and search contain unnamed HTTPS links. On a phone open **Options → Find titles**. Filter first if you want to narrow the selection. After confirmation, the server looks up titles for up to 25 matching links in the background without calling a language model. This leaves notes, tags, progress and custom names in place. For supported YouTube links it requests the video title by ID. If a site cannot provide a title, use **Edit** to supply one or **Refresh** to retry.
+
 After updating, install the locked dependencies with `npm ci`. Set `ULTRA_LINK_METADATA=1` in the server environment and restart the service to enable automatic lookups on new or changed **Reading list** URLs. Automatic lookups are off by default. For individual bookmarks use **Get details** or **Refresh**. On phones, tap **More** first. Links saved only to tasks, Research inbox or notes remain local. Tap the bookmark icon to send one to Reading.
 
 Your server requests public HTTPS pages including their query strings, follows up to three redirects, uses arXiv abstract pages and sends DOI identifiers to Crossref. Sites can see your server's IP. Avoid enabling automatic lookup for sensitive or signed links. No cookies, browser sessions or private notes are sent. Private network addresses, plain HTTP, login-only content and arbitrary PDF files are unsupported. A failed lookup leaves the original bookmark intact. Jobs run in memory. After an interrupted job use **Get details**.
@@ -420,7 +424,7 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 
 ### Save from Chrome
 
-**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. Replace any older copy after updating. There is no extension or token to configure.
+**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **📥 Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. Replace any older copy after updating. There is no extension or token to configure.
 
 <p align="center">
   <img src="docs/screenshots/chrome-capture.png" width="380" alt="Chrome capture example with a selected quote, an optional YouTube timestamp and four destinations">

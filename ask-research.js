@@ -2,6 +2,7 @@
 const fs=require('node:fs/promises');
 const {workspaceSources,searchSources}=require('./sources');
 const {kinds}=require('./lab-schema');
+const labels=require('./link-labels');
 const {pdfPages}=require('./lab-service');
 const join=list=>list.filter(Boolean).join('\n').replace(/data:[^\s,]+;base64,[a-z0-9+/=]+/gi,'[attachment]');
 const live=rows=>(rows||[]).filter(x=>!x.deletedAt);
@@ -31,12 +32,16 @@ function records(db,local){
       s.text=join(['Paper',n.author,n.year,n.doi,...files.map(a=>a.name),s.text]);
     }
   }
+  const taskTitles=labels.taskTitles(db.tasks);
   for(const l of live(db.links)){
     const m=l.metadata||{};
-    const title=trimURL(m.title||l.title||l.url||'Saved link');
+    // Keep the original source title for citation ranking. Include the
+    // recovered task caption in the searchable text as an alias.
+    const caption=trimURL(labels.readingDetails(l,taskTitles).title);
+    const title=trimURL(m.title||caption);
     titles.set('link:'+l.id,title);
     list.push({id:'links:'+l.id,title,text:join(['Reading · '+({READ:'Finished',READING:'Reading'}[l.status]||'Unread'),
-      trimURL(l.title),trimURL(l.url),m.authors,l.description,m.summary&&((m.ai?'AI summary · ':'Excerpt · ')+m.summary),
+      trimURL(l.title),trimURL(l.url),caption!==title&&caption!==l.title&&caption,m.authors,l.description,m.summary&&((m.ai?'AI summary · ':'Excerpt · ')+m.summary),
       ...(l.tags||[]),...(m.suggestions||[])])});
   }
   const lab=live(db.researchLab);

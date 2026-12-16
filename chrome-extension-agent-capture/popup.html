@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Save to UltraNote</title>
+<link rel="icon" href="ultranote-32.png">
 <link rel="stylesheet" href="capture.css">
 </head>
 <body>
@@ -25,18 +26,22 @@
     <textarea id="annotation" rows="3" aria-label="Note or selection" dir="auto" placeholder="Add a note or quote (optional)"></textarea>
     <div class="places">
       <button data-place="today">
+        <span class="bookmark-icon" aria-hidden="true">✅</span>
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7.5 12 3 3 6-6"/></svg>
         <strong>Today’s tasks</strong><small>Act on it today</small>
       </button>
       <button data-place="reading">
+        <span class="bookmark-icon" aria-hidden="true">🔖</span>
         <svg viewBox="0 0 24 24"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5Z"/></svg>
         <strong>Reading list</strong><small>Read or watch later</small>
       </button>
       <button data-place="research">
+        <span class="bookmark-icon" aria-hidden="true">📥</span>
         <svg viewBox="0 0 24 24"><path d="M3 13 6 4h12l3 9v7H3zm0 0h5l2 3h4l2-3h5"/></svg>
         <strong>Research inbox</strong><small>Sort it later</small>
       </button>
       <button data-place="note">
+        <span class="bookmark-icon" aria-hidden="true">📝</span>
         <svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zm9 0v5h5M9 12h6m-6 4h4"/></svg>
         <strong>Study note</strong><small>Keep with source</small>
       </button>

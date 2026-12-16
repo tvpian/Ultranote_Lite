@@ -68,3 +68,13 @@ test('Review periods count civil dates, separate habits, skip deleted entries an
   assert.equal(stats.prior,1);
   assert.equal(stats.streak,2);
 });
+
+test('Reading search finds a recovered task name and keeps the original publication title for citations',async()=>{
+  const url='https://example.org/papers/1245';
+  const db={tasks:[{id:'t',title:'[Visuomotor calibration]('+url+')'}],
+    links:[{id:'l',url,title:url,metadata:{title:'Research publication'}}]};
+  const result=await createSearch().search(db,{query:'visuomotor',scope:'links'});
+  assert.equal(result.matches[0].id,'links:l');
+  assert.equal(result.matches[0].title,'Research publication');
+  assert.match(result.matches[0].text,/Visuomotor calibration/);
+});

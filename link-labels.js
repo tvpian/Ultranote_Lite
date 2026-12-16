@@ -63,12 +63,52 @@ const LinkLabels = (() => {
     if(direct) return {...direct, title:direct.label, description:''};
     const matches=text.match(/\b(?:https?:\/\/|www\.)[^\s<>"\x60]+/gi)||[];
     if(matches.length!==1) return null;
-    const address=matches[0].replace(/[.,;!]+$/,'');
+    const start=text.indexOf(matches[0]);
+    const before=text.slice(0,start);
+    const named=before.match(/\[([^\[\]\n]+)\]\($/);
+    let address=matches[0].replace(/[.,;!]+$/,'');
+    const markdown=named && address.includes(')');
+    if(markdown) address=address.slice(0,address.lastIndexOf(')'));
     const item=readingItem(address);
     if(!item) return null;
-    const context=text.replace(matches[0],'').trim();
-    const short=context.length<=100 && !context.includes('\n');
-    return {...item, title:short && context || item.label, description:short?'':context};
+    const after=text.slice(start+matches[0].length);
+    const context=((markdown?before.slice(0,-named[0].length):before)+' '+after).trim()
+      .replace(/^[-–—|:]\s+|\s[-–—|:]$/g,'').trim();
+    const short=context.length<=500 && !/[\r\n]/.test(context);
+    const title=markdown?named[1].trim():short?context:'';
+    return {...item,title:title||item.label,description:markdown||!short?context:''};
+  }
+
+  // Keep the original URL and user edits intact. Older saves sometimes
+  // contain an address, the domain or just the shortened chip caption.
+  function taskTitles(tasks){
+    const titles=new Map();
+    for(const task of tasks||[]){
+      if(task.deletedAt || !/https?:\/\/|www\./i.test(task.title)) continue;
+      const source=readingCapture(task.title);
+      if(!source || source.title===source.label) continue;
+      const stamp=task.updatedAt||task.createdAt||'';
+      if(!titles.has(source.key)||titles.get(source.key).stamp<=stamp){
+        titles.set(source.key,{title:source.title,stamp});
+      }
+    }
+    return titles;
+  }
+
+  function readingDetails(link,titles){
+    const item=readingItem(link.url||'');
+    const stored=String(link.title||'').trim();
+    if(!item) return {title:stored||link.url||'Saved link',item};
+    const task=titles?.get(item.key)?.title;
+    const video=['youtube.com','m.youtube.com','youtu.be'].includes(item.host);
+    const useful=value=>value && value!==item.label && value!==item.host &&
+      !(video && /^youtube$/i.test(value)) &&
+      value!==link.url && value!==item.href && !/^(?:https?:\/\/|www\.)\S+$/i.test(value);
+    const preview=String(link.metadata?.title||'').trim();
+    let title=useful(stored)?stored:'';
+    if(useful(task) && (!title || clip(task)===title)) title=task;
+    if(!title && useful(preview)) title=preview;
+    return {title:title||item.label,item,needsTitle:!title};
   }
 
   // In-app triage and the server's single-item capture use the same format.
@@ -81,19 +121,19 @@ const LinkLabels = (() => {
       : content+(content.endsWith('\n')?'':'\n')+entries;
   }
 
-  function chip({href,host,label},canSave=false) {
+  function chip({href,host,label},canSave=false,readingTitle="") {
     const domain=label===host?'':`<small>${escape(host)}</small>`;
     return `<span class="web-ref"><a href="${escape(href)}" title="${escape(href)}" target="_blank" rel="noopener noreferrer">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 9 15M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg>
       <span><bdi>${escape(label)}</bdi>${domain}</span></a>
       <button type="button" class="copy-ref" aria-label="Copy link to ${escape(host)}" title="Copy link">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg></button>${canSave?`<button type="button" class="save-ref" title="Save to reading list" aria-label="Save to reading list">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg></button>${canSave?`<button type="button" class="save-ref" data-reading-title="${escape(readingTitle)}" title="Save to reading list" aria-label="Save to reading list">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>`:''}</span>`;
   }
 
-  function bookmark(link) {
-    const info=describe(link.url||'',link.title||'');
-    return info?chip(info):escape(link.title||link.url);
+  function bookmark(link,details=readingDetails(link)) {
+    const {item,title}=details;
+    return item?chip({...item,label:title}):escape(title);
   }
 
   // Keep punctuation outside prose links while retaining balanced parentheses
@@ -102,7 +142,7 @@ const LinkLabels = (() => {
     const value=String(text??'');
     const pattern=/\b(?:https?:\/\/|www\.)[^\s<>"`]+/gi;
     const print=plain?s=>s:renderText;
-    let result='', from=0;
+    let result='', from=0, source;
     for(const match of value.matchAll(pattern)) {
       let raw=match[0], before=value.slice(from,match.index);
       const markdown=before.match(/\[([^\]\n]+)\]\($/);
@@ -122,12 +162,18 @@ const LinkLabels = (() => {
       const info=describe(raw,label);
       if(!info) continue;
       const compact=info.label===info.host?info.host:info.label+' · '+info.host;
-      result+=print(before)+(plain?compact:chip(info,true));
+      // A chip is short on screen. Saving must retain the full title.
+      let title=label;
+      if(!plain && !label && value.trim()!==raw){
+        if(source===undefined) source=readingCapture(value);
+        if(source?.href===info.href) title=source.title;
+      }
+      result+=print(before)+(plain?compact:chip(info,true,title));
       from=match.index+raw.length+skip;
     }
     return result+print(value.slice(from));
   }
 
-  return {bookmark,describe,readingItem,readingCapture,insertCaptures,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
+  return {bookmark,describe,readingItem,readingCapture,readingDetails,taskTitles,insertCaptures,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
 })();
 if (typeof module!=='undefined') module.exports=LinkLabels;

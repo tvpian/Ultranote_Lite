@@ -33,3 +33,37 @@ test('reading list resolves paper IDs and matches alternate URLs without merging
   assert.equal(item('javascript:alert(1)'),null);
   assert.equal(item('not a link'),null);
 });
+
+test('task bookmarks keep full named and shared titles while compact captions remain escaped',()=>{
+  const url='https://youtu.be/dgs9UzfB6Ao?t=220&list=demo';
+  const title='Policy transfer in simulation, with a very long title that ends with "robot training"';
+  for(const text of [title+' — '+url,title+'\n'+url,'['+title+']('+url+')']){
+    const item=links.readingCapture(text);
+    assert.equal(item.title,title);
+    assert.equal(item.href,url);
+    assert.match(links.html(text),/data-reading-title="[^"]+&quot;robot training&quot;"/);
+  }
+  assert.equal(links.readingCapture('Compare '+url+' and https://example.org'),null);
+  assert.match(links.html('[one](https://a.example) [two](https://b.example)'),/data-reading-title="one".*data-reading-title="two"/s);
+});
+
+test('older bookmarks can use matching task names without rewriting saved fields or losing a manual name',()=>{
+  const url='https://arxiv.org/pdf/2301.00001.pdf';
+  const title='Estimating short horizon task efficiency for imitation learning on a new platform';
+  const tasks=links.taskTitles([
+    {title:'Earlier https://arxiv.org/abs/2301.00001',updatedAt:'2026-01-01'},
+    {title:'['+title+']('+url+')',updatedAt:'2026-02-12'},
+    {title:'Ignore '+url,deletedAt:'today'},
+    {title:'Another version https://arxiv.org/abs/2301.00001v2'}
+  ]);
+  for(const label of [url,'','arxiv.org','arXiv 2301.00001',title.slice(0,59).trimEnd()+'…']){
+    const row=Object.freeze({url,title:label,metadata:{title:'Public caption'}});
+    const result=links.readingDetails(row,tasks);
+    assert.equal(result.title,title);
+    assert.equal(result.needsTitle,false);
+    assert.ok(links.bookmark(row,result).includes(title));
+  }
+  assert.equal(links.readingDetails({url,title:'My own title'},tasks).title,'My own title');
+  assert.equal(links.readingDetails({url,title:url,metadata:{title:'From source'}}).title,'From source');
+  assert.ok(links.readingDetails({url,title:url}).needsTitle);
+});

@@ -1121,9 +1121,9 @@ Things outside UltraNote that compound. Adopt one at a time.
             'Core notes stay deleted if you remove them. Use Restore to recreate any you removed by mistake.'
           )}
 
-          ${card('Save from Chrome',
-            `<div style="margin-bottom:10px;">Drag this shortcut to your bookmarks bar. Click it on a page or video to save the link and any highlighted text.</div>
-             <a class="research-bookmarklet" draggable="true" href="${esc(bookmarklet)}">Capture to UltraNote</a>`,
+          ${card('📌 Save from Chrome',
+            `<div style="margin-bottom:10px;">Drag this bookmarklet to your bookmarks bar. Click it on a page or video to save the link and any highlighted text.</div>
+             <a class="research-bookmarklet" draggable="true" href="${esc(bookmarklet)}">📥 Capture to UltraNote</a>`,
             'Choose Today, Reading list, Research inbox or Study note. No extension needed.'
           )}
         </div>

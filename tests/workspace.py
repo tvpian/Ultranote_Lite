@@ -1499,11 +1499,59 @@ def check_lists(page,go,save):
     print('Compact lists passed')
 
 
+def check_reading_titles(page,go,save):
+    page.set_viewport_size({'width':1360,'height':900})
+    go('today')
+    name='Reproducing visuomotor policies with a low cost robot arm and a wrist-mounted camera'
+    address='https://www.youtube.com/watch?v=Foobar98765&t=210s'
+    page.fill('#taskTitle',name+' — '+address)
+    page.press('#taskTitle','Enter')
+    chip=page.locator('#taskList .web-ref').filter(has=page.locator('a[href="'+address+'"]'))
+    chip.locator('.save-ref').click()
+    assert page.evaluate('url=>db.links.find(l=>l.url===url).title',address)==name
+    go('links')
+    page.fill('#linksFilter','wrist-mounted')
+    assert page.locator('#linksList bdi').inner_text()==name
+    assert page.locator('#linksList .web-ref a').get_attribute('href')==address
+    assert not page.is_visible('#findTitles')
+    # Simulate a bookmark saved by an older build and a link with no local name.
+    page.evaluate("""url=>{
+      const row=db.links.find(l=>l.url===url);
+      updateLink(row.id,{title:url,status:'READING',description:'Keep this note'});
+      createLink({url:'https://example.org/missing-titles',title:'https://example.org/missing-titles'});
+    }""",address)
+    save()
+    go('today')
+    go('links')
+    page.fill('#linksFilter','wrist-mounted')
+    assert page.locator('#linksList bdi').inner_text()==name
+    assert 'Keep this note' in page.inner_text('#linksList')
+    page.fill('#linksFilter','missing-titles')
+    page.wait_for_selector('#linksList [data-refresh]')
+    page.get_by_text('No public preview available.',exact=True).wait_for()
+    page.set_viewport_size({'width':375,'height':812})
+    page.click('[data-fold=capture]')
+    page.click('#findTitles')
+    page.click('.app-question #modalOk')
+    page.wait_for_function("document.querySelector('#linksList bdi')?.textContent==='Tracking river changes from space'")
+    page.fill('#linksFilter','changes from space')
+    assert page.locator('#linksList bdi').count()>=1
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.fill('#linksFilter','wrist-mounted')
+    assert page.locator('#linksList bdi').inner_text()==name
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    if os.getenv('ULTRA_SHOTS'):
+        page.screenshot(path='/tmp/reading-names.png')
+    page.set_viewport_size({'width':1360,'height':900})
+    print('Reading titles passed')
+
+
 def check_browser_capture(page,go,url):
     from urllib.parse import quote
     go('research')
     link=page.locator('.research-bookmarklet')
     link.wait_for(state='attached')
+    assert '📥 Capture to UltraNote' in link.inner_text()
     code=link.get_attribute('href')
     video='https://www.youtube.com/watch?v=dgs9UzfB6Ao&list=R%2BX#paper'
     site=page.context.new_page()
@@ -1527,6 +1575,7 @@ Second line https://example.org/path</pre>"""))
         assert child.input_value('#headline')=='Learning & control'
         assert child.input_value('#annotation').startswith('Highlight & quote\nSecond line')
         assert '03:14' in child.inner_text('#moment')
+        assert child.locator('.bookmark-icon:visible').all_inner_texts()==['✅','🔖','📥','📝']
         assert child.evaluate('document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight')
         return child
     child=open_clip()
@@ -1784,6 +1833,7 @@ def exercise(browser, url):
     check_work_log(page,go,save)
     check_compact(page,go,save)
     check_lists(page,go,save)
+    check_reading_titles(page,go,save)
     check_browser_capture(page,go,url)
     check_extension(browser,url)
     print("Chrome captures passed")
@@ -1810,7 +1860,12 @@ with tempfile.TemporaryDirectory() as directory:
     env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='temporary-fixture',AGENT_API_TOKEN='temporary-agent',LM_STUDIO_MODEL='fixture',ULTRA_LINK_METADATA='1')
     (temp/'mock-local.cjs').write_text("""
       require('node:dns').promises.resolve4=async()=>['8.8.8.8'];
+      let firstVisit=true;
       require('node:https').get=(url,opts,cb)=>{
+        if(url.pathname==='/missing-titles' && firstVisit){
+          firstVisit=false;
+          throw Error('Offline during original save');
+        }
         const html='<title>Tracking river changes from space</title><meta name="citation_author" content="A. Chen"><meta name="description" content="Satellite imagery reveals new river channels.">';
         const stream=require('stream').Readable.from([Buffer.from(html)]);
         stream.headers={'content-type':'text/html'};

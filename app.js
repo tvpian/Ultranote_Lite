@@ -7001,11 +7001,11 @@ function renderVault(){
   let projectMatches = [];
   let taskMatches = [];
   if(query){
-    // Links: filter by tag filters (tags array) and text in title or URL
-    linkMatches = db.links.filter(l=>{
+    const titles=LinkLabels.taskTitles(db.tasks);
+    linkMatches = db.links.map(l=>({...l,reading:LinkLabels.readingDetails(l,titles)})).filter(l=>{
       if(l.deletedAt) return false;
       if(tagFilters.length && !tagFilters.every(t=> (l.tags||[]).map(x=>x.toLowerCase()).includes(t))) return false;
-      if(text && !((l.title||'').toLowerCase().includes(text) || (l.url||'').toLowerCase().includes(text))) return false;
+      if(text && ![l.title,l.reading.title,l.metadata?.title,l.url].some(v=>v?.toLowerCase().includes(text))) return false;
       return true;
     }).sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || (b.updatedAt||"").localeCompare(a.updatedAt));
     // Projects: only text filter (projects have no tags yet)
@@ -7040,7 +7040,7 @@ function renderVault(){
       <strong style='font-size:14px;'>🔗 Links (${linkMatches.length})</strong>
       <div class='list' style='margin-top:8px;'>${linkMatches.map(l=>`<div class='card' style='padding:10px;'>
         <div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
-          <span style='word-break:break-word;flex:1;min-width:0;'>${l.pinned?'📌 ':''}${LinkLabels.bookmark(l)}</span>
+          <span style='word-break:break-word;flex:1;min-width:0;'>${l.pinned?'📌 ':''}${LinkLabels.bookmark(l,l.reading)}</span>
           <div class='row' style='gap:6px;flex-shrink:0;'>
             <button class='btn' data-pin-link='${l.id}' style='font-size:11px;'>${l.pinned?'Unpin':'Pin'}</button>
           </div>
@@ -8109,9 +8109,18 @@ document.addEventListener('click', event=>{
   const item=LinkLabels.readingItem(anchor.getAttribute('href'));
   if(!item) return showQuickToast('Check the link address');
   const existing=duplicateReadingItem(item);
-  if(!existing) createLink({title:anchor.querySelector('bdi').textContent,url:item.href});
+  const title=button.dataset.readingTitle || anchor.querySelector('bdi').textContent;
+  let message='Already in Reading';
+  if(!existing){
+    createLink({title,url:item.href});
+    message='Saved to Reading · To read';
+  }else if(LinkLabels.readingDetails({title:existing.title,url:existing.url}).needsTitle &&
+      !LinkLabels.readingDetails({title,url:item.href}).needsTitle){
+    updateLink(existing.id,{title});
+    message='Updated title in Reading';
+  }
   button.classList.add('saved');
-  showQuickToast(existing?'Already in Links':'Saved to Links · To read');
+  showQuickToast(message);
 });
 
 function renderLinks(){
@@ -8124,6 +8133,7 @@ function renderLinks(){
       <div class="reading-line">
         <h2>Reading list</h2>
         <button class="btn phone-only" data-fold="capture" aria-expanded="false">Options</button>
+        <button class="btn" id="findTitles" hidden>Find titles</button>
         <button id="exportLinks" class="btn">Export</button>
         <button id="clearLinks" class="btn">Clear all</button>
       </div>
@@ -8153,12 +8163,39 @@ function renderLinks(){
     });
   }
   bindFolds(library);
-  let poll,revision=0;
+  const taskTitles=LinkLabels.taskTitles(db.tasks);
+  const findTitles=document.getElementById('findTitles');
+  let poll,revision=0,targets=[],looking=false;
+  findTitles.onclick=async()=>{
+    if(looking || !targets.length) return;
+    const batch=targets.slice(0,25);
+    const count=batch.length;
+    const question='Find titles for '+count+' matching '+(count===1?'link':'links')+
+      '? Your server will visit public HTTPS addresses, including query strings. Filter the list first to exclude private links.';
+    if(!await showConfirm(question,'Find titles','Cancel')) return;
+    looking=findTitles.disabled=true;
+    findTitles.textContent='Finding titles…';
+    try{
+      if(!await persistDB()) throw Error();
+      const response=await fetch('/api/reading/titles',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({links:batch})});
+      if(!response.ok) throw Error();
+      const {queued}=await response.json();
+      showQuickToast(queued?'Looking up titles in the background':'No eligible public links');
+      watch();
+    }catch{
+      looking=findTitles.disabled=false;
+      findTitles.textContent='Find titles';
+      showQuickToast('Could not start title lookup. Try again.');
+    }
+  };
   async function loadDetails(){
     if(!library.isConnected) return;
     try {
       const response=await fetch('/api/reading/status?after='+revision);
-      if(!response.ok || !library.isConnected) return;
+      if(!library.isConnected) return;
+      if(!response.ok) throw Error();
       const {pending,items,version}=await response.json();
       revision=version;
       if(!library.isConnected) return;
@@ -8172,8 +8209,18 @@ function renderLinks(){
         }
       }
       if(changed) draw();
-      if(pending) watch(3500);
-    } catch { /* Saving and reading work without previews. */ }
+      if(pending) watch(looking?1200:3500);
+      else if(looking){
+        looking=findTitles.disabled=false;
+        findTitles.textContent='Find titles';
+      }
+    } catch {
+      if(looking && library.isConnected){
+        looking=findTitles.disabled=false;
+        findTitles.textContent='Find titles';
+        showQuickToast('Could not check titles. Reopen Reading when connected.');
+      }
+    }
   }
   function watch(delay=1100){ clearTimeout(poll); poll=setTimeout(loadDetails,delay); }
   watch();
@@ -8183,18 +8230,21 @@ function renderLinks(){
     const text = q.replace(/#[\w-]+/g,'').trim().toLowerCase();
     let links = db.links.filter(l => !l.deletedAt);
     if(tagFilters.length){ links = links.filter(l=> tagFilters.every(t=> (l.tags||[]).map(x=>x.toLowerCase()).includes(t))); }
-    if(text) links=links.filter(l=>[l.title,l.url,l.description,l.metadata?.title,l.metadata?.authors,l.metadata?.summary].some(v=>v?.toLowerCase().includes(text)));
-    const items=new Map(links.map(l=>[l,LinkLabels.readingItem(l.url||'')]));
-    const matches=(l,key)=>key==='ALL'||(key==='PAPERS'?!!items.get(l)?.kind:state(l)===key);
+    const details=new Map(links.map(l=>[l,LinkLabels.readingDetails(l,taskTitles)]));
+    if(text) links=links.filter(l=>[details.get(l).title,l.title,l.url,l.description,l.metadata?.title,l.metadata?.authors,l.metadata?.summary].some(v=>v?.toLowerCase().includes(text)));
+    const matches=(l,key)=>key==='ALL'||(key==='PAPERS'?!!details.get(l).item?.kind:state(l)===key);
     const tabs=document.getElementById('readingShelves');
     tabs.innerHTML=Object.entries(shelves).map(([key,name])=>
       `<button class="btn" data-shelf="${key}" aria-pressed="${shelf===key}">${name} <span>${links.filter(l=>matches(l,key)).length}</span></button>`).join('');
     tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{shelf=b.dataset.shelf; draw();});
     links=links.filter(l=>matches(l,shelf));
     links.sort((a,b)=> (b.pinned?1:0)-(a.pinned?1:0) || b.updatedAt.localeCompare(a.updatedAt));
+    targets=links.filter(l=>details.get(l).needsTitle && !l.metadata?.titleUnavailable && /^https:\/\//i.test(l.url))
+      .map(({id,url})=>({id,url}));
+    findTitles.hidden=!targets.length;
     const list = document.getElementById('linksList');
     const open=new Set([...list.querySelectorAll('article.expanded')].map(el=>el.dataset.reading));
-    list.innerHTML=links.map(l=>row(l,items.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
+    list.innerHTML=links.map(l=>row(l,details.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
     CompactLists.attach(list,'reading entries',{items:':scope > article',key:[shelf,q]});
     bindFolds(list);
     list.querySelectorAll('article').forEach(el=>{
@@ -8237,17 +8287,16 @@ function renderLinks(){
     list.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=> editLink(b.dataset.edit));
     list.querySelectorAll('[data-tag]').forEach(b=> b.onclick=()=>{ const tag=b.dataset.tag; filterEl.value = (filterEl.value.includes('#'+tag)? filterEl.value : (filterEl.value+ ' #'+tag)).trim(); draw(); });
   }
-  function row(l,item){
+  function row(l,details){
+    const {item,title}=details;
     const id=htmlesc(l.id);
     const progress=state(l);
     const next={NEW:['READING','Start reading'],READING:['READ','Finish'],READ:['NEW','Read again']}[progress];
     const m=l.metadata||{};
-    const automatic=!l.title||l.title===l.url||l.title===item?.label;
-    const display=m.title && automatic?{...l,title:m.title}:l;
     const topics=(m.suggestions||[]).filter(t=>!(l.tags||[]).includes(t));
     return `<article class="card reading-item" data-reading="${id}">
       <div class="reading-line">
-        <div class="reading-title">${l.pinned?'📌 ':''}${LinkLabels.bookmark(display)}</div>
+        <div class="reading-title">${l.pinned?'📌 ':''}${LinkLabels.bookmark(l,details)}</div>
         ${item?.pdf?`<a class="btn" href="${item.pdf}" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>`:''}
         <span class="reading-state">${item?.kind?item.kind+' · ':''}${shelves[progress]}</span>
         <button class="btn" data-progress="${id}" data-next="${next[0]}">${next[1]}</button>
@@ -8255,8 +8304,9 @@ function renderLinks(){
       </div>
       ${m.authors?`<div class="reading-author">${htmlesc(m.authors)}</div>`:''}
       <div class="reading-more">
-      ${m.unavailable?'<p class="muted">No public preview available.</p>':''}
-      ${m.title && !automatic && l.title!==m.title?`<p>${htmlesc(m.title)}</p>`:''}
+      ${m.titleUnavailable?'<p class="muted">No title found. Use Edit to name this link.</p>':
+        m.unavailable?'<p class="muted">No public preview available.</p>':''}
+      ${m.title && title!==m.title && !/^https?:\/\//i.test(m.title)?`<p>${htmlesc(m.title)}</p>`:''}
       ${m.summary?`<p class="reading-abstract"><strong>${m.ai?'Local AI summary':'Source excerpt'}</strong> ${htmlesc(m.summary)}</p>`:''}
       ${topics.length?`<div class="reading-line topics"><small>Suggested</small>${topics.map(t=>`<button class="btn" data-topic="${htmlesc(t)}">+ ${htmlesc(t)}</button>`).join('')}</div>`:''}
       ${l.description?`<p>${htmlesc(l.description)}</p>`:''}
@@ -8275,7 +8325,8 @@ function renderLinks(){
   function editLink(id){
     const l = db.links.find(x => x.id === id); if(!l) return;
     (async ()=>{
-      const newTitle = await showPrompt('Title', l.title, 'OK', 'Cancel');
+      const current=LinkLabels.readingDetails(l,taskTitles);
+      const newTitle = await showPrompt('Title',current.title,'OK','Cancel');
       if(newTitle === null) return;
       const newUrl = await showPrompt('URL', l.url, 'OK', 'Cancel');
       if(newUrl === null) return;
@@ -8290,7 +8341,8 @@ function renderLinks(){
       }
       if(l.url!==item.href) delete l.metadata;
       watch();
-      updateLink(id, {title: newTitle.trim() || item.label, url: item.href, tags: newTags.split(/\s+/).map(t=> t.startsWith('#') ? t.slice(1) : t).filter(Boolean)});
+      const name=newTitle===current.title && l.url===item.href?l.title:newTitle.trim();
+      updateLink(id, {title: name || item.label, url: item.href, tags: newTags.split(/\s+/).map(t=> t.startsWith('#') ? t.slice(1) : t).filter(Boolean)});
       draw();
     })();
   }
@@ -8299,10 +8351,10 @@ function renderLinks(){
   const tags=document.getElementById('linkTags');
   const add=document.getElementById('addLink');
   add.onclick=()=>{
-    const item=LinkLabels.readingItem(capture.value);
+    const item=LinkLabels.readingCapture(capture.value);
     if(!item) return showQuickToast('Enter a web address, DOI or arXiv ID');
     if(duplicateReadingItem(item)) return showQuickToast('Already in Links');
-    const added=createLink({title:title.value.trim()||item.label, url:item.href,
+    const added=createLink({title:title.value.trim()||item.title, url:item.href,description:item.description,
       tags:tags.value.split(/\s+/).map(t=>t.replace(/^#/,'' )).filter(Boolean)});
     title.value=capture.value=tags.value=filterEl.value='';
     document.getElementById('linkTagSuggestRow').replaceChildren();
