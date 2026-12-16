@@ -37,11 +37,12 @@ function records(db,local){
     const m=l.metadata||{};
     // Keep the original source title for citation ranking. Include the
     // recovered task caption in the searchable text as an alias.
-    const caption=trimURL(labels.readingDetails(l,taskTitles).title);
-    const title=trimURL(m.title||caption);
+    const details=labels.readingDetails(l,taskTitles);
+    const caption=trimURL(details.title);
+    const title=trimURL(details.preview||caption);
     titles.set('link:'+l.id,title);
     list.push({id:'links:'+l.id,title,text:join(['Reading · '+({READ:'Finished',READING:'Reading'}[l.status]||'Unread'),
-      trimURL(l.title),trimURL(l.url),caption!==title&&caption!==l.title&&caption,m.authors,l.description,m.summary&&((m.ai?'AI summary · ':'Excerpt · ')+m.summary),
+      trimURL(labels.cleanTitle(details.item?.host,l.title)),trimURL(l.url),caption!==title&&caption!==l.title&&caption,m.authors,l.description,m.summary&&((m.ai?'AI summary · ':'Excerpt · ')+m.summary),
       ...(l.tags||[]),...(m.suggestions||[])])});
   }
   const lab=live(db.researchLab);

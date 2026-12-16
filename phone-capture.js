@@ -21,7 +21,7 @@ function webClip(clip){
       /[\s<>"\x00-\x1f]/.test(clip.url)) return null;
   const item=labels.readingItem(clip.url);
   if(!item) return null;
-  const title=clip.title.replace(/\s+/g,' ').trim() || item.label;
+  const title=labels.cleanTitle(item.host,clip.title.replace(/\s+/g,' ')) || item.label;
   const note=clip.note.trim();
   const ref='['+title.replace(/[[\]\\]/g,' ')+']('+item.href+')';
   return {title,note,ref,item};
@@ -73,7 +73,8 @@ function saveCapture(input,read,write,readingJobs){
       || note(day+' — Daily',db.settings?.dailyTemplate||'# Top 3\n- [ ] \n- [ ] \n- [ ] \n\n## Tasks\n\n## Journal\n\n## Wins\n',{type:'daily',dateIndex:day});
     const titles=clip?[clip.ref]:split?text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):[text];
     if(titles.length>500) return invalid('Share up to 500 tasks at once.');
-    for(const title of titles){
+    for(const raw of titles){
+      const title=labels.taskTitle(raw);
       const t={...stamp(),title,status:'TODO',due:null,noteId:daily.id,projectId:null,priority:'medium',
         description:clip?.note||'',subtasks:[],tags:[],completedAt:null,deletedAt:null};
       (db.tasks??=[]).push(t);

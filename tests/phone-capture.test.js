@@ -119,3 +119,16 @@ test('invalid source URLs, oversized clips and split attempts do not write',()=>
   assert.equal(f.save({dest:'note',clip:{...clip,note:'a'.repeat(100001)}}).status,400);
   assert.equal(f.writes,0);
 });
+
+test('old Chrome captures discard YouTube tab counts without changing annotations or addresses',()=>{
+  const f=fixture({});
+  const url='https://www.youtube.com/watch?v=ASsL_czEuLA&t=210s';
+  const clip={url,title:'(556) How AI Inference Works - YouTube',note:'(556) is part of this quote'};
+  f.save({dest:'today',day:'2026-01-01',clip});
+  assert.equal(f.db.tasks[0].title,'[How AI Inference Works]('+url+')');
+  assert.equal(f.db.tasks[0].description,clip.note);
+  f.save({dest:'reading',clip,requestId:'b'.repeat(32)});
+  assert.equal(f.db.links[0].title,'How AI Inference Works');
+  assert.equal(f.db.links[0].url,url);
+  assert.equal(f.db.links[0].description,clip.note);
+});

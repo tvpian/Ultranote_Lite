@@ -4,6 +4,25 @@ const LinkLabels = (() => {
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clip = text => text.length > 62 ? text.slice(0,59).trimEnd()+'…' : text;
 
+  // YouTube prepends the unread count to document.title on videos and
+  // channels. Keep episode numbers and parenthesized years in real titles.
+  const youtube=host=>/^(?:(?:www\.|m\.|music\.)?youtube\.com|youtu\.be)$/i.test(host);
+  const counter=/^\((?!(?:19|20)\d{2}\))\d+(?:,\d{3})*\+?\)\s+(?=\S)/;
+  function cleanTitle(host,title){
+    const text=String(title||'').trim();
+    return youtube(host)?text.replace(counter,'').replace(/ - YouTube$/i,'').trim():text;
+  }
+
+  // Also recognize older clipboard shares such as "(556) Title — URL".
+  // Never rewrite free text, multiple unrelated links or the URL itself.
+  function taskTitle(text){
+    if(!text || !/^\[?\(\d/.test(text)) return text;
+    const item=readingCapture(text);
+    if(!item || !youtube(item.host) || item.description) return text;
+    if(text.startsWith('[')) return '['+text.slice(1).replace(counter,'');
+    return text.replace(counter,'');
+  }
+
   function describe(raw, title='') {
     let href=raw.trim();
     if (/^[\w.-]+\.[a-z]{2,}(?:[/?#]|$)/i.test(href)) href='https://'+href;
@@ -13,11 +32,11 @@ const LinkLabels = (() => {
     if (url.username || url.password) return null;
     const host=url.host.replace(/^www\./,'');
     const parts=url.pathname.split('/').filter(Boolean);
-    let label=title.trim();
+    let label=cleanTitle(host,title);
     if (!label || label===raw || label===href) {
       let tail=parts.at(-1)||'';
       try {tail=decodeURIComponent(tail);} catch { /* Keep malformed escapes literal. */ }
-      if (['youtube.com','m.youtube.com','youtu.be'].includes(host)) {
+      if (youtube(host)) {
         const video=host==='youtu.be'?parts[0]:url.searchParams.get('v')||(['shorts','live','embed'].includes(parts[0])?parts[1]:null);
         label=video?'Video · '+video:'YouTube';
       } else if (host==='github.com' && parts.length>=2) {
@@ -76,7 +95,7 @@ const LinkLabels = (() => {
       .replace(/^[-–—|:]\s+|\s[-–—|:]$/g,'').trim();
     const short=context.length<=500 && !/[\r\n]/.test(context);
     const title=markdown?named[1].trim():short?context:'';
-    return {...item,title:title||item.label,description:markdown||!short?context:''};
+    return {...item,title:cleanTitle(item.host,title)||item.label,description:markdown||!short?context:''};
   }
 
   // Keep the original URL and user edits intact. Older saves sometimes
@@ -97,18 +116,18 @@ const LinkLabels = (() => {
 
   function readingDetails(link,titles){
     const item=readingItem(link.url||'');
-    const stored=String(link.title||'').trim();
+    const stored=cleanTitle(item?.host,link.title);
     if(!item) return {title:stored||link.url||'Saved link',item};
     const task=titles?.get(item.key)?.title;
-    const video=['youtube.com','m.youtube.com','youtu.be'].includes(item.host);
+    const video=youtube(item.host);
     const useful=value=>value && value!==item.label && value!==item.host &&
       !(video && /^youtube$/i.test(value)) &&
       value!==link.url && value!==item.href && !/^(?:https?:\/\/|www\.)\S+$/i.test(value);
-    const preview=String(link.metadata?.title||'').trim();
+    const preview=cleanTitle(item.host,link.metadata?.title);
     let title=useful(stored)?stored:'';
     if(useful(task) && (!title || clip(task)===title)) title=task;
     if(!title && useful(preview)) title=preview;
-    return {title:title||item.label,item,needsTitle:!title};
+    return {title:title||item.label,item,preview,needsTitle:!title};
   }
 
   // In-app triage and the server's single-item capture use the same format.
@@ -139,7 +158,7 @@ const LinkLabels = (() => {
   // Keep punctuation outside prose links while retaining balanced parentheses
   // in article URLs. A standalone address is already delimited by the field.
   function format(text, plain=false, renderText=escape) {
-    const value=String(text??'');
+    const value=taskTitle(String(text??''));
     const pattern=/\b(?:https?:\/\/|www\.)[^\s<>"`]+/gi;
     const print=plain?s=>s:renderText;
     let result='', from=0, source;
@@ -163,7 +182,7 @@ const LinkLabels = (() => {
       if(!info) continue;
       const compact=info.label===info.host?info.host:info.label+' · '+info.host;
       // A chip is short on screen. Saving must retain the full title.
-      let title=label;
+      let title=cleanTitle(info.host,label);
       if(!plain && !label && value.trim()!==raw){
         if(source===undefined) source=readingCapture(value);
         if(source?.href===info.href) title=source.title;
@@ -174,6 +193,6 @@ const LinkLabels = (() => {
     return result+print(value.slice(from));
   }
 
-  return {bookmark,describe,readingItem,readingCapture,readingDetails,taskTitles,insertCaptures,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
+  return {bookmark,describe,cleanTitle,taskTitle,readingItem,readingCapture,readingDetails,taskTitles,insertCaptures,html:(text,renderText)=>format(text,false,renderText),plain:text=>format(text,true)};
 })();
 if (typeof module!=='undefined') module.exports=LinkLabels;

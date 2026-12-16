@@ -37,9 +37,12 @@ function displayPage(page){
   const url=new URL(page.url);
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password) throw Error();
   source=url;
-  const youtube=/^(?:(?:www\.|m\.)?youtube\.com|youtu\.be)$/.test(url.hostname);
+  const youtube=/^(?:(?:www\.|m\.|music\.)?youtube\.com|youtu\.be)$/.test(url.hostname);
   const title=String(page.title||'').replace(/\s+/g,' ').trim();
-  $('headline').value=(youtube?title.replace(/ - YouTube$/,''):title).slice(0,500)||url.hostname;
+  // Keep the standalone extension preview in sync with LinkLabels.cleanTitle.
+  const counter=/^\((?!(?:19|20)\d{2}\))\d+(?:,\d{3})*\+?\)\s+(?=\S)/;
+  const headline=youtube?title.replace(counter,'').replace(/ - YouTube$/i,''):title;
+  $('headline').value=headline.slice(0,500)||url.hostname;
   $('annotation').value=String(page.selection||'').trim();
   $('domain').textContent=url.host.replace(/^www\./,'');
   $('domain').title=url.href;

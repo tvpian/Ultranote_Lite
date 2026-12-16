@@ -67,3 +67,38 @@ test('older bookmarks can use matching task names without rewriting saved fields
   assert.equal(links.readingDetails({url,title:url,metadata:{title:'From source'}}).title,'From source');
   assert.ok(links.readingDetails({url,title:url}).needsTitle);
 });
+
+test('YouTube tab counts disappear from older task labels, Reading and a later save',()=>{
+  for(const [url,name] of [
+    ['https://www.youtube.com/watch?v=dgs9UzfB6Ao','Ep#119: Coding Agents for Generalized Task and Motion Planning'],
+    ['https://www.youtube.com/@ilialarchenko/videos','Ilia'],
+    ['https://www.youtube.com/watch?v=ASsL_czEuLA','How AI Inference Works (By Building an LLM Engine)'],
+    ['https://youtu.be/dgs9UzfB6Ao?t=194s','Ep#119'],
+    ['https://m.youtube.com/shorts/dgs9UzfB6Ao','(2026) Workshop']
+  ]){
+    const title='(556) '+name;
+    const task='['+title+']('+url+')';
+    assert.equal(links.taskTitle(task),'['+name+']('+url+')');
+    assert.ok(!links.html(task).includes('(556)'));
+    assert.ok(links.html(task).includes('data-reading-title="'+name+'"'));
+    assert.ok(!links.plain(task).includes('(556)'));
+    assert.equal(links.readingCapture(title+' - YouTube\n'+url).title,name);
+    const row=Object.freeze({title,url,metadata:{title:title+' - YouTube'}});
+    assert.equal(links.readingDetails(row).title,name);
+    assert.equal(links.readingDetails(row).preview,name);
+    assert.ok(links.bookmark(row).includes('href="'+url+'"'));
+  }
+});
+
+test('count cleanup is scoped to YouTube hosts and keeps meaningful numbers',()=>{
+  for(const url of ['https://arxiv.org/abs/2609.30233','https://youtube.com.other.org/page','https://example.org/youtube.com']){
+    const title='(556) 2609.30233 Coding Agents';
+    assert.equal(links.readingDetails({url,title}).title,title);
+    assert.equal(links.taskTitle(title+' '+url),title+' '+url);
+  }
+  for(const name of ['(2025) Talk','(Part 556) Lecture','Ep#119 (556)','556 examples','(556)']){
+    assert.equal(links.cleanTitle('youtube.com',name),name);
+  }
+  assert.equal(links.cleanTitle('youtube.com','(99+) Lecture - YouTube'),'Lecture');
+  assert.equal(links.taskTitle('(556) experiments remaining'),'(556) experiments remaining');
+});

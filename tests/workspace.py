@@ -1504,9 +1504,10 @@ def check_reading_titles(page,go,save):
     go('today')
     name='Reproducing visuomotor policies with a low cost robot arm and a wrist-mounted camera'
     address='https://www.youtube.com/watch?v=Foobar98765&t=210s'
-    page.fill('#taskTitle',name+' — '+address)
+    page.fill('#taskTitle','(556) '+name+' — '+address)
     page.press('#taskTitle','Enter')
     chip=page.locator('#taskList .web-ref').filter(has=page.locator('a[href="'+address+'"]'))
+    assert '(556)' not in chip.locator('..').inner_text()
     chip.locator('.save-ref').click()
     assert page.evaluate('url=>db.links.find(l=>l.url===url).title',address)==name
     go('links')
@@ -1556,7 +1557,7 @@ def check_browser_capture(page,go,url):
     video='https://www.youtube.com/watch?v=dgs9UzfB6Ao&list=R%2BX#paper'
     site=page.context.new_page()
     site.route('**/*',lambda route:route.fulfill(content_type='text/html',body="""
-        <title>Learning &amp; control - YouTube</title><video></video>
+        <title>(556) Learning &amp; control - YouTube</title><video></video>
         <pre>Highlight &amp; quote
 Second line https://example.org/path</pre>"""))
     site.goto(video)

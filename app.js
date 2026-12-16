@@ -6295,7 +6295,7 @@ function openTaskModal(taskId) {
   // Ensure subtasks array
   if(!Array.isArray(t.subtasks)) t.subtasks = [];
   // Populate fields
-  titleEl.value = t.title || '';
+  titleEl.value = LinkLabels.taskTitle(t.title) || '';
   const preview = document.getElementById('taskLinkPreview');
   titleEl.oninput = () => {
     preview.innerHTML = LinkLabels.html(titleEl.value);
@@ -8288,7 +8288,7 @@ function renderLinks(){
     list.querySelectorAll('[data-tag]').forEach(b=> b.onclick=()=>{ const tag=b.dataset.tag; filterEl.value = (filterEl.value.includes('#'+tag)? filterEl.value : (filterEl.value+ ' #'+tag)).trim(); draw(); });
   }
   function row(l,details){
-    const {item,title}=details;
+    const {item,title,preview}=details;
     const id=htmlesc(l.id);
     const progress=state(l);
     const next={NEW:['READING','Start reading'],READING:['READ','Finish'],READ:['NEW','Read again']}[progress];
@@ -8306,7 +8306,7 @@ function renderLinks(){
       <div class="reading-more">
       ${m.titleUnavailable?'<p class="muted">No title found. Use Edit to name this link.</p>':
         m.unavailable?'<p class="muted">No public preview available.</p>':''}
-      ${m.title && title!==m.title && !/^https?:\/\//i.test(m.title)?`<p>${htmlesc(m.title)}</p>`:''}
+      ${preview && title!==preview && !/^https?:\/\//i.test(preview)?`<p>${htmlesc(preview)}</p>`:''}
       ${m.summary?`<p class="reading-abstract"><strong>${m.ai?'Local AI summary':'Source excerpt'}</strong> ${htmlesc(m.summary)}</p>`:''}
       ${topics.length?`<div class="reading-line topics"><small>Suggested</small>${topics.map(t=>`<button class="btn" data-topic="${htmlesc(t)}">+ ${htmlesc(t)}</button>`).join('')}</div>`:''}
       ${l.description?`<p>${htmlesc(l.description)}</p>`:''}
