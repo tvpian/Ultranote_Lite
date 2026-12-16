@@ -99,6 +99,7 @@ function install(app,read,write){
 }
 function conflictCopy(page){
   const id='conflict-'+hash(JSON.stringify([page.id,page.title,page.content,page.tags]));
-  return {...page,id,title:page.title+' (conflict copy)',insightRev:0};
+  const {sourceUrl,...copy}=page;
+  return {...copy,id,title:page.title+' (conflict copy)',insightRev:0};
 }
 module.exports={capture,install,preserveAppends,conflictCopy};

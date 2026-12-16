@@ -321,6 +321,7 @@ def check_phone(context,url):
     assert all(r.url.startswith(url+'/') and '/api/db' not in r.url for r in requests)
     posts=[r for r in requests if r.method=='POST']
     assert len(posts)==1 and posts[0].url.endswith('/api/capture')
+    assert not any('source-notes' in r.url for r in requests)
     assert len(posts[0].post_data_buffer)<500
     assert context.request.post(url+'/api/capture',data=posts[0].post_data_json).status==403
     share(address,True)
@@ -1701,6 +1702,147 @@ def check_extension(browser,url):
     profile.close()
 
 
+def check_source_notes(page,go,save,url):
+    page.set_viewport_size({'width':1360,'height':900})
+    go('today')
+    address='https://www.youtube.com/watch?v=dgs9UzfB6Ax&t=210s'
+    page.fill('#taskTitle','Coding Agents for Generalized Task and Motion Planning — '+address)
+    page.press('#taskTitle','Enter')
+    chip=page.locator('#taskList .web-ref').filter(has=page.locator('a[href="'+address+'"]'))
+    def pages():
+        return [n for n in page.context.request.get(url+'/api/db').json()['notes'] if n.get('sourceUrl')==address]
+    def show_task():
+        if not chip.first.is_visible():
+            page.click('.compact-controls[aria-label="daily tasks"] [data-all]')
+        chip.first.evaluate("el=>el.scrollIntoView({block:'center'})")
+    def opened():
+        page.wait_for_selector('#sourceText:enabled')
+    def done():
+        page.click('#sourceNotes [data-close]')
+        page.wait_for_selector('#sourceNotes',state='detached')
+    chip.locator('.source-open').click()
+    opened()
+    done()
+    assert not pages()
+    chip.locator('.source-open').click()
+    opened()
+    text='Compare the planner with a scripted baseline'
+    page.fill('#sourceText',text)
+    page.wait_for_function("document.querySelector('#sourceNotes [role=status]').textContent==='Saved'")
+    assert len(pages())==1
+    page_id=pages()[0]['id']
+    page.click('#sourceNotes [data-toggle=time]')
+    page.fill('#sourceNotes [name=stamp]','08:45')
+    page.click('#sourceNotes [data-extra=time] button')
+    page.press('#sourceText','Control+s')
+    page.wait_for_function("document.querySelector('#sourceNotes [role=status]').textContent==='Saved'")
+    assert 't=525s' in pages()[0]['content']
+    page.click('#sourceNotes [data-preview]')
+    assert page.locator('#sourceNotes [data-rendered] a').first.get_attribute('href').endswith('t=525s')
+    page.click('#sourceNotes [data-preview]')
+    if os.getenv('ULTRA_SHOTS'): page.screenshot(path='/tmp/src-wide.png')
+    page.locator('#sourceText').evaluate('(el,n)=>el.setSelectionRange(0,n)',len(text))
+    page.click('#sourceNotes [data-kind=Quote]')
+    assert page.input_value('#insightCapture [name=entry]')==text
+    assert page.input_value('#insightCapture [name=source]')==address
+    page.click('#insightCapture [type=submit]')
+    page.wait_for_selector('#insightCapture',state='detached')
+    page.click('#sourceNotes [data-toggle=task]')
+    page.fill('#sourceNotes [name=followup]','Test a new planner')
+    page.click('#sourceNotes [data-extra=task] button')
+    page.wait_for_function("document.querySelector('#sourceNotes [role=status]').textContent==='Follow-up added'")
+    done()
+    assert not chip.first.locator('xpath=ancestor::label/input').is_checked()
+    assert page.evaluate("db.tasks.some(t=>t.title.includes('Test a new planner'))")
+    save()
+    go('links')
+    page.fill('#linksFilter','scripted baseline')
+    page.click('#otherSourceNotes button')
+    opened()
+    assert text in page.input_value('#sourceText')
+    page.click('#sourceNotes [data-toggle=more]')
+    page.click('#sourceNotes [data-reading-save]')
+    page.wait_for_function("document.querySelector('#sourceNotes [role=status]').textContent==='Saved to Reading'")
+    done()
+    page.set_viewport_size({'width':375,'height':812})
+    page.click('#linksList [data-source-notes]')
+    opened()
+    assert text in page.input_value('#sourceText')
+    assert page.evaluate("document.querySelector('#sourceNotes').scrollWidth<=innerWidth")
+    if os.getenv('ULTRA_SHOTS'): page.screenshot(path='/tmp/src-phone.png')
+    page.fill('#sourceText',text+' with ablations')
+    done()
+    assert len(pages())==1 and pages()[0]['id']==page_id
+    if os.getenv('ULTRA_SHOTS'): page.screenshot(path='/tmp/src-reading.png')
+    page.set_viewport_size({'width':1360,'height':900})
+    go('today')
+    page.reload()
+    page.wait_for_selector('.agenda')
+    show_task()
+    chip.first.locator('.source-open').click()
+    opened()
+    assert page.input_value('#sourceText')==text+' with ablations'
+    page.evaluate("db.settings.noteViewMode='edit'")
+    page.click('#sourceNotes [data-notebook]')
+    assert page.input_value('#pgContent')==text+' with ablations'
+    assert page.locator('.book-tools a').get_attribute('href')==address
+    page.fill('#pgContent','A result from the notebook editor')
+    page.click('#pgSave')
+    save()
+    go('today')
+    show_task()
+    chip.first.locator('.source-open').click()
+    opened()
+    assert page.input_value('#sourceText')=='A result from the notebook editor'
+    page.click('#sourceNotes [data-toggle=more]')
+    page.click('#sourceNotes [data-ask]')
+    page.wait_for_selector('#excerpts .ask-row')
+    assert 'A result from the notebook editor' in page.text_content('#excerpts')
+    assert 'Summarize' in page.input_value('#question')
+    go('links')
+    page.fill('#linksFilter','dgs9UzfB6Ax')
+    page.click('#linksList [data-source-notes]')
+    opened()
+    assert page.request.post(url+'/api/source-notes',data={'action':'open','url':address}).status==403
+    other=page.evaluate("""async url=>{
+      const p=db.notes.find(n=>n.sourceUrl===url);
+      const r=await fetch('/api/source-notes',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+        body:JSON.stringify({action:'save',url,base:p.updatedAt,pageId:p.id,content:'From laptop'})});
+      return r.ok;
+    }""",address)
+    assert other
+    page.fill('#sourceText','From phone')
+    page.click('#sourceNotes [data-save]')
+    page.click('#sourceNotes [data-combine]')
+    done()
+    assert pages()[0]['content']=='From laptop\n\nFrom phone'
+    go('today')
+    page.set_viewport_size({'width':320,'height':640})
+    show_task()
+    if os.getenv('ULTRA_SHOTS'): page.screenshot(path='/tmp/src-today.png')
+    chip.first.locator('.source-open').click()
+    opened()
+    page.click('#sourceNotes [data-toggle=format]')
+    assert page.evaluate("document.querySelector('#sourceNotes').scrollWidth<=innerWidth")
+    if os.getenv('ULTRA_SHOTS'): page.screenshot(path='/tmp/src-format.png')
+    # A lost acknowledgement must not close the sheet or overwrite the draft.
+    page.route('**/api/source-notes',lambda req:req.abort(),times=1)
+    page.fill('#sourceText','Retry this draft')
+    page.click('#sourceNotes [data-close]')
+    page.wait_for_selector('#sourceNotes [data-discard]')
+    assert page.input_value('#sourceText')=='Retry this draft'
+    assert pages()[0]['content'].endswith('From phone')
+    page.click('#sourceNotes [data-save]')
+    page.wait_for_function("document.querySelector('#sourceNotes [role=status]').textContent==='Saved'")
+    assert pages()[0]['content']=='Retry this draft'
+    page.click('#sourceNotes [data-toggle=more]')
+    page.click('#sourceNotes [data-research]')
+    assert address in page.input_value('.rm-textarea')
+    page.click('.rm-cancel')
+    page.set_viewport_size({'width':1360,'height':900})
+    print('Source notes passed')
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -1835,6 +1977,7 @@ def exercise(browser, url):
     check_compact(page,go,save)
     check_lists(page,go,save)
     check_reading_titles(page,go,save)
+    check_source_notes(page,go,save,url)
     check_browser_capture(page,go,url)
     check_extension(browser,url)
     print("Chrome captures passed")

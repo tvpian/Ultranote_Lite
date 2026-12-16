@@ -41,7 +41,7 @@
     // Expose dashboard renderer so app.js render() can dispatch to it.
     window.renderResearch = renderResearch;
     // Expose actions so the command palette (ui-extras.js) can offer them.
-    window.researchCapture       = () => openInboxCapture();
+    window.researchCapture       = text => openInboxCapture(typeof text==='string'?text:'');
     window.researchNewPaper      = (prefill) => newPaperNote(prefill || '');
     window.researchNewTopicMap   = () => newOrOpenTopicMap();
     window.researchNewSynthesis  = () => newOrOpenSynthesis();

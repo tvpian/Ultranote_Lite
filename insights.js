@@ -59,7 +59,7 @@ const Insights=(()=>{
     };
   }
 
-  function open({task,day=todayKey(),kind='Insight',text='',onSaved,onCancel}={}){
+  function open({task,day=todayKey(),kind='Insight',text='',sourceUrl='',onSaved,onCancel}={}){
     if(document.getElementById('insightCapture')) return;
     const panel=document.createElement('dialog');
     panel.id='insightCapture';
@@ -95,6 +95,8 @@ const Insights=(()=>{
     find('h2').textContent=name||'Quick capture';
     find('.insight-date').textContent=new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     entry.value=text;
+    source.value=sourceUrl;
+    if(sourceUrl) find("h2").textContent="Save to notebook";
     const {names,list,map}=Notebooks.hierarchy(db.notebooks||[]);
     const home=list.find(b=>b.title.trim().toLowerCase()==='commonplace book');
     if(!home) book.add(new Option('Commonplace Book',''));
@@ -182,7 +184,7 @@ const Insights=(()=>{
         if(editor?.capturePageId===result.page.id) editor.applyCapture(result.page);
         saved=true;
         panel.close();
-        onSaved?.();
+        onSaved?.(result.page);
         showQuickToast('Saved to '+result.page.title);
       }catch(err){
         error.textContent=['TypeError','SyntaxError','AbortError'].includes(err.name)?

@@ -570,6 +570,7 @@ const readingJobs=require('./reading-metadata').install(app,readData,writeData);
 phoneCapture.install(app,readData,writeData,readingJobs);
 const insights=require('./insight-service');
 insights.install(app,readData,writeData);
+require('./source-note-service').install(app,readData,writeData);
 
 app.get('/api/db', (req, res) => {
   res.set('Cache-Control','no-store');
@@ -698,6 +699,12 @@ app.post('/api/db', (req, res) => {
       if(collection==='links'){
         if(s && s.url===r.url && s.metadata) r.metadata=s.metadata;
         else delete r.metadata;
+      }
+      // Source associations belong to the original page. A stale client
+      // or duplicated page must not remove or inherit its association.
+      if(collection==='notes'){
+        if(s?.sourceUrl) r.sourceUrl=s.sourceUrl;
+        else delete r.sourceUrl;
       }
       if (!s) {
         map.set(r.id, r); return; // new record from client
@@ -1238,7 +1245,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/source-notes.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);

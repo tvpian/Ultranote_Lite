@@ -2149,8 +2149,8 @@ function markdownToolbarHtml(taId){
       title='${htmlesc(a.title)}' style='font-size:11px;padding:3px 7px;min-width:28px;'>${htmlesc(a.label)}</button>${GROUP_BREAKS.has(i) ? `<span class='md-tb-divider' aria-hidden='true'></span>` : ''}`).join('')}
   </div>`;
 }
-function bindMarkdownToolbar(textareaId){
-  window.attachWritingTools?.(textareaId);
+function bindMarkdownToolbar(textareaId,includeWritingTools=true){
+  if(includeWritingTools) window.attachWritingTools?.(textareaId);
   document.querySelectorAll(`.md-tb-btn[data-ta='${textareaId}']`).forEach(btn=>{
     btn.onclick = e=>{
       e.preventDefault();
@@ -4390,6 +4390,7 @@ function renderToday(){
       filterSchedule(recurringFilter,recurringFilter.closest('.recurring-group'),'.insight-task');
     }
     const pageOptions={items:':scope > .row',inside:true,mobile:4,desktop:12,key,search:true};
+    SourceNotes.attach(list);
     CompactLists.attach(list.querySelector('#tasksHeader')?.parentElement,'daily tasks',pageOptions);
     if(addedId) {
       const added=[...list.querySelectorAll('input[data-id]')].find(el=>el.dataset.id===addedId);
@@ -4467,6 +4468,7 @@ function renderToday(){
             <span>${arrow}</span>
             <span>📋 Unfinished from previous days (${prevTasks.length})</span>
           </div>` + taskRows;
+        SourceNotes.attach(prevList);
         CompactLists.attach(prevList,'unfinished tasks',pageOptions);
         // Toggle collapse on header click
         prevList.querySelector('#prevTasksHeader').onclick = () => {
@@ -4526,6 +4528,7 @@ function renderToday(){
       html += `<div class='muted' style='font-size:12px;'>No backlog tasks</div>`;
     }
     list.innerHTML = html;
+    SourceNotes.attach(list);
     CompactLists.attach(list,'backlog',{items:':scope > .row',inside:true,search:true});
     list.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=>{
       const t = db.tasks.find(x=> x.id===b.dataset.r);
@@ -4578,6 +4581,7 @@ function renderToday(){
     </div>`;
       })
       .join('');
+    SourceNotes.attach(list);
     CompactLists.attach(list,'project tasks',{items:':scope > .row',inside:true,search:true});
     list.querySelectorAll("input[type=checkbox]").forEach(cb => (cb.onchange = () => {
       setTaskStatus(cb.dataset.id, cb.checked ? 'DONE' : 'TODO');
@@ -4978,6 +4982,7 @@ function renderProjects(){
         </div>
       </div>`;
     }).join("");
+    SourceNotes.attach(list);
     projectPreview(list,tasks,'tasks',5);
     list.querySelectorAll('.task-actions .phone-only').forEach(btn=>btn.onclick=()=>{
       btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
@@ -5006,6 +5011,7 @@ function renderProjects(){
         <button class='btn' data-del='${t.id}' style='font-size:11px;'>✕</button>
       </div>
     </div>`).join("") : `<div class='muted' style='font-size:12px;'>No backlog tasks</div>`);
+    SourceNotes.attach(list);
     projectPreview(list,tasks,'backlog tasks',2);
     list.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=> { setTaskStatus(b.dataset.r,'TODO'); drawTasks(); drawBacklog(); refreshStats(); }); list.querySelectorAll('[data-del]').forEach(b=> b.onclick = ()=> { deleteTask(b.dataset.del); drawBacklog(); refreshStats(); });
   }
@@ -8150,6 +8156,7 @@ function renderLinks(){
         <div id="readingShelves" class="reading-line" role="group" aria-label="Reading filters"></div>
         <input id="linksFilter" type="search" aria-label="Search reading list" placeholder="Search titles, notes or #tags" value="${htmlesc(prevFilter)}" />
       </div>
+      <details id="otherSourceNotes" hidden><summary></summary><div></div></details>
     </section>
     <div id="linksList" class="list"></div>`;
   const filterEl = document.getElementById('linksFilter');
@@ -8231,7 +8238,10 @@ function renderLinks(){
     let links = db.links.filter(l => !l.deletedAt);
     if(tagFilters.length){ links = links.filter(l=> tagFilters.every(t=> (l.tags||[]).map(x=>x.toLowerCase()).includes(t))); }
     const details=new Map(links.map(l=>[l,LinkLabels.readingDetails(l,taskTitles)]));
-    if(text) links=links.filter(l=>[details.get(l).title,l.title,l.url,l.description,l.metadata?.title,l.metadata?.authors,l.metadata?.summary].some(v=>v?.toLowerCase().includes(text)));
+    const pages=SourceNotes.pageIndex();
+    const extra=SourceNotes.outsideList(document.getElementById('otherSourceNotes'),pages,text,tagFilters,shelf,draw);
+    const sourcePage=l=>pages.get(SourceNotes.key(details.get(l)?.item?.href));
+    if(text) links=links.filter(l=>[sourcePage(l)?.content,sourcePage(l)?.title,details.get(l).title,l.title,l.url,l.description,l.metadata?.title,l.metadata?.authors,l.metadata?.summary].some(v=>v?.toLowerCase().includes(text)));
     const matches=(l,key)=>key==='ALL'||(key==='PAPERS'?!!details.get(l).item?.kind:state(l)===key);
     const tabs=document.getElementById('readingShelves');
     tabs.innerHTML=Object.entries(shelves).map(([key,name])=>
@@ -8244,9 +8254,16 @@ function renderLinks(){
     findTitles.hidden=!targets.length;
     const list = document.getElementById('linksList');
     const open=new Set([...list.querySelectorAll('article.expanded')].map(el=>el.dataset.reading));
-    list.innerHTML=links.map(l=>row(l,details.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
+    list.innerHTML=extra.length && !links.length && q?'':links.map(l=>row(l,details.get(l))).join('') || `<div class="card muted">${q?'No matches. Try another search.':shelf==='ALL'?'Paste a link above or use the bookmark icon on a task or Research link.':'No items in this view.'}</div>`;
     CompactLists.attach(list,'reading entries',{items:':scope > article',key:[shelf,q]});
     bindFolds(list);
+    const byId=new Map(links.map(l=>[l.id,l]));
+    list.querySelectorAll('[data-source-notes]').forEach(b=>{
+      const l=byId.get(b.dataset.sourceNotes);
+      const {item,title}=details.get(l);
+      SourceNotes.paint(b,sourcePage(l));
+      b.onclick=()=>SourceNotes.open(item.href,title,b,null,draw);
+    });
     list.querySelectorAll('article').forEach(el=>{
       if(open.has(el.dataset.reading)) el.querySelector('[data-fold]').click();
     });
@@ -8270,11 +8287,12 @@ function renderLinks(){
       draw();
     });
     list.querySelectorAll('[data-ask-link]').forEach(b=>b.onclick=async()=>{
-      if(await persistDB()) Ask.start(['links:'+b.dataset.askLink]);
+      const page=SourceNotes.pageIndex().get(SourceNotes.key(byId.get(b.dataset.askLink).url));
+      if(await persistDB()) Ask.start(['links:'+b.dataset.askLink,...(page?['notes:'+page.id]:[])]);
     });
     list.querySelectorAll('[data-why]').forEach(b=>b.onclick=async()=>{
       const l=db.links.find(x=>x.id===b.dataset.why);
-      const note=await showPrompt('Reading note',l.description||'','Save','Cancel',{multiline:true});
+      const note=await showPrompt('Reading reminder',l.description||'','Save','Cancel',{multiline:true});
       if(note!==null){ updateLink(l.id,{description:note.trim()}); draw(); }
     });
     list.querySelectorAll('[data-pin]').forEach(b=> b.onclick=()=>{ const l=db.links.find(x=>x.id===b.dataset.pin); if(l){ l.pinned=!l.pinned; save(); draw(); } });
@@ -8299,6 +8317,7 @@ function renderLinks(){
         <div class="reading-title">${l.pinned?'📌 ':''}${LinkLabels.bookmark(l,details)}</div>
         ${item?.pdf?`<a class="btn" href="${item.pdf}" target="_blank" rel="noopener noreferrer">Open PDF ↗</a>`:''}
         <span class="reading-state">${item?.kind?item.kind+' · ':''}${shelves[progress]}</span>
+        ${item?`<button class="btn source-open" data-source-notes="${id}">Notes</button>`:''}
         <button class="btn" data-progress="${id}" data-next="${next[0]}">${next[1]}</button>
       <button class="btn phone-only" data-fold="item" aria-expanded="false">More</button>
       </div>
@@ -8315,7 +8334,7 @@ function renderLinks(){
         ${progress==='READING'?`<button class="btn" data-progress="${id}" data-next="NEW">To read</button>`:''}
         <button class="btn" data-refresh="${id}">${l.metadata?'Refresh':'Get details'}</button>
         <button class="btn" data-ask-link="${id}">Ask</button>
-        <button class="btn" data-why="${id}">${l.description?'Edit note':'Add note'}</button>
+        <button class="btn" data-why="${id}">${l.description?'Edit reminder':'Add reminder'}</button>
         <button class="btn" data-edit="${id}">Edit</button>
         <button class="btn" data-pin="${id}">${l.pinned?'Unpin':'Pin'}</button>
         <button class="btn" data-del="${id}" aria-label="Delete link">✕</button>

@@ -337,7 +337,7 @@ A capture-first inbox for things you stumble on while reading.
 
 - **Vault**: a single search box that ranks across all notes, tasks, projects, and links. Tag-aware (`#research`).
 - **Links** opens your reading list. Paste a URL, DOI such as `10.1000/182`, or arXiv ID such as `1706.03762` and press **Enter**. You can also click the bookmark icon on a task or Research link without changing the original entry.
-- Use **To read**, **Reading** and **Finished** to track progress. Existing bookmarks without a reading status appear under **To read**. Choose **Add note** to record why you saved something or where you paused. Search by title, address, note or #tag.
+- Use **To read**, **Reading** and **Finished** to track progress. Existing bookmarks without a reading status appear under **To read**. Use **Add reminder** (formerly **Add note**) to record why you saved something or where you paused. Existing reminders are preserved. Search by title, address, note, reminder or #tag.
 - **Papers** shows DOI links, recognized arXiv papers and direct PDF URLs. **Open PDF** on an arXiv entry opens the paper online. Saving a reference stores the address locally. The optional preview service does not store a copy of the PDF.
 - Pasted URLs in tasks and Research show a short label and domain. Open the label to visit the site. Tap **Copy link** to copy the full address and stay in UltraNote, including on plain HTTP. A checkmark confirms success. If your browser blocks automatic copying, [UltraNote selects the address](docs/screenshots/copy-link-phone.png) so you can press Ctrl+C or hold and choose **Copy**. For a URL-only task, choose **Name link** in the task editor to set your own title. UltraNote derives labels locally without fetching pages. [See Planner examples](docs/screenshots/link-labels.png)
 
@@ -345,6 +345,16 @@ A capture-first inbox for things you stumble on while reading.
   <img src="docs/screenshots/reading-list.png" width="780" alt="Reading list with an arXiv paper and saved articles"><br/>
   <em>The <strong>Links</strong> page: pin the ones you reread, tag for quick filtering, jot a note on why you saved it — inline Edit / Pin / Delete on every row.</em>
 </p>
+
+### Take notes on a link from Today or Reading
+
+1. Save a link as usual. Tap **Notes** beside it in **Today** or **Reading**. Pick a notebook before you start writing, or use **Source notes**. Opening an empty editor creates nothing.
+2. Write in the sheet. It saves after a short pause. **Save**, **Ctrl/Cmd+S** and **Done** also save pending changes. Wait for **Saved** before closing the browser. **Open page** opens the full notebook editor, where you can rename or move the page.
+3. Return through **Notes** on the same link. If you skipped bookmarking, open **Reading → All → Notes outside your list** or search for a phrase. **More → Save to Reading** adds the bookmark when you want to track progress. Checking off the task, finishing the read or deleting the bookmark keeps your page.
+
+YouTube timestamps and short links share one video page. arXiv PDF and abstract links share a page for the same version. For other websites, keep the same address. The original link is available from the notebook page. A reminder stays with its bookmark and appears under **Saved with this link**.
+
+The sheet requires a connection to your server. If another device edits the same page, compare the versions before choosing **Use latest** or **Append my draft**. Appending keeps your entire draft after the newer text. [Try the video walkthrough](docs/workspace-guide.md#take-notes-while-watching-a-paper-walkthrough).
 
 ### Reading previews and local AI
 
@@ -441,7 +451,7 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 | Decide later | Research inbox | One entry to triage, even for a multi-line selection. |
 | Keep a quote or takeaway | Study note | A standalone note tagged `study`, with the source link and full passage. |
 
-For a paper walkthrough, save the video to **Reading list**. If you later hear a key insight, capture that moment as a **Study note**. There is no need to create a task for every video.
+For a paper walkthrough, save the video to **Reading list** and tap **Notes** to keep adding to the same page. The browser picker’s **Study note** option still creates a standalone note.
 
 The shortcut opens a small UltraNote window using your current browser session. The page title, address and selection travel in a URL fragment, which the picker removes on arrival. Nothing is written to your workspace until you choose a destination. Check the address before saving a private page. Chrome internal pages and some websites restrict bookmarklets or popups.
 
@@ -682,6 +692,7 @@ See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).
 | `GET`  | `/api/db` | Returns the full database as JSON |
 | `POST` | `/api/db` | Replaces the database with the posted JSON body |
 | `GET`  | `/?capture=<text>&dest=research\|today\|ask` | Opens the chooser for `ask`. Otherwise silently appends `text` to 📥 Research Inbox (`dest=research`, default) or adds it as a task on today's daily note (`dest=today`) |
+| `POST` | `/api/source-notes` | Open or save a notebook page by URL. Saves check the page ID and timestamp. Requires the same browser authorization and request header as workspace saves. |
 | `POST` | `/api/capture` | Save a browser capture to Today, Reading, Research inbox or a study note. Requires the same browser authorization and request header as workspace saves. |
 | `GET`  | `/?qc=<text>` | Opens quick-capture pre-filled with `text` |
 | `GET`  | `/login` | Login page |

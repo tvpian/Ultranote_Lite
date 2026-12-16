@@ -11,7 +11,7 @@ These examples use sample records and simulated model responses.
 | What you have | Where it goes | What to do next |
 |---|---|---|
 | A thought or link you haven't evaluated | Research → Capture | At triage, promote it to a paper note, file it on a topic map or defer it. Reading copies a link without removing the original line. |
-| A link you intend to read | Reading | Add a reading note, choose Get details for a public preview, and mark your progress. On a phone use More. |
+| A link you intend to read | Reading | Tap Notes for your notebook page. Use More on a phone to add a reminder or get a public preview. |
 | A concrete commitment | Today | Write an action such as “Reproduce figure 2”. Use Planner to schedule longer work. |
 | An author to remember | People | Save an affiliation, topics or current work. Radar opens a draft watch. Review the provider choices and click Follow to save. Follow up creates a task due today, linked to the person. |
 | A person, lab or topic you want to monitor | Research → Research Radar | Follow supported sources and check the daily briefing. Save interesting results to Reading or Today. |
@@ -20,6 +20,17 @@ These examples use sample records and simulated model responses.
 | A question that needs testing | Research Lab | Import sources, compare methods, check a gap, write a falsifiable question and track experiments. Create a publication when you have results. |
 | A reflection on your work | Review | Pick a date range and open the reflection note. It starts with completions and proposed priorities. Reopening the same period returns to the saved note. |
 | A summary of the field | Research → Monthly synthesis | Describe what changed, the evidence that changed your mind and the questions still open. Update your topic maps. |
+
+## Take notes while watching a paper walkthrough
+
+Suppose you saved a talk on motion planning to **Today** from your phone.
+
+1. Open the video from its title. In Today tap **Notes** beside the same link. Start with one sentence, such as “Compare their planner against our scripted baseline.” The page saves automatically in **Source notes** unless you picked another notebook before writing.
+2. At an interesting moment tap **Timestamp**, type the YouTube time such as **08:45**, then **Insert time**. Write what you noticed. **Preview** shows a link back to that moment.
+3. When a line deserves follow-up, select it and tap **+ Task**. Edit the wording and choose Today or a project. **+ Quote** and **+ Insight** send selected text and its source to your existing Quick Capture destinations. Each is optional.
+4. Tap **Done**, then check off the original task when you finish watching. Later, search **Reading → All** for “scripted baseline”. Open **Notes** on the bookmark, or the matching page under **Notes outside your list** if you skipped the bookmark.
+
+**More → Research inbox** prepares a capture for triage. **More → Ask UltraNote** selects the saved page and suggests a question. Review the excerpts and choose **Ask locally** to send it to your configured local model. This uses your writing. It does not transcribe the video.
 
 ## Example week
 

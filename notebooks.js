@@ -480,6 +480,15 @@ const Notebooks=(()=>{
     bar.innerHTML=`<button class="btn" data-overview>Overview</button>
       <button class="btn" data-ask>Ask about page</button>
       <button class="btn" data-move>Move</button><button class="btn" data-copy title="Copy this page’s text and tags">Duplicate</button>`;
+    if(p.sourceUrl && SourceNotes.key(p.sourceUrl)){
+      const link=document.createElement('a');
+      link.href=p.sourceUrl;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.className='btn';
+      link.textContent='Source ↗';
+      bar.append(link);
+    }
     document.getElementById('pgTitle').before(bar);
     bar.querySelector('[data-overview]').onclick=()=>{
       const prev=window._navHistory?.at(-1);

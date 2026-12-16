@@ -148,6 +148,7 @@ const Planner = (() => {
       </div>
       <div class="deadline-feedback" role="status">${undo?`<span>${e(undo.message)}</span><button class="deadline-link" data-undo>Undo</button>`:''}</div>`;
 
+    SourceNotes.attach(box);
     function switchTo(group){
       state.collapsed=!group;
       state.active=group;
@@ -332,6 +333,7 @@ const Planner = (() => {
       <form class="work-row" id="planNew"><input required name="title" placeholder="Add a task" aria-label="Task title">
       <input name="due" type="date" aria-label="Due date"><button class="btn acc">Add task</button></form><div id="planBody">${body}</div></div>`;
     const panel=content.querySelector('#planBody');
+    SourceNotes.attach(panel);
     if (mode==='Board') {
       panel.querySelectorAll('[data-lane]').forEach(lane=>{
         CompactLists.attach(lane,lanes[lane.dataset.lane]+' tasks',{items:'.work-task',inside:true,key:project,search:true,desktop:4});
