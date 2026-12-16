@@ -9,7 +9,7 @@ const {appendEntry}=require('./insight-service');
 
 function isCapture(req){
   return req.method==='GET' && /^\/+(?:index\.html)?$/.test(req.path) &&
-    (req.query.dest==='ask' || typeof req.query.capture==='string');
+    (['ask','study'].includes(req.query.dest) || typeof req.query.capture==='string');
 }
 
 function invalid(error,status=400){return {status,body:{error}};}
@@ -45,7 +45,7 @@ function findStudy(notes,url){
   if(!key) return;
   let legacy;
   for(const n of notes){
-    if(n.deletedAt||n.type!=='note') continue;
+    if(n.deletedAt||n.type!=='note'||n.studyDay) continue;
     if(n.studyUrl){
       if(studyKey(n.studyUrl)===key) return n;
       continue;
@@ -59,15 +59,22 @@ function findStudy(notes,url){
   return legacy;
 }
 
+const isStudy=n=>n.type==='note'&&!n.deletedAt&&Array.isArray(n.tags)&&n.tags.includes('study');
+
 function saveCapture(input,read,write,readingJobs){
-  const {requestId,dest,day,split=false}=input||{};
+  const {requestId,dest,day,split=false,studyId,studyTitle}=input||{};
   const clip=webClip(input?.clip);
   if(input?.clip!==undefined && (!clip || split)) return invalid('Check the page address, title and selection.');
   const text=clip?clip.item.href:typeof input?.text==='string'?input.text.trim():'';
   if(!text || text.length>100000 || typeof requestId!=='string' || !/^[a-f0-9]{32}$/.test(requestId)
-      || !['today','reading','note','research'].includes(dest) || typeof split!=='boolean')
+      || !['today','reading','note','research','study'].includes(dest) || typeof split!=='boolean')
     return invalid('Check the shared content. Share up to 100,000 characters at once.');
-  if(dest==='today' && (typeof day!=='string' || !/^\d{4}-\d\d-\d\d$/.test(day)
+  if(dest==='study' && (clip||split||(studyId!==undefined && (typeof studyId!=='string'||!studyId))))
+    return invalid('Choose a Study note or use today’s highlights.');
+  if(dest==='study' && studyTitle!==undefined &&
+     (studyId||typeof studyTitle!=='string'||studyTitle.length>200||/[\r\n]/.test(studyTitle)||!studyTitle.trim()))
+    return invalid('Enter a new title of up to 200 characters.');
+  if((dest==='today'||dest==='study') && (typeof day!=='string' || !/^\d{4}-\d\d-\d\d$/.test(day)
       || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10)!==day))
     return invalid('Check the date on this device.');
 
@@ -75,10 +82,12 @@ function saveCapture(input,read,write,readingJobs){
   const now=new Date().toISOString();
   // Remember recent requests with the write itself. A lost response, retry
   // or process restart must not append a second task or batch of inbox lines.
-  const signature=createHash('sha256').update(JSON.stringify([dest,day,split,clip?[text,clip.title,clip.note]:text])).digest('hex');
+  const identity=[dest,day,split,clip?[text,clip.title,clip.note]:text];
+  if(dest==='study') identity.push(studyId,studyTitle);
+  const signature=createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   const receipts=db.captureReceipts||[];
   const prior=receipts.find(r=>r.requestId===requestId);
-  const answer=r=>({body:r.study?{ok:true,study:r.study}:{ok:true}});
+  const answer=r=>({body:{ok:true,...(r.study && {study:r.study}),...(r.studyId && {studyId:r.studyId})}});
   if(prior) return prior.signature===signature ? answer(prior) : invalid('This request has already been used.',409);
   const receipt={requestId,signature};
 
@@ -91,6 +100,11 @@ function saveCapture(input,read,write,readingJobs){
     (db.notes??=[]).push(n);
     log('note',n,{title,type:n.type,projectId:null});
     return n;
+  }
+  function addHighlight(target,entry){
+    Object.assign(receipt,appendEntry(target,(target.content?'---\n\n':'')+entry,now));
+    receipt.study='appended';
+    log('note',target,{title:target.title,type:'note',action:'highlight'},'update');
   }
   let link;
   if(dest==='reading'){
@@ -114,6 +128,21 @@ function saveCapture(input,read,write,readingJobs){
       (db.tasks??=[]).push(t);
       log('task',t,{title,projectId:null,priority:t.priority,due:null});
     }
+  }else if(dest==='study'){
+    // Plain clipboard text has no reliable source. Never guess from an open
+    // browser tab or the last link saved. A chosen note must still exist.
+    const target=!studyTitle&&db.notes?.find(n=>isStudy(n)&&(studyId?n.id===studyId:n.studyDay===day));
+    if(target){
+      addHighlight(target,text);
+      receipt.studyId=target.id;
+    }
+    else if(studyId) return invalid('Study note unavailable. Refresh and choose another note.',409);
+    else{
+      const created=note(studyTitle?.trim()||'Study highlights · '+day,text,
+        studyTitle?{tags:['study']}:{tags:['study'],studyDay:day});
+      receipt.studyId=created.id;
+      receipt.study='created';
+    }
   }else if(dest==='note'){
     if(!clip) note(labels.plain(text.split('\n')[0]).slice(0,90),text,{tags:['study']});
     else{
@@ -128,9 +157,7 @@ function saveCapture(input,read,write,readingJobs){
         const entry=[link,clip.note].filter(Boolean).join('\n\n');
         if(!entry) return {body:{ok:true,study:'existing'}};
         target.studyUrl??=text;
-        Object.assign(receipt,appendEntry(target,(target.content?'---\n\n':'')+entry,now));
-        receipt.study='appended';
-        log('note',target,{title:target.title,type:'note',action:'highlight'},'update');
+        addHighlight(target,entry);
       }
     }
   }else{
@@ -164,6 +191,7 @@ function install(app,read,write,readingJobs){
   const file=name=>readFileSync(path.join(__dirname,name),'utf8');
   const page=file('capture.html')
     .replace('/* THEME_CACHE */',()=>file('theme-cache.js'))
+    .replace('/* STUDY_PICKER */',()=>file('chrome-extension-agent-capture/study-picker.js'))
     .replace('/* LINK_LABELS */',()=>file('link-labels.js'));
   // The bookmarklet renders the very same popup as the Chrome extension.
   // Load lazily so phone captures never have to load the extension bundle.
@@ -178,6 +206,12 @@ function install(app,read,write,readingJobs){
   app.use((req,res,next)=>{
     if(!isCapture(req)) return next();
     res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}).send(page);
+  });
+  app.get('/api/study-notes',(_req,res)=>{
+    const notes=(read()?.notes||[]).filter(isStudy)
+      .sort((a,b)=>String(b.updatedAt||'').localeCompare(a.updatedAt||''))
+      .map(({id,title,updatedAt,createdAt,studyDay})=>({id,title,updatedAt:updatedAt||createdAt,studyDay}));
+    res.set('Cache-Control','no-store').json({notes});
   });
   app.post('/api/capture',(req,res)=>{
     const {status=200,body}=saveCapture(req.body,read,write,readingJobs);

@@ -188,8 +188,10 @@ app.use((req, res, next) => {
   }
   // Keep the chooser payload in the fragment across sign-in. Redirects
   // inherit the original fragment when Location has no fragment of its own.
-  if(phoneCapture.isCapture(req) && req.query.dest==='ask' && typeof req.query.capture==='string'){
-    return res.redirect('/login#capture='+encodeURIComponent(req.query.capture));
+  if(phoneCapture.isCapture(req) && ['ask','study'].includes(req.query.dest)){
+    const login=req.query.dest==='study'?'/login?dest=study':'/login';
+    if(typeof req.query.capture==='string') return res.redirect(login+'#capture='+encodeURIComponent(req.query.capture));
+    return res.redirect(login);
   }
   // Otherwise, force unauthenticated users to login
   return res.redirect('/login');
@@ -324,8 +326,9 @@ button:hover{filter:brightness(.92)}
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawScene);
   if(location.hash.startsWith('#clip=')){
     document.querySelector('form').action='/login?dest=clip'+location.hash;
-  }else if(location.hash.startsWith('#capture=')){
-    document.querySelector('form').action='/login?dest=ask'+location.hash;
+  }else if(location.hash.startsWith('#capture=')||new URLSearchParams(location.search).get('dest')==='study'){
+    const dest=new URLSearchParams(location.search).get('dest')==='study'?'study':'ask';
+    document.querySelector('form').action='/login?dest='+dest+location.hash;
   }
   const input=document.getElementById('pw');
   if(matchMedia('(min-width:651px) and (pointer:fine)').matches) input.focus();
@@ -374,7 +377,8 @@ app.post('/login', async (req, res) => {
     return req.session.regenerate(err=>{
       if (err) return res.sendStatus(500);
       req.session.authorized = true;
-      res.redirect(req.query.dest==='clip'?'/clip':req.query.dest==='ask'?'/?dest=ask':'/');
+      const dest=req.query.dest;
+      res.redirect(dest==='clip'?'/clip':['ask','study'].includes(dest)?'/?dest='+dest:'/');
     });
   }
 
@@ -706,8 +710,10 @@ app.post('/api/db', (req, res) => {
       if(collection==='notes'){
         if(s?.sourceUrl) r.sourceUrl=s.sourceUrl;
         else delete r.sourceUrl;
-        if(s?.studyUrl) r.studyUrl=s.studyUrl;
-        else delete r.studyUrl;
+        for(const key of ['studyUrl','studyDay']){
+          if(s?.[key]) r[key]=s[key];
+          else delete r[key];
+        }
       }
       if (!s) {
         map.set(r.id, r); return; // new record from client
@@ -718,10 +724,10 @@ app.post('/api/db', (req, res) => {
       if (s.deletedAt && !r.deletedAt && ts(r) <= ts(s)) {
         return; // server deleted and client copy is same-age or older — keep deletion
       }
-      const unseenCapture=collection==='notes' && (s.type==='page'||s.studyUrl) && !r.deletedAt && (r.insightRev||0)<s.insightRev;
+      const unseenCapture=collection==='notes' && (s.type==='page'||s.type==='note') && !r.deletedAt && (r.insightRev||0)<s.insightRev;
       if(unseenCapture){
         if(!(ts(r)>ts(s))) return;
-        if(!insights.preserveAppends(s,r,s.studyUrl?current.captureReceipts:current.insightReceipts)){
+        if(!insights.preserveAppends(s,r,s.type==='note'?current.captureReceipts:current.insightReceipts)){
           const copy=insights.conflictCopy(r);
           if(!map.has(copy.id)) map.set(copy.id,copy);
           insightConflicts.push(copy.id);

@@ -72,6 +72,19 @@ async function init(){
     }else status('Open a web page and click Capture to UltraNote again.',true);
   }
   if(extension){
+    $('studySession').hidden=false;
+    $('studySession').onclick=async()=>{
+      const url=chrome.runtime.getURL('session.html');
+      try{
+        const [open]=chrome.runtime.getContexts?await chrome.runtime.getContexts({documentUrls:[url]}):[];
+        if(open?.windowId>=0){
+          await chrome.windows.update(open.windowId,{focused:true,state:'normal'});
+        }else{
+          await chrome.windows.create({url,type:'popup',width:405,height:610,focused:true});
+        }
+        window.close();
+      }catch{status('Could not open Copy session. Reload UltraNote Capture.',true);}
+    };
     const {un_host}=await chrome.storage.local.get(['un_host']);
     if(!un_host) status('Connect your UltraNote server in Settings first.',true);
   }
@@ -161,7 +174,7 @@ async function save(payload){
       }catch{}
     }
     const label=buttons.find(b=>b.dataset.place===payload.dest).querySelector('strong').textContent;
-    $('quick').hidden=$('toggle').hidden=$('openOptions').hidden=true;
+    $('quick').hidden=$('toggle').hidden=$('openOptions').hidden=$('studySession').hidden=true;
     $('close').hidden=false;
     $('close').textContent='Close';
     document.body.classList.add('saved');

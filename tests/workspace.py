@@ -431,6 +431,8 @@ def check_phone(context,url):
         assert phone.evaluate("document.querySelector('.phone-capture').scrollWidth<=innerWidth")
     def choose(dest):
         phone.click('[data-place='+dest+']')
+        if dest=='note':
+            phone.click('#saveStudy')
         phone.wait_for_selector('.phone-capture',state='detached')
     def db():
         return context.request.get(url+'/api/db').json()
@@ -460,7 +462,7 @@ def check_phone(context,url):
     assert all(r.url.startswith(url+'/') and '/api/db' not in r.url for r in requests)
     posts=[r for r in requests if r.method=='POST']
     assert len(posts)==1 and posts[0].url.endswith('/api/capture')
-    assert not any('source-notes' in r.url for r in requests)
+    assert not any('source-notes' in r.url or 'study-notes' in r.url for r in requests)
     assert len(posts[0].post_data_buffer)<500
     assert context.request.post(url+'/api/capture',data=posts[0].post_data_json).status==403
     share(address,True)
@@ -477,6 +479,30 @@ def check_phone(context,url):
     assert phone.is_disabled('[data-place=reading]')
     choose('note')
     assert any(n['content']=='A long excerpt\nSecond paragraph' and 'study' in n['tags'] for n in db()['notes'])
+    phone.goto(url+'/?dest=study#capture='+quote('Clip 2 & +#',safe=''))
+    phone.wait_for_selector('#saveStudy:enabled')
+    assert phone.input_value('textarea')=='Clip 2 & +#'
+    assert phone.is_visible('#latest')
+    if os.getenv('COPY_SHOTS'):
+        phone.locator('.phone-capture').screenshot(path='/tmp/study-picker.png')
+    phone.click('#saveStudy')
+    phone.wait_for_selector('#research-toast')
+    assert any(n['content'].startswith('A long excerpt') and n['content'].endswith('Clip 2 & +#') for n in db()['notes'])
+    share('A separate study')
+    phone.click('[data-place=note]')
+    phone.select_option('#target','@new')
+    phone.fill('#studyTitle','A title I chose')
+    phone.click('#saveStudy')
+    phone.wait_for_selector('#research-toast')
+    assert any(n['title']=='A title I chose' and n['content']=='A separate study' for n in db()['notes'])
+    share('Choose a recent note')
+    phone.click('[data-place=note]')
+    phone.wait_for_selector('#saveStudy:enabled')
+    assert 'A title I chose' in phone.locator('#target option:checked').inner_text()
+    assert phone.locator('#target optgroup option').count()>=1
+    phone.click('#back')
+    assert phone.input_value('textarea')=='Choose a recent note'
+    phone.click('[data-cancel]')
     share('Phone research $&')
     choose('research')
     assert any('Phone research $&' in n['content'] and n['title']=='📥 Inbox' for n in db()['notes'])
@@ -529,6 +555,7 @@ def check_signed_out_capture(browser,url):
     phone=context.new_page()
     phone.set_default_timeout(5500)
     assert context.request.post(url+'/api/capture',data={},headers={'X-Requested-With':'XMLHttpRequest'}).status==401
+    assert context.request.get(url+'/api/study-notes').status==401
     phone.goto(url+'/?dest=ask#capture=https%3A%2F%2Fexample.org%2Fsign-in%3Fa%3Db%2Bc%26q%3D1')
     assert phone.evaluate('''()=>getComputedStyle(document.body).backgroundColor==='rgb(8, 23, 40)' &&
       document.activeElement.id!=='pw' && document.querySelector('button[type=submit]').getBoundingClientRect().bottom<innerHeight''')
@@ -540,6 +567,16 @@ def check_signed_out_capture(browser,url):
     assert phone.input_value('textarea')=='https://example.org/sign-in?a=b+c&q=1'
     assert phone.url==url+'/'
     phone.click('[data-cancel]')
+    context.close()
+    context=browser.new_context(viewport={'width':320,'height':640})
+    phone=context.new_page()
+    phone.goto(url+'/?dest=study#capture=New%20quote%20%26%20comment')
+    phone.fill('[name=password]','temporary-fixture')
+    phone.press('[name=password]','Enter')
+    phone.wait_for_selector('#saveStudy:enabled',timeout=6000)
+    assert phone.input_value('textarea')=='New quote & comment'
+    assert phone.url==url+'/'
+    assert phone.locator('#studyPicker').evaluate('el=>el.scrollWidth<=el.clientWidth')
     context.close()
 
 
@@ -1907,7 +1944,18 @@ def check_extension(browser,url):
         assert popup.input_value('#headline')=='From Chrome'
         assert popup.input_value('#annotation')=='First quote'
         assert popup.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert popup.is_visible('#studySession')
         return popup
+    launch=open_popup()
+    launch.evaluate("""()=>{
+        chrome.runtime.getURL=name=>location.origin+'/fixture/'+name;
+        chrome.runtime.getContexts=async()=>[];
+        chrome.windows={create:async opts=>window.created=opts};
+        window.close=()=>{};
+    }""")
+    launch.click('#studySession')
+    launch.wait_for_function("window.created?.url.endsWith('/session.html')")
+    launch.close()
     popup=open_popup()
     if os.getenv('ULTRA_SHOTS'):
         popup.screenshot(path='/tmp/extpreview.png')
@@ -1982,6 +2030,104 @@ def check_extension(browser,url):
     assert task['noteId'] and task['description']=='First quote' and address in task['title']
     assert any('From Chrome — A B — '+address in n['content'] for n in data['notes'])
     assert any(t.get('description')=='My details' and t['title']=='Manual task' for t in data['tasks'])
+    # Use Chromium's own clipboard in the isolated test profile. Simulate the
+    # extension-only window and tab APIs, never the server or saved notes.
+    profile.grant_permissions(['clipboard-read','clipboard-write'])
+    panel=profile.new_page()
+    panel.set_viewport_size({'width':370,'height':540})
+    panel.on('pageerror',lambda error:print(error))
+    panel.add_init_script("""
+      window.web=false;
+      window.granted=true;
+      window.scopes=[];
+      chrome.permissions={request:async p=>{scopes.push(p.permissions);return granted}};
+      chrome.windows={getLastFocused:async()=>({id:42,focused:web})};
+      chrome.tabs={query:async()=>[{title:'Changed tab title',url:'https://example.org/test-article?one=2&three=4#methods'}]};
+    """)
+    panel.goto(url+'/fixture/session.html')
+    panel.wait_for_selector('#start:enabled')
+    available=profile.request.get(url+'/api/study-notes').json()['notes']
+    assert available and all('content' not in n and 'attachments' not in n for n in available)
+    assert panel.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    if os.getenv('COPY_SHOTS'):
+        panel.screenshot(path='/tmp/session-idle.png',full_page=True)
+    def copy(text):
+        panel.evaluate('text=>navigator.clipboard.writeText(text)',text)
+    copy('Existing clipboard ignored')
+    panel.evaluate('window.granted=false')
+    panel.click('#start')
+    assert panel.inner_text('#state')=='Off'
+    panel.evaluate('window.granted=true')
+    panel.select_option('#target','@new')
+    panel.fill('#studyTitle','Lab notebook excerpts')
+    panel.click('#start')
+    panel.wait_for_selector('body.live')
+    panel.wait_for_timeout(550)
+    assert panel.inner_text('#count')=='0 saved'
+    copy('From a desktop book')
+    panel.get_by_text('1 saved',exact=True).wait_for()
+    if os.getenv('COPY_SHOTS'):
+        panel.screenshot(path='/tmp/session-live.png',full_page=True)
+    copy('Another book excerpt')
+    panel.get_by_text('2 saved',exact=True).wait_for()
+    panel.evaluate('window.web=true')
+    copy('Web copy from methods')
+    panel.get_by_text('3 saved',exact=True).wait_for()
+    panel.evaluate('window.web=false')
+    copy('123456')
+    panel.get_by_text('Skipped a long',exact=False).wait_for()
+    panel.click('#pause')
+    copy('Copied while paused')
+    panel.click('#pause')
+    panel.wait_for_selector('body.live')
+    panel.wait_for_timeout(550)
+    assert panel.inner_text('#count')=='3 saved'
+    def lost(route):
+        assert route.fetch().ok
+        route.abort()
+    panel.route('**/api/capture',lost,times=1)
+    copy('Lost reply')
+    panel.wait_for_selector('#retry:visible')
+    assert panel.inner_text('#state')=='Paused'
+    panel.click('#retry')
+    panel.get_by_text('4 saved',exact=True).wait_for()
+    panel.click('#stop')
+    panel.select_option('#target',highlights[0]['id'])
+    copy('Choose a specific note')
+    panel.click('#once')
+    panel.wait_for_function("document.querySelector('#status').textContent.includes('Saved')")
+    assert panel.evaluate('scopes.at(-1)')==['clipboardRead']
+    # Model the extension paste event path when the async Clipboard API
+    # refuses to read from an unfocused document.
+    panel.evaluate("""()=>{
+        navigator.clipboard.readText=async()=>{throw Error('No focus')};
+        document.execCommand=action=>{
+          if(action!=='paste') return false;
+          const data=new DataTransfer();
+          data.setData('text/plain',window.testCopy);
+          document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}));
+          return true;
+        };
+        window.testCopy='Before session';
+    }""")
+    panel.click('#start')
+    panel.wait_for_selector('body.live')
+    panel.evaluate("window.testCopy='From a desktop editor'")
+    panel.get_by_text('1 saved',exact=True).wait_for()
+    assert panel.input_value('#paste')==''
+    panel.evaluate("Date.now=()=>new Date().getTime()+16*60000")
+    panel.wait_for_selector('#start:enabled')
+    assert 'Session ended' in panel.inner_text('#status')
+    panel.close()
+    notes=profile.request.get(url+'/api/db').json()['notes']
+    book=[n for n in notes if n['title']=='Lab notebook excerpts']
+    assert len(book)==1
+    assert book[0]['content']=='From a desktop book\n\n---\n\nAnother book excerpt\n\n---\n\nLost reply'
+    web=next(n for n in notes if n['id']==highlights[0]['id'])
+    assert 'Web copy from methods' in web['content'] and 'Choose a specific note' in web['content']
+    assert web['content'].endswith('From a desktop editor')
+    assert not any('Copied while paused' in n.get('content','') for n in notes)
+    print('Copy session passed')
     profile.close()
 
 

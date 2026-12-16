@@ -47,6 +47,7 @@ textarea{resize:none}
 .extension .bookmark-icon,body:not(.extension) [data-place] svg{display:none}
 small,label,.hint{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 #toggle{margin-top:10px}
+#studySession{margin:10px 0 0 auto}
 label{flex:1;min-width:0;margin-top:8px;font-weight:550}
 label input,label textarea,label select{color:var(--fg);margin-top:3px;font-size:14px;font-weight:400}
 .primary{width:100%;background:var(--fg);color:var(--card);font-weight:650;padding:11px;border:0;border-radius:12px;margin-top:14px}

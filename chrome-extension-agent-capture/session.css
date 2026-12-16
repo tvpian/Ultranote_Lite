@@ -1,0 +1,19 @@
+body{display:block}
+main{margin:auto}
+#state{padding:4px 10px;border-radius:15px;background:var(--tint);font-weight:600;font-size:12px}
+.live #state{background:var(--acc);color:var(--card)}
+.source label{margin-top:14px;border-top:1px solid var(--edge);padding-top:12px;font-size:14px;font-weight:650;color:var(--fg)}
+#target,#studyTitle{margin-top:6px}
+#latest{color:var(--acc);font-weight:500;font-size:12px;float:right}
+.row .primary{padding-inline:8px;min-height:44px}
+#start{background:var(--tint);border:1px solid var(--edge);color:var(--acc)}
+#intro{font-size:13px;overflow-wrap:anywhere}
+.caution{color:var(--warn)}
+#progress{margin-block:18px}
+#clock,#settings{margin-left:auto;font-variant-numeric:tabular-nums}
+progress{width:100%;height:6px;accent-color:var(--acc);margin:8px 0}
+#status{font-size:13px}
+#pause{background:var(--tint);color:var(--fg);border:1px solid var(--edge)}
+#stop{background:var(--warn);color:var(--card)}
+#reload,#settings{margin-top:10px}
+#paste{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;padding:0;border:0;pointer-events:none}

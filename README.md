@@ -463,11 +463,13 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 
 UltraNote recognizes ordinary section anchors, different pages of a PDF, YouTube timestamps, and arXiv abstract, HTML and PDF URLs for the same version. Different versions or unrelated URLs stay separate. Older notes with the `study` tag and the original source link on the first line can continue receiving highlights. If several match, UltraNote continues the most recently edited one and leaves the others intact.
 
-Study notes are separate from the notebook page you open through **Today** or **Reading → Notes**. For tracking reading progress, save a bookmark to **Reading list**. Plain Android clipboard text still creates an independent note because it lacks a reliable source address.
+Study notes are separate from the notebook page you open through **Today** or **Reading → Notes**. For tracking reading progress, save a bookmark to **Reading list**. Clipboard text from other apps can go to a recent Study note, a new title or today's highlights.
 
 The shortcut opens a small UltraNote window using your current browser session. The page title, address and selection travel in a URL fragment, which the picker removes on arrival. Nothing is written to your workspace until you choose a destination. Check the address before saving a private page. Chrome internal pages and some websites restrict bookmarklets or popups.
 
-**Skip the popup with UltraNote Capture 1.3.** Highlight text on a webpage, right-click and choose **Save highlight to Study note**. The extension saves the selected text with the page title and source URL to the same Study note as the bookmarklet. A green ✓ on the pinned icon confirms the save. The command uses your existing UltraNote sign-in. No token is required.
+**Skip the popup with UltraNote Capture.** Highlight text on a webpage, right-click and choose **Save highlight to Study note**. The extension saves the selected text with the page title and source URL to the same Study note as the bookmarklet. A green ✓ on the pinned icon confirms the save. The command uses your existing UltraNote sign-in. No token is required.
+
+**Copy from other apps.** In the desktop extension, open **Copy session**. Choose the suggested Study note, another recent one or **New Study note**. **Save clipboard** saves the current text once. **Start 15 min** saves new copies while the window is visible. The session can include private text. Pause before copying anything sensitive. [Read about source matching and clipboard permissions](chrome-extension-agent-capture/README.md#copy-from-other-apps).
 
 Already using the toolbar extension? Reload **UltraNote Capture** at `chrome://extensions` after updating the unpacked folder. The [extension guide](chrome-extension-agent-capture/README.md) covers setup, status badges and the optional text-only command.
 
@@ -486,11 +488,13 @@ Use [HTTP Shortcuts](https://play.google.com/store/apps/details?id=ch.rmy.androi
 | Today’s tasks | One task on today's daily page |
 | Reading list | One URL, DOI or arXiv ID in Links → To read. A short shared title is kept. Existing links keep their progress. |
 | Research inbox | One entry per nonempty line in Research → Inbox |
-| Study note | One searchable note tagged `#study` with line breaks preserved |
+| Study note | Choose the latest Study note from today, a recent note or a new title. Line breaks are preserved. |
+
+**Jump straight to the Study note picker.** Duplicate your Android Browser Shortcut and change `dest=ask` to `dest=study`. Keep the rest of your working URL intact, including the encoded clipboard variable. After copying, tap this shortcut, check the suggested destination and tap **Save highlight**. For a browser without a shortcut, open `/?dest=study` on your UltraNote server and paste the text. Clipboard text alone does not reliably identify the original webpage.
 
 The fragment after `#` keeps the clipboard value out of the initial web request. Treat the shortcut as sensitive and use HTTPS or a trusted private network. For long documents use the note editor or attachments since Android and browsers limit URL length. If the chooser asks you to sign in, it carries the shared content through sign-in. If your session expires after opening the chooser, use **Sign in**, return to the capture tab and tap **Retry save**.
 
-The shortcut opens a small standalone page, with no workspace download or external scripts. It sends the shared text and destination in one request. **Saved** confirms that the server wrote the item. Reading previews run separately when enabled. If confirmation takes longer than 12 seconds, use **Retry save** in the same tab. UltraNote remembers the last 128 capture requests to avoid repeating an accepted write. Launching a fresh shortcut creates a new request.
+The shortcut opens a small standalone page, with no workspace download or external scripts. Only the Study note picker requests recent note titles. Each save sends the shared text and destination in one request. **Saved** confirms that the server wrote the item. Reading previews run separately when enabled. If confirmation takes longer than 12 seconds, use **Retry save** in the same tab. UltraNote remembers the last 128 capture requests to avoid repeating an accepted write. Launching a fresh shortcut creates a new request.
 
 Existing `/?capture={{shared}}&dest=today` and `/?capture={{shared}}&dest=research` shortcuts still save immediately. Omitting the destination defaults to Research inbox. To show the chooser with an existing query template, set `dest=ask` instead.
 

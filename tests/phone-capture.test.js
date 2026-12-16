@@ -213,3 +213,54 @@ test('trash stays deleted and plain clipboard captures without a source stay ind
   assert.equal(f.db.notes.length,4);
   assert.ok(f.db.notes.slice(2).every(n=>!n.studyUrl&&n.content==='First line\n'+clip.url));
 });
+
+test('daily clipboard highlights append by local date and keep their identity after renaming',()=>{
+  const f=fixture({});
+  const input={dest:'study',day:'2026-12-16',text:'First highlight\nMore text'};
+  assert.equal(f.save(input).body.study,'created');
+  const old=f.db.notes[0];
+  assert.equal(old.title,'Study highlights · 2026-12-16');
+  assert.deepEqual(old.tags,['study']);
+  old.title='My highlights';
+  const second={...input,text:'Second highlight',requestId:'b'.repeat(32)};
+  assert.equal(f.save(second).body.study,'appended');
+  assert.equal(f.save(second).body.study,'appended');
+  assert.equal(f.db.notes.length,1);
+  assert.equal(f.db.notes[0].title,'My highlights');
+  assert.equal(f.db.notes[0].content,input.text+'\n\n---\n\n'+second.text);
+  assert.equal(f.save({...second,studyId:old.id}).status,409);
+  assert.equal(f.save({...input,day:'2026-12-17',requestId:'c'.repeat(32)}).body.study,'created');
+  assert.equal(f.db.notes.length,2);
+  assert.equal(f.jobs.length,0);
+});
+
+test('explicit desktop targets are limited to live Study notes and leave source grouping intact',()=>{
+  const f=fixture({notes:[{id:'other',type:'note',tags:[]},{id:'gone',type:'note',tags:['study'],deletedAt:'yesterday'}]});
+  const input={dest:'study',day:'2026-12-16',text:'From PDF reader'};
+  for(const studyId of ['other','gone','missing']) assert.equal(f.save({...input,studyId}).status,409);
+  for(const fields of [{studyId:''},{day:'2026-02-31'},{split:true},{clip}])
+    assert.equal(f.save({...input,...fields}).status,400);
+  assert.equal(f.writes,0);
+  f.save({dest:'note',clip});
+  const target=f.db.notes.at(-1);
+  f.save({...input,studyId:target.id,requestId:'b'.repeat(32)});
+  f.save({dest:'note',clip:{...clip,note:'From the web again'},requestId:'c'.repeat(32)});
+  assert.equal(f.db.notes.length,3);
+  assert.equal(f.db.notes.at(-1).studyUrl,clip.url);
+  assert.equal(f.db.notes.at(-1).content,target.content+'\n\n---\n\nFrom PDF reader\n\n---\n\nFrom the web again');
+});
+
+test('named clipboard destinations are created once and return their ID on retry',()=>{
+  const f=fixture({});
+  const input={dest:'study',day:'2026-12-16',studyTitle:'  Paper notes  ',text:'First'};
+  for(const studyTitle of ['  ','name\nnotes','n'.repeat(201)]){
+    assert.equal(f.save({...input,studyTitle}).status,400);
+  }
+  assert.equal(f.save({...input,studyId:'also-existing'}).status,400);
+  const result=f.save(input).body;
+  assert.equal(result.studyId,f.db.notes[0].id);
+  assert.equal(f.db.notes[0].title,'Paper notes');
+  assert.deepEqual(f.save(input).body,result);
+  assert.equal(f.save({...input,studyTitle:'Changed'}).status,409);
+  assert.equal(f.writes,1);
+});

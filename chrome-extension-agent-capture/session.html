@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copy session · UltraNote</title>
+<link rel="stylesheet" href="capture.css">
+<link rel="stylesheet" href="session.css">
+</head>
+<body>
+<main>
+  <header>
+    <svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M5 7h5v10a4 4 0 0 0 8 0v-6h5v6a9 9 0 0 1-18 0zm11 0 3-4h9l-3 4z"/></svg>
+    <h1>Copy session</h1>
+    <span id="state">Off</span>
+  </header>
+  <div class="source">
+    <strong>Chrome webpages</strong>
+    <small>During auto-save, each page keeps its own Study note and link.</small>
+    <label for="target">Clipboard destination <span id="latest" hidden>Latest today</span></label>
+    <select id="target"><option value="">Today’s study highlights</option></select>
+    <input id="studyTitle" aria-label="New Study note title" placeholder="New title" maxlength="200" hidden>
+  </div>
+  <div id="intro">
+    <p>Save the current text to the note above, or start 15 minutes of auto-save to <b id="host">UltraNote</b>. Auto-save uses the active Chrome tab for web sources and the selected note for other apps.</p>
+    <p class="caution">Private text can be saved too. Pause before copying passwords, codes or personal details.</p>
+  </div>
+  <section hidden id="progress">
+    <div class="row"><strong id="count">0 saved</strong><time id="clock">15:00</time></div>
+    <progress value="0" max="900" aria-label="Time elapsed"></progress>
+    <small>Keep this window visible. Pause before copying anything private.</small>
+  </section>
+  <div role="status" id="status">Connecting…</div>
+  <div id="actions" class="row">
+    <button class="primary" id="once" disabled>Save clipboard</button>
+    <button class="primary" id="start" disabled>Start 15 min</button>
+  </div>
+  <div class="row" id="controls" hidden>
+    <button class="primary" id="pause">Pause</button>
+    <button class="primary" id="stop">Stop</button>
+  </div>
+  <button class="primary" id="retry" hidden>Retry last save</button>
+  <button class="text" id="discard" hidden>Discard pending copy</button>
+  <div class="row"><button class="text" id="reload">Refresh notes</button><button class="text" id="settings">Settings</button></div>
+  <a id="signin" hidden target="_blank" rel="noopener noreferrer">Sign in to UltraNote</a>
+  <textarea id="paste" aria-label="Read a copy" tabindex="-1" spellcheck="false" autocomplete="off"></textarea>
+</main>
+<script src="study-picker.js"></script>
+<script src="session.js"></script>
+</body>
+</html>
