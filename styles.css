@@ -7773,3 +7773,21 @@ body:has(#sourceNotes[open]) { overflow:hidden; }
   .appearance-custom > summary { min-height:44px; }
   #appearance .appearance-body { padding-bottom:8px; }
 }
+
+/* A wide figure or equation should stay within its note column on phones. */
+:is(.markdown-preview,.note-preview,#sourceNotes [data-rendered]) img {
+  max-width:100%;
+  height:auto;
+}
+:is(.markdown-preview,.note-preview,#sourceNotes [data-rendered]) .katex-display {
+  max-width:100%;
+  overflow-x:auto;
+  padding-block:.2em;
+}
+@media (max-width:700px) {
+  :is(.markdown-preview,.note-preview,#sourceNotes [data-rendered]) table {
+    display:block;
+    overflow-x:auto;
+    max-width:100%;
+  }
+}

@@ -53,7 +53,7 @@
       <label for="target">Save to <span id="latest" hidden>Latest today</span></label>
       <select id="target" disabled></select>
       <input id="studyTitle" aria-label="New Study note title" maxlength="200" placeholder="New title" hidden>
-      <p class="hint">Each paste in the session saves a highlight to this note. Only text you paste here is saved.</p>
+      <p class="hint">Each paste adds text, a table, code, math or a screenshot to this note. Images use local text recognition.</p>
       <button class="primary" id="beginPastes" disabled>Start paste session</button>
       <button class="text" id="backToPage" hidden>← Back to this page</button>
     </div>
@@ -64,7 +64,7 @@
       </div>
       <label for="passage">Paste to save</label>
       <textarea rows="4" id="passage" dir="auto" spellcheck="false" autocomplete="off"></textarea>
-      <small>Copy a passage, return here and paste. Wait for the checkmark before pasting the next one.</small>
+      <small>Text or one image at a time. Wait for the checkmark before pasting again.</small>
       <button id="readOnce" class="text" hidden>Save clipboard</button>
     </div>
   </section>
@@ -96,6 +96,7 @@
   <a id="login" href="/login" target="_blank" rel="noopener" hidden>Sign in to UltraNote</a>
   <button class="text" id="retry" hidden>Retry save</button>
 </main>
+<script src="study-clipboard.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

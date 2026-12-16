@@ -29,17 +29,21 @@ Prefer the bookmarklet? Use **Paste session** or open `/clip` on your UltraNote 
 
 Open **UltraNote Capture → Copy session** in desktop Chrome. The first suggestion is the most recently updated Study note from today in your local time zone. If there isn't one, UltraNote offers **Today’s study highlights**. You can choose another recent Study note or select **New Study note** and enter a title. New notes are created on the first save.
 
-- **Save clipboard** reads the current text once and saves it to the destination shown. Use this when you've already copied something or want to choose a different note each time.
-- **Start 15 min** ignores the previous clipboard and saves new text copies automatically. Keep the window visible beside your reading. Use **Pause** before copying private text. **Resume** ignores the clipboard contents accumulated while paused. **Stop** or closing the window ends collection. An already submitted save may still finish.
+- **Save clipboard** reads the current text or image once and saves it to the destination shown. Use this when you've already copied something or want to choose a different note each time.
+- **Start 15 min** ignores the previous clipboard and saves new text and image copies automatically. Keep the window visible beside your reading. Use **Pause** before copying private material. **Resume** ignores the clipboard contents accumulated while paused. **Stop** or closing the window ends collection. An already submitted save may still finish.
 
 For example, select **New Study note**, enter *Robot learning seminar* and start the session. Copy two passages from your desktop PDF reader. Both go into that note. Copy text while a regular Chrome webpage is focused and it goes to the page’s own linked Study note instead. Return to the PDF reader to continue the seminar note.
+
+To combine websites with desktop highlights, check **Include Chrome pages in this note** before starting auto-save. Chrome copies then include the source link in your chosen note. The separate right-click command always uses the source's own Study note.
+
+Both sessions support rich text, code, tables, LaTeX and screenshots. Copy an image directly and wait for the saved count to change. The UltraNote server adds OCR text locally when Tesseract is available. [Clipboard formats and OCR setup](../README.md#study-note-clipboard-formats)
 
 ### Permissions and limits
 
 - Both actions request optional clipboard read access. Only auto-save requests the optional tabs permission to read the focused Chrome page's title and URL. Chrome may retain permission grants. The session starts off, does not start at login and runs only in the open window. There is no clipboard history on disk in the extension. Confirmed saves are normal notes on your configured UltraNote server.
-- Any copied text could contain sensitive information. Some obvious secrets, codes and oversized selections are skipped during auto-save. These checks cannot recognize every private item. Use **Save clipboard** for mixed personal and work sessions.
+- Both text and images can contain sensitive information. Images are uploaded to your server before OCR and have no secret filter. Some obvious secrets, codes and oversized selections are skipped during auto-save. These checks cannot recognize every private item. Use **Save clipboard** for mixed personal and work sessions.
 - The clipboard has no reliable source identity. Auto-save checks the focused Chrome tab when it detects a change. Fast tab switches can misattribute a copy. For an exact webpage source, use **Save highlight to Study note** from the page's context menu. Other browsers and desktop programs use the destination you selected.
-- Clipboard access in an unfocused window depends on Chrome and the operating system. Keep the window visible and check the saved count. If automatic reading is blocked, use **Save clipboard** or paste directly at `/?dest=study` on your server. Identical consecutive copies are ignored. Very fast copies can replace one another between checks. On a failed save, retry in the same window to avoid duplicating an accepted write.
+- Clipboard access in an unfocused window depends on Chrome and the operating system. Keep the window visible and check the saved count. If automatic reading is blocked, use **Save clipboard** or paste directly at `/clip` on your server. Identical consecutive copies are ignored. Very fast copies can replace one another between checks. On a failed save, retry in the same window to avoid duplicating an accepted write.
 
 ## Save the current tab
 

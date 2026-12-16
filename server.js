@@ -1266,6 +1266,25 @@ const serveBrowserFile = express.static(__dirname,{
     res.setHeader('Cache-Control',file.endsWith('.html')?'no-store':'private, no-cache');
   }
 });
+// Keep Markdown, sanitization and math available on an offline LAN.
+// Allow only the renderer assets and KaTeX fonts, never all of node_modules.
+const rendererFiles=new Set([
+  'marked/marked.min.js',
+  '@highlightjs/cdn-assets/highlight.min.js',
+  '@highlightjs/cdn-assets/styles/github-dark.min.css',
+  'marked-highlight/lib/index.umd.js',
+  'marked-gfm-heading-id/lib/index.umd.js',
+  'dompurify/dist/purify.min.js',
+  'katex/dist/katex.min.js',
+  'katex/dist/katex.min.css',
+  'marked-katex-extension/lib/index.umd.js',
+]);
+app.use('/renderer',(req,res,next)=>{
+  const name=req.path.slice(1);
+  if(!rendererFiles.has(name)&&!/^katex\/dist\/fonts\/KaTeX_[\w-]+\.(woff2?|ttf)$/.test(name)) return next();
+  res.set('Cache-Control','private, no-cache');
+  res.sendFile(path.join(__dirname,'node_modules',name));
+});
 app.use('/fonts', express.static(path.join(__dirname, 'fonts')));
 app.use((req, res, next) => {
   if (browserFiles.has(req.path) || /^\/[A-Za-z0-9_-]+\.md$/.test(req.path)) {

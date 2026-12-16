@@ -53,23 +53,34 @@ function setupPasteSession(){
     $('pickNote').hidden=true;
     $('pasteLive').hidden=false;
     $('readOnce').hidden=!navigator.clipboard?.readText;
-    field.placeholder='Paste a highlight here · '+(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl+V');
+    field.placeholder='Paste text or an image · '+(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl+V');
     status('');
     field.focus();
   }
 
-  function append(value){
+  async function append(read){
     if(!target||busy||pending||reading) return;
-    const text=value.trim();
-    if(!text) return status('Copy a text passage first.',true);
-    if(text.length>100000) return status('Paste up to 100,000 characters at a time.',true);
-    field.value=text;
+    reading=true;
+    $('close').disabled=$('changeNote').disabled=$('readOnce').disabled=true;
+    let copy;
+    try{copy=await read();}
+    catch(error){
+      status(error.name==='NotAllowedError'?'Clipboard unavailable. Paste into the box instead.':error.message,true);
+      return;
+    }finally{
+      reading=false;
+      $('close').disabled=$('changeNote').disabled=$('readOnce').disabled=false;
+      field.focus();
+    }
+    const {text,image}=copy;
+    if(!text&&!image) return status('Copy text or a PNG, JPEG or WebP image first.',true);
+    field.value=image?'Study image':text;
     if(target.page){
       const payload=request('note');
       payload.clip.note=text;
-      save(payload);
+      save({...payload,image});
     }else{
-      save({...captureRequest('study'),...target,text});
+      save({...captureRequest('study'),...target,text,image});
     }
   }
 
@@ -81,7 +92,7 @@ function setupPasteSession(){
     }
     field.value='';
     count++;
-    status('✓ '+count+(count===1?' highlight saved':' highlights saved'));
+    status('✓ '+count+(count===1?' highlight saved':' highlights saved')+StudyClipboard.result(result.ocr));
   }
 
   $('pasteSession').hidden=direct;
@@ -101,22 +112,9 @@ function setupPasteSession(){
   field.onbeforeinput=e=>e.preventDefault();
   field.onpaste=e=>{
     e.preventDefault();
-    append(e.clipboardData.getData('text/plain'));
+    append(()=>StudyClipboard.fromPaste(e.clipboardData));
   };
-  $('readOnce').onclick=async()=>{
-    if(!target||busy||pending||reading) return;
-    reading=true;
-    $('close').disabled=$('changeNote').disabled=$('readOnce').disabled=true;
-    let text;
-    try{text=await navigator.clipboard.readText();}
-    catch{status('Clipboard unavailable. Paste into the box instead.',true);}
-    finally{
-      reading=false;
-      $('close').disabled=$('changeNote').disabled=$('readOnce').disabled=false;
-      field.focus();
-    }
-    if(text!==undefined) append(text);
-  };
+  $('readOnce').onclick=()=>append(StudyClipboard.read);
   if(direct) $('close').onclick=()=>{
     if(pending){
       pending=null;

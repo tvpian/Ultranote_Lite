@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UltraNote Capture",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Save pages, selected text and YouTube moments to your self-hosted UltraNote workspace.",
   "icons": {"32":"ultranote-32.png", "128":"ultranote-192.png"},
   "action": {

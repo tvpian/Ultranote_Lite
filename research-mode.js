@@ -979,6 +979,18 @@ Things outside UltraNote that compound. Adopt one at a time.
       const clamp=(x,min,max)=>Math.round(Math.max(min,Math.min(x,max)));
       let left=screenX+(outerWidth-width)/2,top=screenY+(outerHeight-height)/2;
       if(selection?.rangeCount&&!selection.isCollapsed){
+        const template=document.createElement('template');
+        template.content.append(selection.getRangeAt(0).cloneContents());
+        // Keep the fragment limited to selected formatting. No form fields,
+        // scripts, external image references or arbitrary page metadata.
+        const fragment=template.content;
+        fragment.querySelectorAll('script,style,img,svg,iframe,input,textarea,[hidden]').forEach(el=>el.remove());
+        for(const el of fragment.querySelectorAll('*')){
+          for(const name of el.getAttributeNames()){
+            if(!['href','start','encoding','data-latex','display'].includes(name)) el.removeAttribute(name);
+          }
+        }
+        if(template.innerHTML.length<=200000) clip.html=template.innerHTML;
         const rects=Array.from(selection.getRangeAt(0).getClientRects()).filter(r=>
           r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth);
         const r=selection.direction==='backward'?rects[0]:rects.at(-1);

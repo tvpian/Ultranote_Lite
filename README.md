@@ -95,7 +95,7 @@ The optional local MCP server exposes read-only search and fetch tools.
 - **Mobile-first PWA** — install to home screen, bottom nav bar, side-drawer tools, browser back-button works in-app, share-target capture from any other Android app via [HTTP Shortcuts](#mobile--phone-capture).
 - **Self-hosted storage** — records live in `data.json` and files in `attachments/`.
 - **🤖 Coding-agent knowledge base** — let an AI agent (Copilot / Claude / Cursor) read and write a project's tasks, decisions, and docs over the REST API, so UltraNote becomes the single source of truth for agent-assisted projects. [See the workflow ↓](#-coding-agent-projects--a-shared-knowledge-base)
-- **Single Node.js binary, no build step**. Backend is one `server.js`; frontend is hand-rolled vanilla JS with CDN libs.
+- **No build step.** The Node.js server serves the app, Markdown renderer and math fonts locally.
 - **Offline text drafts** on localhost or HTTPS, **auto-sync** across tabs, and **password login** with rate-limit + lockout.
 
 ---
@@ -442,7 +442,7 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 
 ### Save from Chrome
 
-**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **📥 Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. If your bookmarklet already opens the UltraNote `/clip` window, it picks up server updates automatically. There is no extension or token to configure.
+**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **📥 Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. Existing `/clip` bookmarks receive Paste session updates automatically. Drag the bookmarklet again once to include formatting when saving highlighted webpage text directly. There is no extension or token to configure.
 
 <p align="center">
   <img src="docs/screenshots/chrome-capture.png" width="380" alt="Chrome capture example with a selected quote, an optional YouTube timestamp and four destinations">
@@ -479,9 +479,26 @@ The shortcut opens a small UltraNote window using your current browser session. 
 
 Ordinary paste works on a local HTTP server. **Save clipboard** is available when the browser supports direct clipboard access. The bookmarklet never watches for copies in the background.
 
-**Save on copy with the extension.** In the desktop extension, open **Copy session**. Choose the suggested Study note, another recent one or **New Study note**. **Save clipboard** saves the current text once. **Start 15 min** saves new copies while the window is visible. The session can include private text. Pause before copying anything sensitive. [Read about source matching and clipboard permissions](chrome-extension-agent-capture/README.md#copy-from-other-apps).
+**Save on copy with the extension.** In the desktop extension, open **Copy session**. Choose the suggested Study note, another recent one or **New Study note**. **Save clipboard** saves the current text or image once. **Start 15 min** saves new copies while the window is visible. Check **Include Chrome pages in this note** before starting to mix webpage and desktop highlights in one note with web source links. Leave it off for the original one-note-per-webpage behavior. Auto-save can include private text and images. Pause before copying anything sensitive. [Read about source matching and clipboard permissions](chrome-extension-agent-capture/README.md#copy-from-other-apps).
 
 Already using the toolbar extension? Reload **UltraNote Capture** at `chrome://extensions` after updating the unpacked folder. The [extension guide](chrome-extension-agent-capture/README.md) covers setup, status badges and the optional text-only command.
+
+### Study note clipboard formats
+
+Both **Paste session** in the bookmarklet and **Copy session** in the extension append to the note you choose. When switching tools, pick that existing title from the recent list. Start a new note only once. Use **Vault → `#study`** to read or edit it.
+
+| Copy | What appears in the note |
+|---|---|
+| Text from a PDF or app | Line breaks and plain text, including Markdown. The formatted limit is 100,000 characters per save. |
+| Rich text from the web or a document | Headings, emphasis, lists, quotes and HTTP(S) links become editable Markdown when the app offers HTML. |
+| Spreadsheet or web table | A Markdown table with the first row as headers. Plain tab-separated rows also work. Merged cells and styling may simplify. |
+| Code | Preformatted blocks and recognizable snippets get code fences. Copy fenced Markdown to specify an exact language. |
+| Equations | KaTeX renders `$x^2$`, `$$x^2$$`, `\(x^2\)`, `\[x^2\]` and supported LaTeX annotations. If a PDF only exposes garbled characters, copy a screenshot for visual fidelity. |
+| Screenshot, chart or figure | Copy the actual image. One PNG, JPEG or WebP up to 10 MiB and 24 megapixels per save. The server stores a normalized PNG in `attachments/` and inserts an inline link. Remote image references in HTML are skipped. |
+
+**Local text recognition.** The server runs Tesseract locally on Study images and appends searchable text below the image. It never sends images to a cloud OCR service. Check OCR against the figure, especially numbers and math. If the tool or language pack is unavailable, recognition times out, or no text is detected, the figure still saves. The OCR step has a five-second timeout. Wait for the checkmark before copying another item.
+
+On Debian or Ubuntu, install `tesseract-ocr` and `tesseract-ocr-eng` with the system package manager. Run `tesseract --list-langs` as the service user to verify `eng`. Other languages can be selected with `STUDY_OCR_LANG`, for example `eng+deu` with both packs installed. Use `off` to disable recognition. Restart UltraNote after changing the environment. Refresh dependencies with `npm ci` when installing this update, then restart the server and reload the unpacked extension.
 
 ### Android clipboard and Share menu
 
@@ -636,7 +653,7 @@ Now you have versioned history of every change to your notes, separate from the 
 
 - **Backend**: Node.js + Express 5, `express-session` + `session-file-store`
 - **Frontend**: vanilla HTML/CSS/JS — no React, no build step, no bundler
-- **Rendering libs (CDN)**: marked, highlight.js, KaTeX
+- **Local rendering libraries** include marked, DOMPurify, highlight.js and KaTeX
 - **Persistence**: a single `data.json` file (atomic write on save)
 - **Sync**: client polls `/api/db` and reconciles into in-memory state; service worker caches static assets
 

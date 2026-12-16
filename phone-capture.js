@@ -61,12 +61,12 @@ function findStudy(notes,url){
 
 const isStudy=n=>n.type==='note'&&!n.deletedAt&&Array.isArray(n.tags)&&n.tags.includes('study');
 
-function saveCapture(input,read,write,readingJobs){
+function saveCapture(input,read,write,readingJobs,image){
   const {requestId,dest,day,split=false,studyId,studyTitle}=input||{};
   const clip=webClip(input?.clip);
   if(input?.clip!==undefined && (!clip || split)) return invalid('Check the page address, title and selection.');
   const text=clip?clip.item.href:typeof input?.text==='string'?input.text.trim():'';
-  if(!text || text.length>100000 || typeof requestId!=='string' || !/^[a-f0-9]{32}$/.test(requestId)
+  if((!text&&!image) || text.length>100000 || typeof requestId!=='string' || !/^[a-f0-9]{32}$/.test(requestId)
       || !['today','reading','note','research','study'].includes(dest) || typeof split!=='boolean')
     return invalid('Check the shared content. Share up to 100,000 characters at once.');
   if(dest==='study' && (clip||split||(studyId!==undefined && (typeof studyId!=='string'||!studyId))))
@@ -84,13 +84,19 @@ function saveCapture(input,read,write,readingJobs){
   // or process restart must not append a second task or batch of inbox lines.
   const identity=[dest,day,split,clip?[text,clip.title,clip.note]:text];
   if(dest==='study') identity.push(studyId,studyTitle);
+  if(image) identity.push(image.digest);
   const signature=createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   const receipts=db.captureReceipts||[];
   const prior=receipts.find(r=>r.requestId===requestId);
-  const answer=r=>({body:{ok:true,...(r.study && {study:r.study}),...(r.studyId && {studyId:r.studyId})}});
+  const answer=r=>({body:{ok:true,...(r.ocr && {ocr:r.ocr}),...(r.study && {study:r.study}),...(r.studyId && {studyId:r.studyId})}});
   if(prior) return prior.signature===signature ? answer(prior) : invalid('This request has already been used.',409);
   const receipt={requestId,signature};
 
+  const entryText=image?[clip?clip.note:text,image.markdown].filter(Boolean).join('\n\n'):text;
+  if(image){
+    receipt.ocr=image.ocr;
+    if(clip) clip.note=entryText;
+  }
   const stamp=()=>({id:randomUUID(),createdAt:now,updatedAt:now});
   function log(type,row,detail,action='create'){
     (db.activity??=[]).push({id:randomUUID(),ts:now,type:type+':'+action,entityType:type,entityId:row.id,detail});
@@ -133,12 +139,12 @@ function saveCapture(input,read,write,readingJobs){
     // browser tab or the last link saved. A chosen note must still exist.
     const target=!studyTitle&&db.notes?.find(n=>isStudy(n)&&(studyId?n.id===studyId:n.studyDay===day));
     if(target){
-      addHighlight(target,text);
+      addHighlight(target,entryText);
       receipt.studyId=target.id;
     }
     else if(studyId) return invalid('Study note unavailable. Refresh and choose another note.',409);
     else{
-      const created=note(studyTitle?.trim()||'Study highlights · '+day,text,
+      const created=note(studyTitle?.trim()||'Study highlights · '+day,entryText,
         studyTitle?{tags:['study']}:{tags:['study'],studyDay:day});
       receipt.studyId=created.id;
       receipt.study='created';
@@ -181,6 +187,7 @@ function saveCapture(input,read,write,readingJobs){
   }
   if(db.activity?.length>2000) db.activity=db.activity.slice(-2000);
   db.captureReceipts=[...receipts.slice(-127),receipt];
+  image?.store();
   if(!write(db)) return invalid('Save failed. Please retry.',500);
   if(link) readingJobs.auto(link);
   return answer(receipt);
@@ -200,6 +207,7 @@ function install(app,read,write,readingJobs){
     const asset=name=>file('chrome-extension-agent-capture/'+name);
     popup??=asset('popup.html')
       .replace('<link rel="stylesheet" href="capture.css">',()=>'<script>'+file('theme-cache.js')+'</script><style>'+asset('capture.css')+'</style>')
+      .replace('<script src="study-clipboard.js"></script>',()=>'<script>'+asset('study-clipboard.js')+'</script>')
       .replace('<script src="popup.js"></script>',()=>'<script>'+asset('study-picker.js')+'\n'+file('paste-session.js')+'\n'+asset('popup.js')+'</script>');
     res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}).send(popup);
   });
@@ -213,8 +221,10 @@ function install(app,read,write,readingJobs){
       .map(({id,title,updatedAt,createdAt,studyDay})=>({id,title,updatedAt:updatedAt||createdAt,studyDay}));
     res.set('Cache-Control','no-store').json({notes});
   });
-  app.post('/api/capture',(req,res)=>{
-    const {status=200,body}=saveCapture(req.body,read,write,readingJobs);
+  app.post('/api/capture',async(req,res)=>{
+    const commit=image=>saveCapture(req.body,read,write,readingJobs,image);
+    const {status=200,body}=req.body?.image===undefined?commit():
+      await require('./study-image').captureImage(req.body,commit,path.join(__dirname,'attachments'));
     res.set('Cache-Control','no-store').status(status).json(body);
   });
 }

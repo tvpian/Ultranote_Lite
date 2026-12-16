@@ -17,3 +17,7 @@ progress{width:100%;height:6px;accent-color:var(--acc);margin:8px 0}
 #stop{background:var(--warn);color:var(--card)}
 #reload,#settings{margin-top:10px}
 #paste{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;padding:0;border:0;pointer-events:none}
+.source label:first-child{margin:0;border:0;padding:0}
+.source .pin{display:flex;gap:7px;align-items:center;font-size:13px}
+#pin{width:auto;accent-color:var(--acc);margin:0}
+#routing{margin-top:6px}

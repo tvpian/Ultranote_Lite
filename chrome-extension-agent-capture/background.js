@@ -10,6 +10,8 @@
 // needs the granted host permission — see options.js for how that
 // permission is requested per-host at save time.
 
+importScripts('study-clipboard.js');
+
 const MENU_ID = 'send-selection-to-ultranote';
 const STUDY_ID = 'save-highlight-to-study-note';
 
@@ -77,14 +79,25 @@ async function captureToUltraNote(payload, config) {
 
 // Use the page where the selection was made, even if the user has since
 // switched tabs or selected text inside a hyperlink.
-function studyHighlight(info, tab) {
+async function studyHighlight(info, tab) {
   let source;
   try { source = new URL(info.pageUrl || tab?.url); } catch {}
   if (!source || !['http:', 'https:'].includes(source.protocol) || source.username || source.password) {
     return {ok:false, error:'Select text on a web page with a shareable address.'};
   }
-  const note = info.selectionText.trim();
+  let note = info.selectionText.trim();
   if (note.length > 100000) return {ok:false, error:'Select up to 100,000 characters.'};
+  // Only trust a rich selection when both the source and text still match
+  // the click. Restricted viewers can always use the menu's original text.
+  try{
+    const [frame]=await chrome.scripting.executeScript({
+      target:{tabId:tab.id,frameIds:[info.frameId||0]},func:studyClipboard,args:[true]
+    });
+    const page=frame?.result;
+    if(page?.url===source.href&&page?.selection?.trim()===note&&page.markdown?.length<=100000){
+      note=page.markdown;
+    }else note=StudyClipboard.plain(note);
+  }catch{ /* The active tab may already have changed. */ }
   const title = (tab?.title || '').replace(/\s+/g, ' ').trim().slice(0,500) || source.hostname;
   return captureToUltraNote({
     kind:'web-clip', dest:'note', requestId:crypto.randomUUID().replaceAll('-',''),

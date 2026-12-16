@@ -44,9 +44,9 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- highlight.js theme (GitHub Dark) for fenced code-block syntax colors -->
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css" />
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="/renderer/@highlightjs/cdn-assets/styles/github-dark.min.css" />
   <!-- KaTeX styles for $math$ and $$block$$ rendering -->
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="/renderer/katex/dist/katex.min.css" />
 </head>
 <body>
   <div id="startup">
@@ -268,15 +268,15 @@
   </div>
 
     <!-- Include marked.js for enhanced markdown rendering -->
-    <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
+    <script src="/renderer/marked/marked.min.js"></script>
     <!-- Markdown enrichers: syntax highlighting, heading anchors, HTML sanitization -->
-    <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked-highlight@2.1.1/lib/index.umd.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked-gfm-heading-id@3.1.2/lib/index.umd.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
+    <script src="/renderer/@highlightjs/cdn-assets/highlight.min.js"></script>
+    <script src="/renderer/marked-highlight/lib/index.umd.js"></script>
+    <script src="/renderer/marked-gfm-heading-id/lib/index.umd.js"></script>
+    <script src="/renderer/dompurify/dist/purify.min.js"></script>
     <!-- KaTeX renderer + marked extension (Mermaid is lazy-loaded on first use) -->
-    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension@5.1.1/lib/index.umd.min.js"></script>
+    <script src="/renderer/katex/dist/katex.min.js"></script>
+    <script src="/renderer/marked-katex-extension/lib/index.umd.js"></script>
     <!-- Auto-sync system for real-time cross-session updates -->
     <script src="autosync.js"></script>
     <!-- Externalized JavaScript logic -->

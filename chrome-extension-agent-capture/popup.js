@@ -16,8 +16,7 @@ async function activePage(){
   try{
     const [frame]=await chrome.scripting.executeScript({
       target:{tabId:tab.id},
-      func:()=>({url:location.href,title:document.title,selection:String(window.getSelection()),
-        seconds:Math.floor(document.querySelector('video')?.currentTime||0)})
+      func:studyClipboard,args:[true]
     });
     return frame.result||page;
   }catch{
@@ -46,6 +45,14 @@ function displayPage(page){
   $('annotation').value=String(page.selection||'').trim();
   $('domain').textContent=url.host.replace(/^www\./,'');
   $('domain').title=url.href;
+  const selected=$('annotation').value;
+  if(selected){
+    try{
+      if(extension&&page.markdown) $('annotation').dataset.markdown=page.markdown;
+      else if(typeof page.html==='string') $('annotation').dataset.markdown=StudyClipboard.rich(page.html,selected,url.href);
+    }catch{} // Leave a large selection editable as plain text.
+  }
+  $('annotation').oninput=()=>delete $('annotation').dataset.markdown;
   seconds=Number(page.seconds);
   if(youtube && Number.isSafeInteger(seconds) && seconds>0 && seconds<86400 &&
      (url.searchParams.has('v') || url.hostname==='youtu.be' || /^\/(shorts|live|embed)\//.test(url.pathname))){
@@ -108,6 +115,12 @@ function request(dest){
     url.searchParams.set('t',seconds+'s');
   }
   const clip={url:url.href,title:$('headline').value.trim(),note:$('annotation').value.trim()};
+  if(dest==='note'){
+    try{
+      const md=$('annotation').dataset.markdown||StudyClipboard.plain(clip.note);
+      if(md.length<=100000) clip.note=md;
+    }catch{} // Keep plain text when an unusually large table cannot fit.
+  }
   return {...captureRequest(dest),clip};
 }
 
@@ -137,7 +150,7 @@ async function save(payload){
   pending=null;
   $('retry').hidden=$('login').hidden=true;
   lock(true);
-  status('Saving…');
+  status(payload.image?'Saving image and checking for text…':'Saving…');
   try{
     const result=await submit(payload);
     if(!result?.ok){

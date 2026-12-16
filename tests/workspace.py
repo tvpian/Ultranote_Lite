@@ -1724,6 +1724,30 @@ def check_reading_titles(page,go,save):
     print('Reading titles passed')
 
 
+def copy_figure(panel,label):
+    panel.evaluate("""async label=>{
+      const c=document.createElement('canvas');
+      c.width=720;c.height=110;
+      const g=c.getContext('2d');
+      g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+      g.font='bold 50px sans-serif';g.fillStyle='black';g.fillText(label,30,75);
+      const blob=await new Promise(resolve=>c.toBlob(resolve));
+      await (window.sampleClipboard||navigator.clipboard).write([new ClipboardItem({'image/png':blob})]);
+    }""",label)
+
+
+def copy_rich(panel):
+    panel.evaluate("""async ()=>{
+      const html='<h2>Results</h2><p><strong>Baseline</strong> <em>loss</em> <a href="https://example.org/data">Data</a></p>'+
+        '<ul><li>Train</li><li>Validate</li></ul><table><tr><th>Model</th><th>Score</th></tr>'+
+        '<tr><td>Ultra</td><td>85</td></tr></table>';
+      await (window.sampleClipboard||navigator.clipboard).write([new ClipboardItem({
+        'text/html':new Blob([html],{type:'text/html'}),
+        'text/plain':new Blob(['Results Baseline loss Data Train Validate Model Score Ultra 85'],{type:'text/plain'})
+      })]);
+    }""")
+
+
 def check_browser_capture(page,go,url):
     from urllib.parse import quote
     go('research')
@@ -1842,6 +1866,7 @@ Second line https://example.org/path</pre>"""))
     page.context.grant_permissions(['clipboard-read','clipboard-write'])
     child.evaluate("""()=>{
       const clipboard=navigator.clipboard;
+      window.sampleClipboard=clipboard;
       window.writeSample=text=>clipboard.writeText(text);
       Object.defineProperty(navigator,'clipboard',{value:undefined});
     }""")
@@ -1880,6 +1905,54 @@ Second line https://example.org/path</pre>"""))
     book=[n for n in db()['notes'] if n['title']=='Diffusion Policy · Reading notes']
     assert len(book)==1 and not book[0].get('studyUrl')
     assert book[0]['content']=='First passage\nAnother line\n\n---\n\nSecond passage\n\n---\n\nThird passage'
+    copy_rich(child)
+    child.keyboard.press('Control+v')
+    child.get_by_text('4 highlights saved',exact=False).wait_for()
+    paste('def predict(x):\n    return x * 2')
+    child.get_by_text('5 highlights saved',exact=False).wait_for()
+    paste(r'\[\frac{1}{2}x^2\]')
+    child.get_by_text('6 highlights saved',exact=False).wait_for()
+    child.route('**/api/capture',lose_reply,times=1)
+    copy_figure(child,'ROBOT LEARNING')
+    child.keyboard.press('Control+v')
+    child.wait_for_selector('#retry:visible',timeout=12000)
+    child.click('#retry')
+    child.get_by_text('7 highlights saved',exact=False).wait_for(timeout=12000)
+    body=next(n for n in db()['notes'] if n['id']==book[0]['id'])['content']
+    assert body.count('![Study image]')==1 and 'base64' not in body
+    if os.getenv('EXPECT_OCR'):
+        assert 'ROBOT LEARNING' in body,body
+    rendered=page.evaluate("""md=>{
+      const t=document.createElement('template');
+      t.innerHTML=markdownToHtml(md);
+      const root=t.content;
+      return [root.querySelector('h2')?.textContent,root.querySelector('strong')?.textContent,
+        root.querySelector('em')?.textContent,root.querySelector('a')?.href,
+        root.querySelectorAll('li').length,root.querySelector('tbody td')?.textContent,
+        !!root.querySelector('pre .language-python'),!!root.querySelector('.katex-display'),
+        root.querySelector('img')?.getAttribute('src')];
+    }""",body)
+    assert rendered[:-1]==['Results','Baseline','loss','https://example.org/data',2,'Ultra',True,True],(rendered,body)
+    assert rendered[-1].startswith('/api/attachments/')
+    attachment=page.context.request.get(url+rendered[-1])
+    assert attachment.ok and attachment.headers['content-type']=='image/png'
+    assert not page.context.request.get(url+'/renderer/marked/package.json').ok
+    assert child.evaluate(r"""()=>{
+      const bad='<p><a href="javascript:bad()">Test</a><img src="https://bad.invalid/test" onerror="bad()"><script>oops</script></p>';
+      return StudyClipboard.rich(bad,'Test')==='Test' &&
+        StudyClipboard.plain('A\tB\n1\t2')==='| A | B |\n| --- | --- |\n| 1 | 2 |' &&
+        StudyClipboard.rich('<math><annotation encoding="application/x-tex">x^2</annotation></math>','x2')==='$x^2$';
+    }""")
+    assert child.evaluate(r"""()=>{
+      const p=document.createElement('p');
+      p.innerHTML='<strong>Source</strong> <a href="/experiment">Experiment</a>';
+      document.body.append(p);
+      getSelection().selectAllChildren(p);
+      const page=studyClipboard(true);
+      p.remove();
+      return page.markdown==='**Source** [Experiment]('+location.origin+'/experiment)' &&
+        StudyClipboard.plain('x = \\frac{a}{b}')==='$$\nx = \\frac{a}{b}\n$$';
+    }""")
     child.click('#changeNote')
     assert child.input_value('#target')==book[0]['id']
     child.select_option('#target','@page')
@@ -1966,7 +2039,8 @@ def check_extension(browser,url):
       chrome.scripting={executeScript:async()=>[{result:{
         title:'From Chrome',url:'https://example.org/test-article?one=2&three=4',selection:'First quote'
       }}]};
-    """+(ext/'background.js').read_text())
+    """+"(function(){"+(ext/'background.js').read_text().replace("importScripts('study-clipboard.js');",
+        (ext/'study-clipboard.js').read_text())+"\n})();")
     settings=profile.new_page()
     settings.goto(url+'/fixture/options.html')
     settings.evaluate('()=>install()')
@@ -2171,9 +2245,38 @@ def check_extension(browser,url):
     panel.click('#once')
     panel.wait_for_function("document.querySelector('#status').textContent.includes('Saved')")
     assert panel.evaluate('scopes.at(-1)')==['clipboardRead']
+    # The extension continues the exact note created by the bookmarklet,
+    # including Chrome sources when the user opts in.
+    bookmark=next(n for n in available if n['title']=='Diffusion Policy · Reading notes')
+    panel.select_option('#target',bookmark['id'])
+    panel.check('#pin')
+    panel.click('#start')
+    panel.wait_for_selector('body.live')
+    panel.evaluate('window.web=true')
+    copy_rich(panel)
+    panel.get_by_text('1 saved',exact=True).wait_for()
+    panel.evaluate('window.web=false')
+    copy_figure(panel,'POLICY NETWORK')
+    panel.get_by_text('2 saved',exact=True).wait_for(timeout=12000)
+    copy('const steps = 42;')
+    panel.get_by_text('3 saved',exact=True).wait_for()
+    copy('$$x^2$$')
+    panel.get_by_text('4 saved',exact=True).wait_for()
+    panel.click('#stop')
+    books=[n for n in profile.request.get(url+'/api/db').json()['notes'] if n['title']==bookmark['title']]
+    assert len(books)==1 and books[0]['id']==bookmark['id']
+    content=books[0]['content']
+    assert content.count('![Study image]')==2 and content.count('**Baseline**')==2
+    assert content.count('| Ultra | 85 |')==2 and address in content and '```javascript' in content
+    assert content.endswith('$$\nx^2\n$$')
+    if os.getenv('EXPECT_OCR'):
+        assert 'POLICY NETWORK' in content,content
+    panel.uncheck('#pin')
+    panel.select_option('#target',highlights[0]['id'])
     # Model the extension paste event path when the async Clipboard API
     # refuses to read from an unfocused document.
     panel.evaluate("""()=>{
+        navigator.clipboard.read=async()=>{throw new DOMException('No focus','NotAllowedError')};
         navigator.clipboard.readText=async()=>{throw Error('No focus')};
         document.execCommand=action=>{
           if(action!=='paste') return false;

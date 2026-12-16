@@ -3048,7 +3048,7 @@ function _renderNotePreviewHtml(note){
     const raw = marked.parse(note, { breaks: true, gfm: true });
     return (typeof DOMPurify !== 'undefined')
       ? DOMPurify.sanitize(raw, { USE_PROFILES: { html: true }, ADD_ATTR: ['target','rel'] })
-      : raw;
+      : htmlesc(note);
   } catch(e){
     console.warn('note preview render failed, falling back to escaped text:', e);
     return htmlesc(note);
@@ -3176,14 +3176,14 @@ function markdownToHtml(md){
   const { out: wikiStripped, tokens } = _extractWikiLinks(mathStripped);
   const { out: stripped, tokens: hlTokens } = _extractHighlights(wikiStripped);
   // Use marked.js if available for full markdown support
-  if(typeof marked !== 'undefined'){
+  if(typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined'){
     try {
-      // One-time wiring of optional enrichers (CDN-loaded; skipped if absent):
+      // One-time wiring of optional local enrichers:
       //  • marked-highlight + highlight.js → syntax colors in fenced code
       //  • marked-gfm-heading-id           → id="..." on headings (deep links + TOC)
       //  • DOMPurify (applied below)       → strips <script>, event handlers, etc.
-      // Each enricher is registered independently and only when its CDN
-      // global is actually present. If a CDN script was slow / blocked on the
+      // Each enricher is registered independently and only when its
+      // global is actually present. If a script was slow / blocked on the
       // first preview call, the next call will retry just the missing pieces
       // instead of one-shot disabling everything.
       marked._extFlags = marked._extFlags || {};
@@ -3223,7 +3223,7 @@ function markdownToHtml(md){
           _ef.mermaid = true;
         } catch(e){ console.warn('mermaid block extension setup failed:', e); _ef.mermaid = true; }
       }
-      // One-shot diagnostic: surface missing CDN globals so we know why a
+      // One-shot diagnostic: surface missing renderer globals so we know why a
       // feature isn't rendering, instead of silently degrading.
       if(!marked._missingWarned){
         marked._missingWarned = true;
@@ -3231,7 +3231,7 @@ function markdownToHtml(md){
         if(typeof markedKatex === 'undefined' || typeof katex === 'undefined') missing.push('katex');
         if(typeof DOMPurify === 'undefined') missing.push('DOMPurify');
         if(typeof hljs === 'undefined') missing.push('highlight.js');
-        if(missing.length) console.warn('Markdown enrichers not loaded:', missing.join(', '), '— check network tab for CDN failures.');
+        if(missing.length) console.warn('Markdown enrichers not loaded:', missing.join(', '), '— check the renderer assets and npm install.');
       }
       // Configure marked for safe rendering
       marked.setOptions({
@@ -3246,9 +3246,7 @@ function markdownToHtml(md){
       // id/class so heading anchors and hljs color classes survive. data-mermaid-src
       // is preserved so the lazy renderer can recover the original source even
       // after mermaid has replaced the div with rendered SVG.
-      const safe = (typeof DOMPurify !== 'undefined')
-        ? DOMPurify.sanitize(raw, { USE_PROFILES: { html: true }, ADD_ATTR: ['target','rel','data-mermaid-src','data-note','data-hl-idx'] })
-        : raw;
+      const safe = DOMPurify.sanitize(raw, { USE_PROFILES: { html: true }, ADD_ATTR: ['target','rel','data-mermaid-src','data-note','data-hl-idx'] });
       return _renderBlockMath(_injectWikiLinks(_injectHighlights(safe, hlTokens), tokens), mathBlocks);
     } catch(error) {
       console.warn('marked.js failed, falling back to basic renderer:', error);
