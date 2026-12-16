@@ -46,6 +46,27 @@
         <strong>Study note</strong><small>One note per source</small>
       </button>
     </div>
+    <button id="pasteSession" class="text" hidden>Paste session <span>PDFs and other apps →</span></button>
+  </section>
+  <section id="pastes" hidden>
+    <div id="pickNote">
+      <label for="target">Save to <span id="latest" hidden>Latest today</span></label>
+      <select id="target" disabled></select>
+      <input id="studyTitle" aria-label="New Study note title" maxlength="200" placeholder="New title" hidden>
+      <p class="hint">Each paste in the session saves a highlight to this note. Only text you paste here is saved.</p>
+      <button class="primary" id="beginPastes" disabled>Start paste session</button>
+      <button class="text" id="backToPage" hidden>← Back to this page</button>
+    </div>
+    <div id="pasteLive" hidden>
+      <div class="source">
+        <div class="row"><small>Saving to</small><button class="text" id="changeNote">Change note</button></div>
+        <strong id="destination"></strong>
+      </div>
+      <label for="passage">Paste to save</label>
+      <textarea rows="4" id="passage" dir="auto" spellcheck="false" autocomplete="off"></textarea>
+      <small>Copy a passage, return here and paste. Wait for the checkmark before pasting the next one.</small>
+      <button id="readOnce" class="text" hidden>Save clipboard</button>
+    </div>
   </section>
   <form id="manual" hidden>
     <div class="row">

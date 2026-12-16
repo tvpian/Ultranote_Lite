@@ -1835,6 +1835,62 @@ Second line https://example.org/path</pre>"""))
     assert response.ok and response.json()['rebasedPages']==[original['id']]
     merged=next(n for n in db()['notes'] if n['id']==original['id'])
     assert 'My edit' in merged['content'] and merged['content'].count('New observation')==1
+
+    # Use ordinary paste events from Chromium's clipboard. The bookmarklet
+    # works on private HTTP origins even without the async Clipboard API.
+    child=open_clip()
+    page.context.grant_permissions(['clipboard-read','clipboard-write'])
+    child.evaluate("""()=>{
+      const clipboard=navigator.clipboard;
+      window.writeSample=text=>clipboard.writeText(text);
+      Object.defineProperty(navigator,'clipboard',{value:undefined});
+    }""")
+    def paste(text):
+        child.evaluate('text=>writeSample(text)',text)
+        child.keyboard.press('Control+v')
+    if os.getenv('PASTE_SHOTS'):
+        child.screenshot(path='/tmp/paste-home.png')
+    child.click('#pasteSession')
+    child.wait_for_selector('#target:enabled')
+    child.select_option('#target','@new')
+    child.click('#beginPastes')
+    assert child.is_visible('#studyTitle') and 'title' in child.inner_text('#status')
+    child.fill('#studyTitle','Diffusion Policy · Reading notes')
+    assert not child.inner_text('#status')
+    if os.getenv('PASTE_SHOTS'):
+        child.screenshot(path='/tmp/paste-setup.png')
+    child.press('#studyTitle','Enter')
+    assert child.is_hidden('#readOnce')
+    paste('First passage\nAnother line')
+    child.get_by_text('1 highlight saved',exact=False).wait_for()
+    assert child.evaluate("document.activeElement.id==='passage'")
+    def lose_reply(route):
+        assert route.fetch().ok
+        route.abort()
+    child.route('**/api/capture',lose_reply,times=1)
+    paste('Second passage')
+    child.wait_for_selector('#retry:visible')
+    assert child.input_value('#passage')=='Second passage'
+    child.click('#retry')
+    child.get_by_text('2 highlights saved',exact=False).wait_for()
+    paste('Third passage')
+    child.get_by_text('3 highlights saved',exact=False).wait_for()
+    if os.getenv('PASTE_SHOTS'):
+        child.screenshot(path='/tmp/paste-live.png')
+    book=[n for n in db()['notes'] if n['title']=='Diffusion Policy · Reading notes']
+    assert len(book)==1 and not book[0].get('studyUrl')
+    assert book[0]['content']=='First passage\nAnother line\n\n---\n\nSecond passage\n\n---\n\nThird passage'
+    child.click('#changeNote')
+    assert child.input_value('#target')==book[0]['id']
+    child.select_option('#target','@page')
+    child.click('#beginPastes')
+    paste('Fourth passage from the original page')
+    child.get_by_text('1 highlight saved',exact=False).wait_for()
+    assert next(n for n in db()['notes'] if n['id']==original['id'])['content'].endswith('Fourth passage from the original page')
+    child.click('#changeNote')
+    child.click('#backToPage')
+    assert child.input_value('#annotation').startswith('Highlight & quote\nSecond line')
+    child.close()
     site.close()
 
     signed_out=page.context.browser.new_context(viewport={'width':320,'height':600})
@@ -1846,6 +1902,24 @@ Second line https://example.org/path</pre>"""))
     assert clip.input_value('#annotation')=='A & B'
     assert clip.evaluate('document.documentElement.scrollWidth<=innerWidth')
     signed_out.close()
+
+    direct=page.context.browser.new_context(viewport={'width':320,'height':600},permissions=['clipboard-read','clipboard-write'])
+    panel=direct.new_page()
+    panel.set_default_timeout(5500)
+    panel.goto(url+'/clip')
+    panel.fill('[name=password]','temporary-fixture')
+    panel.press('[name=password]','Enter')
+    panel.wait_for_selector('#target:enabled')
+    assert panel.is_hidden('#quick') and panel.is_hidden('#backToPage')
+    assert panel.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    panel.select_option('#target',book[0]['id'])
+    panel.click('#beginPastes')
+    panel.evaluate("navigator.clipboard.writeText('From another app')")
+    panel.click('#readOnce')
+    panel.get_by_text('1 highlight saved',exact=False).wait_for()
+    assert next(n for n in db()['notes'] if n['id']==book[0]['id'])['content'].endswith('From another app')
+    direct.close()
+    print('Bookmarklet paste sessions passed')
 
 
 def check_extension(browser,url):

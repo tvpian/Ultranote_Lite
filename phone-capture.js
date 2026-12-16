@@ -200,7 +200,7 @@ function install(app,read,write,readingJobs){
     const asset=name=>file('chrome-extension-agent-capture/'+name);
     popup??=asset('popup.html')
       .replace('<link rel="stylesheet" href="capture.css">',()=>'<script>'+file('theme-cache.js')+'</script><style>'+asset('capture.css')+'</style>')
-      .replace('<script src="popup.js"></script>',()=>'<script>'+asset('popup.js')+'</script>');
+      .replace('<script src="popup.js"></script>',()=>'<script>'+asset('study-picker.js')+'\n'+file('paste-session.js')+'\n'+asset('popup.js')+'</script>');
     res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'}).send(popup);
   });
   app.use((req,res,next)=>{

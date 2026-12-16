@@ -1146,6 +1146,7 @@ Things outside UltraNote that compound. Adopt one at a time.
           ${card('📌 Save from Chrome',
             `<div style="margin-bottom:10px;">Drag this bookmarklet to your bookmarks bar. Click it on a page or video to save the link and any highlighted text.</div>
              <a class="research-bookmarklet" draggable="true" href="${esc(bookmarklet)}">📥 Capture to UltraNote</a>
+             <div style="margin-top:12px;"><a class="research-chip" href="/clip" target="_blank" rel="noopener noreferrer">Paste session ↗</a> Paste highlights from a desktop PDF into one Study note.</div>
              <details style="margin-top:12px;">
                <summary style="cursor:pointer;">Set up the Chrome extension</summary>
                <ol style="padding-left:20px;overflow-wrap:anywhere;">

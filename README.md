@@ -442,10 +442,11 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 
 ### Save from Chrome
 
-**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **📥 Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. Replace any older copy after updating. There is no extension or token to configure.
+**Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **📥 Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. If your bookmarklet already opens the UltraNote `/clip` window, it picks up server updates automatically. There is no extension or token to configure.
 
 <p align="center">
   <img src="docs/screenshots/chrome-capture.png" width="380" alt="Chrome capture example with a selected quote, an optional YouTube timestamp and four destinations">
+  <img src="docs/screenshots/paste-session.png" width="380" alt="Paste session after saving three passages to a single Study note">
 </p>
 
 1. On a page, optionally highlight a passage. Click **Capture to UltraNote**. The updated bookmarklet asks Chrome to open beside your selection or near the center of the current window. Your browser or window manager may adjust placement. Check the title and edit the text if you want.
@@ -469,7 +470,16 @@ The shortcut opens a small UltraNote window using your current browser session. 
 
 **Skip the popup with UltraNote Capture.** Highlight text on a webpage, right-click and choose **Save highlight to Study note**. The extension saves the selected text with the page title and source URL to the same Study note as the bookmarklet. A green ✓ on the pinned icon confirms the save. The command uses your existing UltraNote sign-in. No token is required.
 
-**Copy from other apps.** In the desktop extension, open **Copy session**. Choose the suggested Study note, another recent one or **New Study note**. **Save clipboard** saves the current text once. **Start 15 min** saves new copies while the window is visible. The session can include private text. Pause before copying anything sensitive. [Read about source matching and clipboard permissions](chrome-extension-agent-capture/README.md#copy-from-other-apps).
+**Read a desktop PDF without the extension.**
+
+1. Choose **Paste session** at the bottom of the bookmarklet window. If the PDF viewer blocks bookmarklets, open **Research → Save from Chrome → Paste session** or bookmark `/clip` on your UltraNote server.
+2. Choose a recent Study note, today’s highlights or **＋ New Study note…** and enter a title. Choose **This page** only to associate the passages with the webpage that launched the bookmarklet. A desktop PDF's file path and page numbers are not captured.
+3. Click **Start paste session** once. Keep the window beside your PDF. Select text, press **Ctrl+C**, switch to the window and press **Ctrl+V**. On macOS use **⌘C** and **⌘V**. Wait for the saved count to increase and repeat. Each paste appends one passage to the same note.
+4. Choose **Change note** when switching papers. Find the saved note in **Vault** by title or `#study`.
+
+Ordinary paste works on a local HTTP server. **Save clipboard** is available when the browser supports direct clipboard access. The bookmarklet never watches for copies in the background.
+
+**Save on copy with the extension.** In the desktop extension, open **Copy session**. Choose the suggested Study note, another recent one or **New Study note**. **Save clipboard** saves the current text once. **Start 15 min** saves new copies while the window is visible. The session can include private text. Pause before copying anything sensitive. [Read about source matching and clipboard permissions](chrome-extension-agent-capture/README.md#copy-from-other-apps).
 
 Already using the toolbar extension? Reload **UltraNote Capture** at `chrome://extensions` after updating the unpacked folder. The [extension guide](chrome-extension-agent-capture/README.md) covers setup, status badges and the optional text-only command.
 

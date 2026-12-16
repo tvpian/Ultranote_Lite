@@ -25,6 +25,8 @@ If Chrome groups the commands under **UltraNote Capture**, set **Settings → Ex
 
 ## Copy from other apps
 
+Prefer the bookmarklet? Use **Paste session** or open `/clip` on your UltraNote server. Choose a Study note once and paste each passage into the same window. Only the extension supports the timed copy session.
+
 Open **UltraNote Capture → Copy session** in desktop Chrome. The first suggestion is the most recently updated Study note from today in your local time zone. If there isn't one, UltraNote offers **Today’s study highlights**. You can choose another recent Study note or select **New Study note** and enter a title. New notes are created on the first save.
 
 - **Save clipboard** reads the current text once and saves it to the destination shown. Use this when you've already copied something or want to choose a different note each time.

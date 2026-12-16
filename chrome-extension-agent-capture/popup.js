@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const extension=location.protocol==='chrome-extension:';
 const buttons=[...document.querySelectorAll('[data-place]')];
-let source, seconds, busy=false, pending;
+let source, seconds, busy=false, pending, pasteSession;
 
 function status(text,error=false){
   $('status').textContent=text;
@@ -69,7 +69,11 @@ async function init(){
       $('manual').hidden=false;
       $('close').hidden=true;
       status('This tab has no shareable address. Paste text or a link instead.');
-    }else status('Open a web page and click Capture to UltraNote again.',true);
+    }
+  }
+  if(!extension){
+    pasteSession=setupPasteSession();
+    if(!source) pasteSession.open();
   }
   if(extension){
     $('studySession').hidden=false;
@@ -90,17 +94,21 @@ async function init(){
   }
 }
 
+function captureRequest(dest){
+  const now=new Date();
+  const day=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  return {kind:'web-clip',requestId,day,dest};
+}
+
 function request(dest){
   const url=new URL(source);
   if(!$('moment').hidden && $('resume').checked){
     url.searchParams.delete('start');
     url.searchParams.set('t',seconds+'s');
   }
-  const now=new Date();
-  const day=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const clip={url:url.href,title:$('headline').value.trim(),note:$('annotation').value.trim()};
-  return {kind:'web-clip',requestId,day,dest,clip};
+  return {...captureRequest(dest),clip};
 }
 
 async function submit(payload){
@@ -173,6 +181,7 @@ async function save(payload){
         channel.close();
       }catch{}
     }
+    if(pasteSession?.active) return pasteSession.saved(result);
     const label=buttons.find(b=>b.dataset.place===payload.dest).querySelector('strong').textContent;
     $('quick').hidden=$('toggle').hidden=$('openOptions').hidden=$('studySession').hidden=true;
     $('close').hidden=false;
@@ -190,6 +199,7 @@ async function save(payload){
   }finally{
     busy=false;
     lock(!!pending);
+    if(pasteSession?.active&&!pending) $('passage').focus();
   }
 }
 

@@ -186,6 +186,7 @@ app.use((req, res, next) => {
     // just look like a confusing malformed response.
     return res.status(401).json({ error: 'Missing or invalid Authorization: Bearer <AGENT_API_TOKEN>' });
   }
+  if(req.path==='/clip') return res.redirect('/login?dest=clip');
   // Keep the chooser payload in the fragment across sign-in. Redirects
   // inherit the original fragment when Location has no fragment of its own.
   if(phoneCapture.isCapture(req) && ['ask','study'].includes(req.query.dest)){
@@ -324,7 +325,7 @@ button:hover{filter:brightness(.92)}
   const drawScene=()=>document.querySelector('.scene').innerHTML=workspaceScenery();
   drawScene();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawScene);
-  if(location.hash.startsWith('#clip=')){
+  if(location.hash.startsWith('#clip=')||new URLSearchParams(location.search).get('dest')==='clip'){
     document.querySelector('form').action='/login?dest=clip'+location.hash;
   }else if(location.hash.startsWith('#capture=')||new URLSearchParams(location.search).get('dest')==='study'){
     const dest=new URLSearchParams(location.search).get('dest')==='study'?'study':'ask';
