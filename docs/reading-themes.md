@@ -1,14 +1,30 @@
 # Reading in UltraNote
 
-For careful proofreading, try **Themes → Ink → Clear → Apply**. For a black screen, try **Black gold → Clear**. To keep Today quieter, switch off **Show landscape on Today**. Installing the update leaves your current theme selected.
+Open **Themes** and select one preset. The checkmark shows what you are previewing. The line above the sample describes its colors and type. For example, **Deep Focus** includes Black gold, Clear, 20 px and Short lines. Those are all parts of the same preset. Press **Apply** to save or **Cancel** to go back.
+
+| Preset | Palette | Reading style | Useful for |
+|---|---|---|---|
+| Deep Focus | Black gold | Clear, 20 px, short lines | Studying with fewer words per line |
+| Midnight | True black | Clear, 18 px | Neutral white text on black |
+| Precision | Glacier | Clear, 16 px | Compact technical notes |
+| Paper | Ink | Clear, 18 px | Proofreading on a bright page |
+| Book | Folio | Book, 20 px | Long reads on a warm page |
+
+## Keep one look or switch automatically
+
+Leave **Follow system** off to use the same preset throughout the day. For automatic switching, turn it on, select **Paper** and then **Deep Focus**. The Light and Dark buttons show your two saved choices. Tap either to preview it. **In use** marks the mode your device currently requests, and **System now** shows the preset you will see after applying. Only one preset is active at a time.
+
+![Phone with Paper saved for light mode and Deep Focus in use for dark mode](screenshots/appearance-system.png)
+
+## Customize a preset
+
+Updating keeps your existing settings under **Custom**. Select **Custom** to return to the last manual choice for the previewed light or dark mode. To adjust a preset from its starting values, choose the preset and expand **Customize appearance**. Changing a setting moves the checkmark to **Custom** and leaves the built-in preset available. Each palette remembers its manual reading style, size, line width and accent. The first accent swatch restores the palette default. All five presets hide the landscape on Today.
 
 ## Find your settings
 
-1. Read the sample under **Reading style**. Try **Clear** for sans serif or **Book** for serif. Start at the default size and adjust with **A−** or **A+**. Use **Short lines** if you lose your place moving between lines. A narrow phone may already use less than the selected width.
+1. Read the sample above **Customize appearance**. Try **Clear** for sans serif or **Book** for serif. Start at the default size and adjust with **A−** or **A+**. Use **Short lines** if you lose your place moving between lines. A narrow phone may already use less than the selected width.
 2. Try the change with one of your own saved links. Open **Today** or **Reading**, then **Notes → Preview → Focus**. **Write** returns to the same draft. **Exit focus** or **Escape** returns to the preview. **Done** closes the sheet.
 3. For a useful comparison, read two similar passages in different settings. Close each one and recall its main claim, evidence and limitation. Compare missed details and how often you reread a line. Swap the order another day before settling on a preference.
-
-Each theme remembers its reading style, size, line width and accent. With **Follow system** enabled, choose one light and one dark theme. The reading controls change the currently visible theme. To customize the opposite one, temporarily turn off **Follow system**, configure it and re-enable the toggle before pressing **Apply**.
 
 The reading styles cover note previews, link notes in Preview, Reading summaries, briefing picks and Ask answers. **Standard** keeps the earlier typography. Editing still uses your existing **Aa** settings. External websites, YouTube and the browser PDF viewer control their own appearance.
 
@@ -43,7 +59,7 @@ The nominal size range is 16–40 px at the browser’s default 16 px root size.
 The browser tests use synthetic data. Run the following with dependencies installed, Python Playwright and Chromium available.
 
 - **python tests/palette.py** checks the rendered preview text, accent, size caption and Apply button at 7:1 or higher, and the size control edge at 3:1 or higher, across four themes and six accent choices. It also tests the focused preview at 320, 375 and 1280 CSS pixels with a doubled root font size and increased word and letter spacing.
-- **python tests/workspace.py** checks the base colors, live preview, cancel, saved preferences, system switching, editor separation, focus exit and capture workflows against an isolated server.
+- **python tests/workspace.py** checks the base colors, single selection, keyboard navigation, live preview, cancel, saved custom preferences, system switching, editor separation, focus exit and capture workflows against an isolated server.
 - **npm test** covers the underlying data and workflow logic.
 
 These checks target [enhanced text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-enhanced.html), [control contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html), [reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) and [spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html). They cover selected surfaces and do not establish WCAG conformance for the whole application.

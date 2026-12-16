@@ -162,6 +162,7 @@ def check_reading(browser):
     page.route("**/*", serve)
     page.goto("http://ultranote.test/")
     page.click('#themeToggle')
+    page.click('.appearance-custom summary')
     # Check actual browser colors after the cascade, including color-mix and custom accents.
     results=page.evaluate("""()=>{
       const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});

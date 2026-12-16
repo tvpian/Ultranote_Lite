@@ -44,10 +44,93 @@ def check_entry(page):
     view.close()
 
 
+def check_presets(page):
+    def saved_appearance():
+        return page.evaluate("()=>({theme:db.settings.theme,appearance:db.settings.appearance||{}})")
+    original=saved_appearance()
+    def selected(name):
+        assert page.locator('.preset[aria-checked=true]').count()==1
+        assert page.get_attribute('[data-preset='+name+']','aria-checked')=='true'
+        assert page.locator('#appearance [data-choice][aria-pressed=true]').count()==1
+
+    page.click('#themeToggle')
+    selected('custom')
+    assert not page.locator('.appearance-custom[open]').count()
+    for name,palette,style,size in [
+        ('focus','gold','clear',20),('midnight','black','clear',18),
+        ('precision','glacier','clear',16),('paper','ink','clear',18),('book','folio','book',20)
+    ]:
+        page.click('[data-preset='+name+']')
+        selected(name)
+        assert page.get_attribute('html','data-palette')==palette
+        assert page.get_attribute('html','data-reading-style')==style
+        assert page.locator('#dailyPreview').evaluate("el=>getComputedStyle(el).fontSize")==str(size)+'px'
+        assert bool(page.locator('html[data-short-lines]').count())==(name=='focus')
+        assert not page.is_checked('#showScenery')
+    page.press('[data-preset=book]','ArrowRight')
+    selected('custom')
+    page.click('[data-cancel]')
+    assert saved_appearance()==original
+
+    # Custom and Deep Focus can both use Black gold with different settings.
+    page.click('#themeToggle')
+    page.click('[data-preset=custom]')
+    page.click('[data-choice=gold]')
+    page.click('[data-style-choice=book]')
+    page.click('[data-resize="2"]')
+    page.click('[data-accent=green]')
+    page.click('[data-preset=focus]')
+    assert page.get_attribute('html','data-accent-mode')=='auto'
+    page.click('#followSystem')
+    page.click('[data-preset=paper]')
+    selected('paper')
+    assert page.inner_text('[data-side=dark] small')=='· In use'
+    assert 'Deep Focus' in page.inner_text('.appearance-actions span')
+    assert 'Light preview' in page.inner_text('.sample-meta')
+    with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
+        page.click('#appearance [data-apply]')
+    page.reload()
+    page.wait_for_selector('html[data-palette=gold][data-reading-style=clear][data-short-lines]')
+    page.wait_for_selector('.agenda')
+    page.emulate_media(color_scheme='light')
+    page.wait_for_selector('html[data-palette=ink]')
+    page.emulate_media(color_scheme='dark')
+    page.wait_for_selector('html[data-palette=gold]')
+    page.set_viewport_size({'width':320,'height':640})
+    page.click('#mobileAppearance')
+    selected('focus')
+    assert page.evaluate("""()=>[...document.querySelectorAll(
+        '#appearance,.appearance-body,.preset-grid,.system-choices,.appearance-actions')]
+        .every(el=>el.scrollWidth<=el.clientWidth)""")
+    page.click('[data-preset=custom]')
+    selected('custom')
+    assert page.inner_text('.reading-adjust output')=='22 px'
+    assert page.get_attribute('html','data-reading-style')=='book'
+    assert page.get_attribute('html','data-accent-mode')=='green'
+    assert page.is_checked('#showScenery')
+    page.click('[data-preset=focus]')
+    page.click('.appearance-custom summary')
+    page.click('[data-resize="2"]')
+    selected('custom')
+    assert not page.is_checked('#showScenery')
+    page.click('[data-side=light]')
+    page.click('[data-preset=custom]')
+    assert page.is_checked('#showScenery')
+    page.click('[data-cancel]')
+    assert page.locator('html[data-palette=gold][data-short-lines]').count()==1
+    page.set_viewport_size({'width':1360,'height':900})
+    assert page.evaluate("async settings=>{Object.assign(db.settings,settings);applyTheme();return await persistDB()}",original)
+    page.reload()
+    page.wait_for_selector('html[data-palette=dark]')
+    page.wait_for_selector('.agenda')
+
+
 def check_appearance(page):
     page.emulate_media(color_scheme='dark')
+    check_presets(page)
     palette = lambda: page.get_attribute('html', 'data-palette')
     page.click('#themeToggle')
+    page.click('.appearance-custom summary')
     for choice in ['gold','rose','ink','folio','dark', 'black', 'glacier', 'ember', 'canopy', 'tide', 'dusk', 'graphite', 'light', 'sage', 'dune', 'iris']:
         page.click('[data-choice='+choice+']')
         assert palette() == choice
@@ -79,6 +162,7 @@ def check_appearance(page):
     assert page.get_attribute('html','data-reading-style')=='standard'
     assert not page.locator('html[data-contrast]').count()
     page.click('#themeToggle')
+    page.click('.appearance-custom summary')
     page.click('[data-choice=gold]')
     page.click('[data-style-choice=book]')
     page.click('[data-resize="2"]')
@@ -95,6 +179,7 @@ def check_appearance(page):
     page.wait_for_selector('html[data-palette=folio][data-reading-style=book]')
     page.set_viewport_size({'width':320,'height':640})
     page.click('#mobileAppearance')
+    page.click('.appearance-custom summary')
     page.click('[data-style-choice=clear]')
     assert not page.is_checked('#shortLines')
     assert page.inner_text('.reading-adjust output')=='18 px'
@@ -113,6 +198,7 @@ def check_appearance(page):
     assert palette()=='gold'
     page.set_viewport_size({'width':1360,'height':900})
     page.click('#themeToggle')
+    page.click('.appearance-custom summary')
     page.click('#followSystem')
     page.click('[data-choice=black]')
     with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
@@ -143,6 +229,7 @@ def check_appearance(page):
       render();drawProjectsSidebar();
     }""")
     page.click('#themeToggle')
+    page.click('.appearance-custom summary')
     art=set()
     for choice in ['glacier','ember','canopy','black','tide','sage']:
         page.click('[data-choice='+choice+']')
@@ -175,9 +262,11 @@ def check_appearance(page):
     standalone.close()
     check_entry(page)
     page.click('#themeToggle')
+    page.click('.appearance-custom summary')
     page.click('[data-choice=tide]')
     page.click('#followSystem')
     page.click('[data-choice=sage]')
+    page.click('[data-side=dark]')
     page.click('[data-accent=violet]')
     page.click('#showScenery')
     with page.expect_response(lambda r: r.url.endswith('/api/db') and r.request.method=='POST'):
@@ -191,6 +280,7 @@ def check_appearance(page):
     assert page.evaluate("document.documentElement.style.getPropertyValue('--acc')") == '#21624f'
     page.set_viewport_size({'width': 360,'height': 720})
     page.click('#mobileAppearance')
+    page.click('.appearance-custom summary')
     assert page.evaluate("""() => {
       const box=document.querySelector('#appearance');
       return box.scrollWidth<=box.clientWidth && box.getBoundingClientRect().bottom<=innerHeight;
@@ -207,6 +297,7 @@ def check_appearance(page):
     page.click('[data-cancel]')
     assert palette() == 'sage'
     page.click('#mobileAppearance')
+    page.click('.appearance-custom summary')
     page.click('#followSystem')
     page.click('[data-choice=dark]')
     page.click('[data-accent=auto]')

@@ -387,9 +387,11 @@ The model receives only the retrieved title and an excerpt. A **Local AI summary
 
 ### Themes
 
-Open **Themes** in the header or tap the circle on a phone. Choose a palette and press **Apply**. Cancel or Escape restores the previous look. Each palette remembers its own accent. The first swatch restores **Default**, which also clears a violet accent inherited from an older version.
+Open **Themes** in the header or tap the circle on a phone. Select one preset, read the sample and press **Apply**. Only the checked card controls the preview. **Cancel** or **Escape** restores the previous look.
 
-**Reading research notes**. Start with **Ink → Clear** for proofreading or **Black gold → Clear** for a pure black screen. **Black rose** offers a pink accent on black. **Folio → Book** uses a warm cream page and serif text. Adjust **A−**, **A+** and **Short lines** in the sample. Each palette remembers its own reading settings. Choose **Standard** to return to the original typography.
+For a black screen with larger text, choose **Deep Focus**. **Midnight** uses neutral white on black. **Precision** uses smaller text and icy blue accents. **Paper** provides a bright page for proofreading and **Book** uses warm cream paper with serif text.
+
+Your existing setup appears under **Custom**. Expand **Customize appearance** for all sixteen palettes, accents, reading styles, text size, shorter lines and the Today landscape. Adjusting a preset switches the checkmark to **Custom**. You can always select the original preset again.
 
 Open a link’s **Notes → Preview → Focus** to read without the writing controls. **Escape** exits focus and keeps the note open. [See the examples, evidence and test results](docs/reading-themes.md).
 
@@ -402,13 +404,13 @@ Open a link’s **Notes → Preview → Focus** to read without the writing cont
 | [Ember](docs/screenshots/theme-ember.png) | Amber | Desert sunset |
 | [Canopy](docs/screenshots/theme-canopy.png) | Mint | Forest and crescent moon |
 
-Turn off **Follow system** to keep one palette all day. For automatic switching, enable it and choose a light and a dark palette. The accent controls affect the currently visible palette. Deadline warnings, high priorities and custom covers retain their colors. Choose **Edit → Cover color → Theme accent** to make a notebook follow the workspace.
+Leave **Follow system** off to keep one preset all day. Turn it on to save one light and one dark choice. **In use** marks the mode your device is using. You can preview either mode before applying. Deadline warnings, high priorities and custom covers retain their colors. Choose **Edit → Cover color → Theme accent** to make a notebook follow the workspace.
 
 [Sign-in](docs/screenshots/sign-in.png), [startup](docs/screenshots/opening-phone.png), phone capture and offline drafts reuse colors from the last workspace opened in that browser. Sign-in and startup use True black on a new browser. The workspace stays hidden until your settings and data load. If opening takes more than eight seconds, you can retry or open Offline drafts. If your Android shortcut uses a separate browser, open UltraNote there once after updating. The capture chooser reads colors locally and makes no extra request for them.
 
 [Phone sign-in](docs/screenshots/sign-in-phone.png) · [Phone picker](docs/screenshots/appearance-phone.png) · [Today on a phone](docs/screenshots/black-today-phone.png)
 
-![UltraNote Appearance panel with high contrast, reading controls and the original twelve themes](docs/screenshots/appearance.png)
+![Appearance with Deep Focus selected and a live reading sample](docs/screenshots/appearance.png)
 
 ### Sync and offline drafts
 

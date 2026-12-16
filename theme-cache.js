@@ -42,7 +42,7 @@ function applyWorkspaceIcon(colors,mode){
         for(const key of ['--header-bg','--sun','--horizon']){
           if(typeof colors[key]==='string' && /^#[a-f0-9]{6}$/i.test(colors[key])) root.style.setProperty(key,colors[key]);
         }
-        root.dataset.scenery=String(cache.scenery!==false);
+        root.dataset.scenery=String((cache.sceneryByMode?.[mode]??cache.scenery)!==false);
         const bar=document.querySelector('meta[name="theme-color"]');
         if(bar) bar.content=root.style.getPropertyValue('--header-bg') || colors['--bg'];
         applyWorkspaceIcon(colors,mode);
