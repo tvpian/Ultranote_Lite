@@ -53,6 +53,7 @@ const Review=(()=>{
       today:['Due today',pending.filter(t=>t.due===today)],
       soon:['Next 7 days',pending.filter(t=>t.due>today&&t.due<=shift(today,7))],
       pending:['All pending',pending],backlog:['Backlog',backlog],
+      filed:['Filed',db.tasks.filter(t=>!t.deletedAt&&t.status==='FILED').sort((a,b)=>String(b.filed?.at||'').localeCompare(String(a.filed?.at||'')))],
       dropped:['Dropped',db.tasks.filter(t=>!t.deletedAt&&t.status==='DROPPED')],
       done:['Completed',history.slice().sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''))]
     };
@@ -117,7 +118,7 @@ const Review=(()=>{
       CompactLists.attach(get('rvTasks'),'review tasks',{key:[queue,priority,query],data:rows,render:t=>{
         const id=e(t.id);
         const source=projectName.has(t.projectId)?`data-open-project="${e(t.projectId)}"`:noteById.has(t.noteId)?`data-open="${e(t.noteId)}"`:'';
-        return listButton(t,`<div class="rv-buttons">${taskButton(t)}${source?`<button class="btn" ${source}>Source</button>`:''}
+        return listButton(t,`<div class="rv-buttons">${t.status==='FILED'?`<small>${t.filed?.destination==='research'?'Research inbox':'Reading'} · ${e(t.originDay)}</small>`:''}${taskButton(t)}${source?`<button class="btn" ${source}>Source</button>`:''}
           ${t.status==='TODO'?`<button class="btn" data-tomorrow="${id}">Tomorrow</button><button class="btn acc" data-done="${id}">Done</button>`:
           `<button class="btn" data-restore="${id}">Reopen</button>`}</div>`);
       }});

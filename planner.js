@@ -7,17 +7,12 @@ const Planner = (() => {
   let mode = 'Board', project = '', month, filter = '';
 
   function repeat(task) {
-    if (!['daily','weekly','monthly'].includes(task.repeat) || task.nextTaskId) return;
-    const d = date(task.due || todayKey());
-    const anchor = task.repeatDay || d.getDate();
-    if (task.repeat === 'monthly') {
-      d.setMonth(d.getMonth()+2, 0);
-      d.setDate(Math.min(anchor, d.getDate()));
-    } else d.setDate(d.getDate() + (task.repeat === 'weekly' ? 7 : 1));
-    const next = createTask({...task, due:key(d), noteId:null,
+    const occurrence=DayPlan.repeat(task,todayKey());
+    if(!occurrence) return;
+    const next = createTask({...task, due:occurrence.due, noteId:null,
       subtasks:(task.subtasks || []).map(s => ({id:uid(), title:s.title, status:'TODO'}))});
     next.repeat = task.repeat;
-    next.repeatDay = anchor;
+    next.repeatDay = occurrence.repeatDay;
     task.nextTaskId = next.id;
   }
 
@@ -66,6 +61,7 @@ const Planner = (() => {
     function source(t){
       const p=projects.get(t.projectId), n=notes.get(t.noteId);
       if(p) return {name:p.name,project:p.id};
+      if(n?.dateIndex&&t.dayScheduled&&t.due) return {name:'Daily · '+shortDate(t.due,day),day:t.due};
       if(n?.dateIndex) return {name:'Daily · '+shortDate(n.dateIndex,day),day:n.dateIndex};
       if(n) return {name:n.title||'Note',note:n.id};
     }

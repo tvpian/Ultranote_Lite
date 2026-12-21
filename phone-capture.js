@@ -98,7 +98,7 @@ function saveCapture(input,read,write,readingJobs,image){
     if(titles.length>500) return invalid('Share up to 500 tasks at once.');
     for(const raw of titles){
       const title=labels.taskTitle(raw);
-      const t={...stamp(),title,status:'TODO',due:null,noteId:daily.id,projectId:null,priority:'medium',
+      const t={...stamp(),title,status:'TODO',captured:true,due:null,noteId:daily.id,projectId:null,priority:'medium',
         description:clip?.note||'',subtasks:[],tags:[],completedAt:null,deletedAt:null};
       (db.tasks??=[]).push(t);
       log('task',t,{title,projectId:null,priority:t.priority,due:null});

@@ -6,7 +6,7 @@
 // This fires at capture phase before any element-level handler or browser default.
 (function() {
   function _globalCtrlS(e) {
-    if(document.getElementById('deepReader')?.open) return;
+    if(document.querySelector('#deepReader[open],#dayReview[open]')) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) {
       if (typeof window._doSaveNote === 'function') {
         e.preventDefault();
@@ -16,7 +16,7 @@
     }
   }
   function _globalCtrlL(e) {
-    if(document.getElementById('deepReader')?.open) return;
+    if(document.querySelector('#deepReader[open],#dayReview[open]')) return;
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'l' || e.key === 'L' || e.code === 'KeyL')) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -1415,6 +1415,7 @@ function setTaskStatus(id, status){
   const t = db.tasks.find(x => x.id === id);
   if (!t) return;
   if (status==='DONE' && t.status!=='DONE') Planner.repeat(t);
+  if(status==='BACKLOG'||status==='DROPPED') t.focusDay=null;
   t.status = status;
   t.completedAt = status === 'DONE' ? nowISO() : null;
   // Track when a task was dropped so Review can answer "what did I drop
@@ -1472,6 +1473,7 @@ function moveToBacklog(id, reason) {
     if (!Array.isArray(t.journal)) t.journal = [];
     t.journal.push({ at: nowISO(), kind: 'backlog', text: r });
   }
+  t.dayScheduled=false;t.captured=false;t.focusDay=null;
   // Mark task as backlog
   t.status = 'BACKLOG';
   t.updatedAt = nowISO();
@@ -1506,7 +1508,7 @@ function taskSimilarity(a, b){
 // EXCLUDES tasks whose title matches a monthly recurring entry — those legitimately repeat every day.
 function findDuplicateTaskGroups(threshold = 0.75){
   const monthlyTitles = new Set((db.monthly||[]).filter(m => !m.deletedAt).map(m => m.title.toLowerCase()));
-  const tasks = db.tasks.filter(t => !t.deletedAt && t.status !== 'DONE' && !monthlyTitles.has((t.title||'').toLowerCase()));
+  const tasks = db.tasks.filter(t => !t.deletedAt && t.status !== 'DONE' && t.status !== 'FILED' && !monthlyTitles.has((t.title||'').toLowerCase()));
   // Precompute each task's normalized title + word set ONCE up front instead of
   // letting taskSimilarity() recompute them from scratch inside the O(n^2)
   // pairwise loop below (previously the same task's title was re-lowercased/
@@ -3674,7 +3676,7 @@ function _allRecurringTitles(){
 // to hide such rows from listings while preserving the underlying data.
 function isUndivergedRecurringTask(t, titles){
   titles = titles || _allRecurringTitles();
-  if(!t || !titles.has((t.title || '').toLowerCase())) return false;
+  if(!t || t.captured || t.originDay || !titles.has((t.title || '').toLowerCase())) return false;
   if(t.status !== 'TODO') return false;
   if(t.due) return false;
   if(t.description) return false;
@@ -3913,6 +3915,7 @@ function renderToday(){
         </div>
         <div id="taskDupHint" style="display:none;margin-top:4px;padding:6px 10px;background:#2a1f10;border:1px solid #f0c040;border-radius:6px;font-size:12px;color:#f0c040;"></div>
 
+        ${key===todayKey()?'<div id="dayBar"></div>':''}
         <div class="today-lists">
           <div id="taskList" class="list" style="margin-top:8px;"></div>
           <div id="prevTaskList" class="list"></div>
@@ -4190,7 +4193,7 @@ function renderToday(){
         const hint = document.getElementById('taskDupHint');
         if(!hint) return;
         if(!val || val.length < 3){ hint.style.display='none'; return; }
-        const existing = db.tasks.filter(t => !t.deletedAt && t.status!=='DONE' && t.id);
+        const existing = db.tasks.filter(t => !t.deletedAt && t.status!=='DONE' && t.status!=='FILED' && t.id);
         const matches = existing.filter(t => taskSimilarity(val, t.title) >= 0.75);
         if(matches.length){
           hint.style.display='block';
@@ -4262,6 +4265,7 @@ function renderToday(){
     if(text.startsWith('!')) added=createTask({title:text.slice(1), noteId:daily.id, priority:'high'});
     else if(text.includes('#')) createNote({title:text, type:'idea', tags:extractTags(text)});
     else added=createTask({title:text, noteId:daily.id, priority:'medium'});
+    if(added) added.captured=true;
     quickCapture.value='';
     window._tasksCollapsed=false;
     drawTasks(added?.id);
@@ -4318,7 +4322,10 @@ function renderToday(){
     // the now-removed auto-carry feature — some existing tasks in older data
     // may still carry that flag pointing at a specific day; kept so those
     // don't regress, but nothing sets it anymore going forward.
-    const tasks = db.tasks.filter(t=> t.noteId===daily.id && (!t.projectId || t.carriedToNoteId===daily.id) && t.status!=='BACKLOG' && t.status!=='DROPPED' && !t.deletedAt && !isUndivergedRecurring(t))
+    const plan=DayPlan.snapshot(db,todayStr);
+    const tasks = db.tasks.filter(t=> (t.dayScheduled&&t.due?t.due===key:t.noteId===daily.id) &&
+      (!t.projectId || t.carriedToNoteId===daily.id) && ['TODO','DONE'].includes(t.status) && !t.deletedAt &&
+      (t.captured||t.originDay||!isUndivergedRecurring(t)))
       .sort((a,b)=> { if(a.status!==b.status) return a.status==='DONE'?1:-1; const p={high:3,medium:2,low:1}; return (p[b.priority]||2)-(p[a.priority]||2); });
     // Virtual recurring rows for the displayed date.
     const recurring = getRecurringForDate(key);
@@ -4326,8 +4333,12 @@ function renderToday(){
     if(window._tasksCollapsed === undefined) window._tasksCollapsed = false;
     const recCollapsed = window._recurringCollapsed;
     const tasksCollapsed = window._tasksCollapsed;
+    const focus=tasks.filter(t=>t.focusDay===key);
+    const captured=tasks.filter(t=>t.focusDay!==key&&t.captured);
+    const regular=tasks.filter(t=>t.focusDay!==key&&!t.captured);
+    if(addedId&&captured.some(t=>t.id===addedId)) window._capturesCollapsed=false;
+    const capturesCollapsed=window._capturesCollapsed??(regular.length>4||captured.length>5);
     const recArrow = recCollapsed ? '▶' : '▼';
-    const tasksArrow = tasksCollapsed ? '▶' : '▼';
     const recurringQuery=list.querySelector('#recurringFilter')?.value || '';
     const recurringHtml = recurring.length ? `
       <div class="today-group recurring-group">
@@ -4346,12 +4357,7 @@ function renderToday(){
             ${Insights.button(r.m)}
           </div>`).join('')}
       </div>` : '';
-    list.innerHTML = recurringHtml + (tasks.length ? `
-      <div class="today-group">
-        <button type="button" id="tasksHeader" aria-expanded="${!tasksCollapsed}">
-          ${tasksArrow} Tasks · ${tasks.filter(t=>t.status!=='DONE').length} open of ${tasks.length}
-        </button>
-        ${tasksCollapsed ? '' : tasks.map(t=> {
+    const taskRow=t=>{
       const colors={high:'#ff6b6b',medium:'var(--acc)',low:'var(--priority-low)'};
       const ds = dueStatus(t.due);
       const borderColor = ds==='overdue'?'#ff4444':ds==='due-today'?'#f59e0b':ds==='due-soon'?'#ca8a04':colors[t.priority||'medium'];
@@ -4368,21 +4374,39 @@ function renderToday(){
         <span class='${t.status==='DONE'?'muted':''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)}${duePill ? ' '+duePill : ''}</span>
       </label>
       <div class='row task-actions' style='gap:6px;flex-shrink:0;'>
-        <button class='btn phone-only' aria-label='Task actions' aria-expanded='false'>•••</button>
-        <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
+        <button class='btn phone-only task-more' aria-label='Task actions' aria-expanded='false'>•••</button>
+        ${key===todayStr&&!t.projectId&&(t.status==='TODO'||t.focusDay===key)?DayReview.star(t,key):''}
+        <button class='btn' data-edit='${t.id}' title='Edit task' style='font-size:11px;'>✎</button>
         ${t.status!=='DONE'?`<button class='btn' data-b='${t.id}' style='font-size:13px;padding:2px 6px;' title='Send to backlog (optional reason)'>📦</button>`:''}
         ${t.status!=='DONE'?`<button class='btn' data-drop='${t.id}' style='font-size:13px;padding:2px 6px;color:#f88;' title='Drop with required reason'>⊘</button>`:''}
         <button class='btn' data-del='${t.id}' title='Delete'>✕</button>
       </div>
     </div>`;
-    }).join('')}
-      </div>` : (recurring.length ? '' : '<div class="muted" style="padding:8px;text-align:center;font-size:12px;">No tasks yet</div>'));
+    };
+    const group=(rows,id,label,collapsed)=>rows.length?`
+      <div class="today-group day-group">
+        <button type="button" id="${id}" aria-expanded="${!collapsed}">${collapsed?'▶':'▼'} ${label}
+          <span>${rows.filter(t=>t.status==='TODO').length} open of ${rows.length}</span></button>
+        ${collapsed?'':rows.map(taskRow).join('')}
+      </div>`:'';
+    list.innerHTML=(focus.length?`<div class="today-group day-focus">${focus.map(taskRow).join('')}</div>`:'')+
+      group(regular,'tasksHeader','Tasks',tasksCollapsed)+
+      group(captured,'capturesHeader',key===todayStr?'Captured today':'Captured',capturesCollapsed)+
+      recurringHtml+(!tasks.length&&!recurring.length?'<div class="muted" style="padding:8px;text-align:center;font-size:12px;">No tasks yet</div>':'');
+    list.querySelector('#capturesHeader')?.addEventListener('click',()=>{
+      window._capturesCollapsed=!capturesCollapsed;drawTasks();
+    });
+    if(key===todayStr) DayReview.bind(plan,list,()=>{
+      drawTasks();drawBacklog();updateProjectTasksButton();
+      if(document.getElementById('projectTaskList').style.display!=='none') drawProjectTasks();
+    });
     list.querySelectorAll('.task-actions .phone-only').forEach(btn=>btn.onclick=()=>{
-      btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
+      const expand=btn.getAttribute('aria-expanded')!=='true';
+      list.querySelectorAll('.task-more').forEach(b=>b.setAttribute('aria-expanded',String(b===btn&&expand)));
     });
     // Keep the log next to a busy list. Checking off tasks and paging
     // leave the layout stable. Collapsed groups need only their headings.
-    const visibleCount=(tasksCollapsed?0:tasks.length)+(recCollapsed?0:recurring.length);
+    const visibleCount=focus.length+(tasksCollapsed?0:regular.length)+(capturesCollapsed?0:captured.length)+(recCollapsed?0:recurring.length);
     list.closest('.today-grid')?.classList.toggle('busy-day',visibleCount>=8);
     const recurringFilter=list.querySelector('#recurringFilter');
     if(recurringFilter){
@@ -4392,6 +4416,7 @@ function renderToday(){
     const pageOptions={items:':scope > .row',inside:true,mobile:4,desktop:12,key,search:true};
     SourceNotes.attach(list);
     CompactLists.attach(list.querySelector('#tasksHeader')?.parentElement,'daily tasks',pageOptions);
+    CompactLists.attach(list.querySelector('#capturesHeader')?.parentElement,'captured tasks',{...pageOptions,desktop:5,mobile:3});
     if(addedId) {
       const added=[...list.querySelectorAll('input[data-id]')].find(el=>el.dataset.id===addedId);
       CompactLists.reveal(added);
@@ -4419,14 +4444,14 @@ function renderToday(){
       const reason = await showReasonModal('Send to backlog', { required: false, okText: 'Send to backlog' });
       if (reason === null) return; // user cancelled
       moveToBacklog(b.dataset.b, reason);
-      drawTasks(); drawBacklog(); drawDropped && drawDropped();
+      drawTasks(); drawBacklog(); window.drawDropped?.();
     });
     list.querySelectorAll('[data-drop]').forEach(b=> b.onclick = async ()=>{
       const t = db.tasks.find(x => x.id === b.dataset.drop);
       const reason = await showReasonModal(`Drop "${t?.title || 'task'}"?`, { required: true, okText: 'Drop task' });
       if (!reason) return; // cancelled or empty
       dropTask(b.dataset.drop, reason);
-      drawTasks(); drawBacklog(); drawDropped && drawDropped();
+      drawTasks(); drawBacklog(); window.drawDropped?.();
     });
     list.querySelectorAll('[data-edit]').forEach(b=> b.onclick = ()=>{ openTaskModal(b.dataset.edit); });
     // Keep the deadline panel in sync with task list edits.
@@ -4434,19 +4459,14 @@ function renderToday(){
     // Unfinished tasks from ALL previous daily notes (non-recurring daily tasks only)
     const prevList = document.getElementById('prevTaskList');
     if(prevList) {
-      const prevDayIds = new Set((db.notes||[]).filter(n => n.type==='daily' && !n.deletedAt && n.dateIndex < todayStr).map(n => n.id));
-      const monthlyTitles = new Set((db.monthly||[]).filter(m => !m.deletedAt).map(m => m.title.toLowerCase()));
-      const prevTasks = (db.tasks||[]).filter(t =>
-        t.status==='TODO' && !t.deletedAt && !t.projectId &&
-        prevDayIds.has(t.noteId) && !monthlyTitles.has((t.title||'').toLowerCase())
-      );
+      const earlier=plan.rows.filter(r=>r.when<todayStr);
+      const prevTasks=earlier.map(r=>r.t);
       if(prevTasks.length) {
         // Persist collapse state across re-renders. Default collapsed.
         if(window._prevTasksCollapsed === undefined) window._prevTasksCollapsed = true;
         const collapsed = window._prevTasksCollapsed;
         const arrow = collapsed ? '▶' : '▼';
-        const taskRows = collapsed ? '' : prevTasks.map(t => {
-          const noteDate = (db.notes||[]).find(n => n.id === t.noteId)?.dateIndex || '';
+        const taskRows = collapsed ? '' : earlier.map(({t,when:noteDate,hint,days}) => {
           const proj = t.projectId ? (db.projects||[]).find(p => p.id === t.projectId) : null;
           const source = proj ? proj.name : noteDate;
           const ds = dueStatus(t.due);
@@ -4454,7 +4474,7 @@ function renderToday(){
           return `<div class='row' style='justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;'>
             <div class='row' style='gap:8px;align-items:flex-start;flex:1;min-width:0;'>
               <input type='checkbox' data-pid='${t.id}' style='cursor:pointer;flex-shrink:0;margin-top:2px;' title='Mark done'/>
-              <span style='font-size:13px;border-left:2px dashed var(--btn-border);padding-left:8px;user-select:text;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)} ${dp}${source ? `<span class='pill' style='font-size:10px;opacity:0.6;'>from ${htmlesc(source)}</span>` : ''}</span>
+              <span style='font-size:13px;border-left:2px dashed var(--btn-border);padding-left:8px;user-select:text;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)} ${dp}${source ? `<span class='pill' style='font-size:10px;opacity:0.6;'>from ${htmlesc(source)}${hint?' · '+days+'d · '+hint:''}</span>` : ''}</span>
             </div>
             <div class='row' style='gap:4px;flex-shrink:0;'>
               <button class='btn' data-ppull='${t.id}' style='font-size:11px;' title='Pull to today — re-attach to today&apos;s daily'>➡️</button>
@@ -4488,6 +4508,8 @@ function renderToday(){
         prevList.querySelectorAll('[data-ppull]').forEach(b => b.onclick = () => {
           const task = db.tasks.find(t => t.id === b.dataset.ppull);
           if (!task) return;
+          task.originDay??=earlier.find(r=>r.t===task)?.origin;
+          task.captured=false;task.dayScheduled=false;task.focusDay=null;
           task.noteId = daily.id;
           task.updatedAt = nowISO();
           save();
@@ -4532,7 +4554,7 @@ function renderToday(){
     CompactLists.attach(list,'backlog',{items:':scope > .row',inside:true,search:true});
     list.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=>{
       const t = db.tasks.find(x=> x.id===b.dataset.r);
-      if(t){ t.noteId = daily.id; t.updatedAt = nowISO(); }
+      if(t){ t.dayScheduled=false;t.captured=false;t.noteId = daily.id; t.updatedAt = nowISO(); }
       setTaskStatus(b.dataset.r,'TODO');
       drawTasks(); drawBacklog();
     });
@@ -4573,7 +4595,7 @@ function renderToday(){
         <span class='${t.status === 'DONE' ? 'muted' : ''}' style='border-left:3px solid ${borderColor};padding-left:8px;word-break:break-word;flex:1;min-width:0;'>${LinkLabels.html(t.title)}${duePill ? ' '+duePill : ''} <span class='pill'>${proj ? htmlesc(proj.name) : 'Unknown'}</span></span>
       </label>
       <div class='row' style='gap:6px;flex-shrink:0;'>
-        <button class='btn' data-edit='${t.id}' style='font-size:11px;'>✎</button>
+        <button class='btn' data-edit='${t.id}' title='Edit task' style='font-size:11px;'>✎</button>
         ${t.status !== 'DONE' ? `<button class='btn' data-b='${t.id}' style='font-size:13px;padding:2px 6px;' title='Send to backlog (optional reason)'>📦</button>` : ''}
         ${t.status !== 'DONE' ? `<button class='btn' data-drop='${t.id}' style='font-size:13px;padding:2px 6px;color:#f88;' title='Drop with required reason'>⊘</button>` : ''}
         <button class='btn' data-del='${t.id}'>✕</button>
@@ -4651,7 +4673,7 @@ function renderToday(){
     window._draftKeyHandler = null;
   }
   const globalDailyKeyHandler = (e) => {
-    if(document.getElementById('deepReader')?.open) return;
+    if(document.querySelector('#deepReader[open],#dayReview[open]')) return;
     // Support Ctrl (Windows/Linux) and Meta (Mac) without Shift
     const isCtrl = e.ctrlKey || e.metaKey;
     if (isCtrl && !e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) {
@@ -5710,7 +5732,7 @@ function renderReview(){
       if (s.notebookId === _researchNb.id) return true;
       return false;
     };
-    const _openFollowups = (db.tasks||[]).filter(t => !t.deletedAt && t.status !== 'DONE' && (t.tags||[]).includes('paper-followup') && _isResearchSrc(t.noteId)).length;
+    const _openFollowups = (db.tasks||[]).filter(t => !t.deletedAt && t.status !== 'DONE' && t.status !== 'FILED' && (t.tags||[]).includes('paper-followup') && _isResearchSrc(t.noteId)).length;
     const _followupColor = _openFollowups === 0 ? '#4caf9e' : _openFollowups > 15 ? '#ff6b6b' : _openFollowups > 6 ? '#f0c040' : 'var(--acc)';
     researchHtml = `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
@@ -6422,7 +6444,7 @@ function openTaskModal(taskId) {
     // If all subtasks are done and at least one subtask exists, automatically mark the
     // parent task as DONE; otherwise set it to TODO. This optional behavior helps
     // streamline task management. If there are no subtasks, leave the status unchanged.
-    if (t.subtasks.length > 0) {
+    if (t.subtasks.length > 0 && t.status!=='FILED') {
       const allDone = t.subtasks.every(sub => sub.status === 'DONE');
       if (allDone && t.status!=='DONE') Planner.repeat(t);
       t.status = allDone ? 'DONE' : 'TODO';

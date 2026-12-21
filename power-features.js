@@ -14,9 +14,6 @@
 //                                  note.readingMinutes (additive).
 //    3. Note → tasks panel      — when viewing a note, list the
 //                                  tasks created from / linked to it.
-//    4. Daily review prompt     — when opening today's daily and
-//                                  yesterday left open tasks, offer
-//                                  a one-click carry-over.
 // ============================================================
 (function () {
   'use strict';
@@ -31,10 +28,7 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} },
   };
   const tk = () => (typeof window.todayKey === 'function' ? window.todayKey() : new Date().toISOString().slice(0, 10));
-  const lds = (d) => (typeof window.localDateStr === 'function'
-    ? window.localDateStr(d)
-    : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
-  const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); return lds(d); };
+
 
   // Hook window.render exactly once.
   function wrapRender() {
@@ -76,9 +70,9 @@
   function todayTasks() {
     const db = window.db; if (!db || !db.tasks) return [];
     const tkn = tk();
-    return db.tasks.filter(t => t.status !== 'DONE' && !t.deletedAt)
+    return db.tasks.filter(t => t.status === 'TODO' && !t.deletedAt)
       .map(t => {
-        let score = 0;
+        let score = t.focusDay === tkn ? 200 : 0;
         if (t.due === tkn) score += 100;
         else if (t.due && t.due < tkn) score += 80; // overdue
         if (t.priority === 'high') score += 30;
@@ -304,7 +298,7 @@
     const noteId = window._openNoteId;
     if (!noteId) return;
     const db = window.db; if (!db) return;
-    const tasks = (db.tasks || []).filter(t => t.noteId === noteId && !t.deletedAt);
+    const tasks = (db.tasks || []).filter(t => t.noteId === noteId && !t.deletedAt && t.status !== 'FILED');
     let panel = document.getElementById('noteTasksSection');
     if (!panel) {
       panel = document.createElement('div');
@@ -328,7 +322,7 @@
         </div>`;
       return;
     }
-    const open = tasks.filter(t => t.status !== 'DONE');
+    const open = tasks.filter(t => t.status !== 'DONE' && t.status !== 'FILED');
     const done = tasks.filter(t => t.status === 'DONE');
     panel.innerHTML = `
       <div class="row" style="justify-content:space-between;align-items:center;">
@@ -426,7 +420,7 @@
 
     if (!items.length) { panel.innerHTML = ''; panel.dataset.sig = ''; return; }
 
-    const noteTasks = (db.tasks || []).filter(t => t.noteId === noteId && !t.deletedAt);
+    const noteTasks = (db.tasks || []).filter(t => t.noteId === noteId && !t.deletedAt && t.status !== 'FILED');
     const norm = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
     const matchTask = (text) => noteTasks.find(t => norm(t.title) === norm(text));
 
@@ -493,78 +487,6 @@
   }
 
   // ====================================================================
-  //  4. Daily review prompt — yesterday's open tasks
-  // ====================================================================
-  function maybeShowDailyReview() {
-    if (window.route !== 'today') return;
-    const sel = window.selectedDailyDate || tk();
-    if (sel !== tk()) return; // only on today, not historical dates
-    const dismissKey = 'reviewDismissed:' + sel;
-    if (LS.get(dismissKey, '0') === '1') return;
-    const db = window.db; if (!db) return;
-
-    const ykey = yesterdayKey();
-    const yDaily = (db.notes || []).find(n => n.type === 'daily' && n.dateIndex === ykey && !n.deletedAt);
-    if (!yDaily) return;
-    const openTasks = (db.tasks || []).filter(t =>
-      t.noteId === yDaily.id && t.status !== 'DONE' && !t.deletedAt);
-    if (!openTasks.length) return;
-
-    // Anchor inside #content, prepend a banner.
-    const host = document.getElementById('content'); if (!host) return;
-    if (document.getElementById('dailyReviewBanner')) return; // already there
-
-    const banner = document.createElement('div');
-    banner.id = 'dailyReviewBanner';
-    banner.innerHTML = ` 
-      <div class="drb-head">
-        🌅 <strong>Yesterday left ${openTasks.length} open task${openTasks.length === 1 ? '' : 's'}.</strong>
-        <span class="muted" style="font-size:11px;">${esc(ykey)}</span>
-      </div>
-      <div class="drb-list">
-        ${openTasks.slice(0, 5).map(t => `
-          <div class="drb-item">
-            • ${LinkLabels.html(t.title)}${t.priority === 'high' ? ' <span class="pill" style="font-size:10px;">!</span>' : ''}
-          </div>`).join('')}
-        ${openTasks.length > 5 ? `<div class="muted" style="font-size:11px;">…and ${openTasks.length - 5} more</div>` : ''}
-      </div>
-      <div class="drb-actions">
-        <button class="btn" data-drb="carry">Carry over all to today</button>
-        <button class="btn" data-drb="skip">Skip</button>
-      </div>
-    `;
-    host.insertBefore(banner, host.firstChild);
-
-    banner.querySelector('[data-drb="carry"]').onclick = () => {
-      // Find / create today's daily note so we can attach.
-      const todayDaily = (db.notes || []).find(n =>
-        n.type === 'daily' && n.dateIndex === sel && !n.deletedAt);
-      const tnoteId = todayDaily ? todayDaily.id : null;
-      let created = 0;
-      openTasks.forEach(t => {
-        if (typeof window.createTask !== 'function') return;
-        window.createTask({
-          title: t.title,
-          due: sel,
-          noteId: tnoteId,
-          projectId: t.projectId || null,
-          priority: t.priority || 'medium',
-          description: t.description || '',
-          tags: Array.isArray(t.tags) ? t.tags.slice() : [],
-        });
-        created++;
-      });
-      LS.set(dismissKey, '1');
-      banner.remove();
-      if (typeof window.render === 'function') window.render();
-      // tiny toast
-      flashToast(`Carried over ${created} task${created === 1 ? '' : 's'}`);
-    };
-    banner.querySelector('[data-drb="skip"]').onclick = () => {
-      LS.set(dismissKey, '1');
-      banner.remove();
-    };
-  }
   function flashToast(msg) {
     const t = document.getElementById('qcToast');
     if (!t) return;

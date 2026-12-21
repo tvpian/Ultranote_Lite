@@ -187,7 +187,7 @@
       });
       const recurring = window._allRecurringTitles?.();
       (db.tasks || [])
-        .filter((t) => t.status !== 'DONE' && t.status !== 'DROPPED' && !t.deletedAt && !(typeof window.isUndivergedRecurringTask === 'function' && window.isUndivergedRecurringTask(t, recurring)))
+        .filter((t) => t.status !== 'DONE' && t.status !== 'FILED' && t.status !== 'DROPPED' && !t.deletedAt && !(typeof window.isUndivergedRecurringTask === 'function' && window.isUndivergedRecurringTask(t, recurring)))
         .forEach((t) => {
           items.push({
             type: 'Task',

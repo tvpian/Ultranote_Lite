@@ -83,8 +83,8 @@ The optional local MCP server exposes read-only search and fetch tools.
 
 ## Highlights
 
-- **Single rolling daily page** with template, scratchpad, task inbox, journal, and automatic rollover of incomplete tasks.
-- **Project-aware tasks** with TODO / DONE / BACKLOG, due dates, priorities, recurring schedules, and per-project task carry-forward.
+- **Single rolling daily page** with template, scratchpad, task inbox, journal, and a daily review for unfinished tasks.
+- **Project-aware tasks** with TODO / DONE / BACKLOG, due dates, priorities, recurring schedules, and separate project lists.
 - **Quick capture with prefix routing** (desktop `Alt+N`, mobile `+` FAB) — type one character to decide where it lands:
   - `!` high-priority task · `.` normal task · `>` full note · `j` today's journal · `#tag` idea with tag · _(no prefix)_ → idea
 - **🔬 Research mode**: quick capture from Chrome, **arXiv auto-parsing**, **topic-map picker** to file straight into the right project, and one-click undo.
@@ -125,11 +125,21 @@ The **Today** view is the front page of the app. Open it and you see, in one scr
 [Desktop preview](docs/screenshots/deadlines.png) · [Phone preview](docs/screenshots/deadlines-mobile.png)
 
 
-Incomplete tasks roll over automatically when you cross midnight (toggleable). Per-project tasks can auto-carry between days too.
+### Review remaining
+
+[Today on a phone](docs/screenshots/day-tasks-phone.png) · [Desktop review](docs/screenshots/day-desktop.png) · [Phone review](docs/screenshots/day-phone.png) · [Example routine](docs/workspace-guide.md#keep-today-manageable)
+
+- **Focus** pins up to three tasks. Use the star, or open **•••** on a phone. The daily note's editable Top 3 section stays separate.
+- **Tasks** holds your planned work. **Captured today** collects new Today tasks from phone and browser shortcuts and task entries from Quick Capture. Expand the heading to see them on busy days. Your existing shortcuts, link actions and monthly routine checkboxes still work.
+- **Unfinished from previous days** shows earlier open daily tasks. They stay on their original day until you act. **Review remaining** includes those tasks and today's open daily items. Select a filter and check individual rows or **Select all**. Confirm a single action for the selection.
+- **Today** moves the original tasks into today's list and keeps their deadlines. **Tomorrow** and **This week** set due dates and show tasks on the chosen day. Planner date changes also move these scheduled items. **Project** moves them to an active project. **Backlog** parks them for later.
+- **Reading** files one URL, DOI or arXiv identifier per task and keeps existing bookmark progress. **Research** files the task and context in the Research inbox. Find the original tasks and journals in **Review → Tasks → Filed**. Reopening leaves the bookmark or inbox entry in place. The bookmark icon on a link still saves a copy to Reading without retiring the task.
+- **Drop** asks for a reason. **Done** records completion, including the usual next occurrence for a repeating task. Filing and deferring do not count as completions.
+- **Suggest locally** sends up to 20 selected or filtered task summaries and up to 40 project names to the configured local model. Suggestions require your approval. Phone saves never invoke this step. The separate **Weekly cleanup** filter appears for tasks aged 30 days or more.
 
 <p align="center">
   <img src="docs/screenshots/17-backlog.png" width="820" alt="Today view with Unfinished from previous days and Backlog sections expanded"><br/>
-  <em>Below the active task list: <strong>📋 Unfinished from previous days</strong> (with FROM-date chips and overdue badges) and a per-day <strong>Backlog</strong> parking lot — nothing slips through the crack between days.</em>
+  <em>Below the active task list: <strong>📋 Unfinished from previous days</strong> (with FROM-date chips and overdue badges) and a shared <strong>Backlog</strong> parking lot — nothing slips through the crack between days.</em>
 </p>
 
 On a phone, [sign-in](docs/screenshots/mobile-sign-in.png) uses a blue mountain scene on first visit. Once the browser has a saved theme, sign-in follows the device’s cached palette and scenery preference.
@@ -716,7 +726,7 @@ When changing the offline editor or its dependencies, bump `CACHE` in `sw.js`. A
   }],
   "tasks": [{
     "id": "string", "title": "string",
-    "status": "TODO | DONE | BACKLOG",
+    "status": "TODO | DONE | BACKLOG | DROPPED | FILED",
     "noteId": "string | null", "projectId": "string | null",
     "due": "YYYY-MM-DD | null",
     "priority": "high | medium | low",

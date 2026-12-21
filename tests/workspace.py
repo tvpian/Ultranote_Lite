@@ -2657,6 +2657,96 @@ def check_deep_reader(page,go,url):
 
 
 
+def check_day_review(page,go,url):
+    go('today')
+    page.set_viewport_size({'width':1360,'height':920})
+    page.evaluate("""async()=>{
+      const day=todayKey(), old=DayPlan.shift(day,-34), yesterday=DayPlan.shift(day,-1);
+      const daily=createDailyNoteFor(day);
+      for(const [id,title] of [['focus','Measure gripper accuracy'],['robot','Review simulation results'],['paper','[Reward learning](https://example.org/rl-grasp)'],['watch','[Policy demo](https://example.org/robot-demo)'],['later','Reset camera calibration'],['idea','Compare three policies'],['omit','Obsolete plan']]){
+        const note=id==='later'?createDailyNoteFor(old):id==='omit'?createDailyNoteFor(yesterday):daily;
+        const t=createTask({title,noteId:note.id,description:'Original context'});
+        t.id='day-'+id;t.captured=['paper','watch'].includes(id);
+      }
+      window._tasksCollapsed=window._capturesCollapsed=false;
+      await persistDB();render();
+    }""")
+    def task(name):
+        return next(t for t in page.context.request.get(url+'/api/db').json()['tasks'] if t['id']=='day-'+name)
+    page.fill('#scratch','Preserve scratch notes')
+    page.fill('#workForm textarea','Draft for work')
+    if not page.locator('[data-star="day-focus"]').is_visible():
+        page.click('.compact-controls[aria-label="daily tasks"] [data-all]')
+    page.locator('[data-star="day-focus"]').click()
+    page.wait_for_selector('.day-focus [data-id="day-focus"]')
+    assert task('focus')['focusDay']==page.evaluate('todayKey()')
+    if os.getenv('DAY_SHOTS'): page.locator('.today-tasks').screenshot(path='/tmp/day-tasks.png')
+    page.set_viewport_size({'width':375,'height':900})
+    page.wait_for_function("document.querySelector('aside').getBoundingClientRect().right<=1")
+    page.locator('.day-focus .task-more').click()
+    assert page.is_visible('.day-focus [data-star]') and page.is_visible('.day-focus [data-b]')
+    page.locator('.day-focus .task-more').click()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if os.getenv('DAY_SHOTS'):
+        page.locator('.today-tasks').evaluate("el=>el.scrollIntoView({block:'center'})")
+        page.wait_for_timeout(2100)
+        page.locator('.today-tasks').screenshot(path='/tmp/day-tasks-phone.png')
+    page.set_viewport_size({'width':1360,'height':920})
+    page.click('#dayOpen')
+    panel=page.locator('#dayReview')
+    def el(key): return panel.locator('[data-'+key+']')
+    def check(title): panel.locator('.day-item').filter(has_text=title).locator('input').check()
+    def act(name,reason=None):
+        el('action="'+name+'"').click()
+        if reason: el('reason').fill(reason)
+        el('apply').click()
+        panel.locator('form').wait_for(state='hidden')
+        assert 'saved' in el('message').inner_text()
+    el('filter').select_option('weekly')
+    check('Reset camera')
+    act('tomorrow')
+    assert task('later')['due']==page.evaluate('DayPlan.shift(todayKey(),1)')
+    el('filter').select_option('links')
+    el('search').fill('example.org/')
+    check('Reward learning')
+    check('Policy demo')
+    if os.getenv('DAY_SHOTS'): panel.screenshot(path='/tmp/day-desktop.png')
+    for width in [375,320]:
+        page.set_viewport_size({'width':width,'height':710})
+        assert panel.evaluate('p=>p.scrollWidth<=innerWidth&&p.scrollHeight<=innerHeight+1')
+        if width==375 and os.getenv('DAY_SHOTS'): panel.screenshot(path='/tmp/day-phone.png')
+    act('reading')
+    for name in ('paper','watch'):
+        t=task(name)
+        assert t['status']=='FILED' and not t['completedAt'] and t['description']=='Original context'
+    el('search').fill('')
+    el('filter').select_option('all')
+    check('Compare three policies')
+    el('ai').click()
+    el('tip').first.wait_for()
+    assert task('idea')['status']=='TODO'
+    el('tip').first.click()
+    el('apply').click()
+    panel.locator('form').wait_for(state='hidden')
+    assert task('idea')['filed']['destination']=='research'
+    check('Obsolete plan')
+    act('drop','No longer relevant')
+    assert task('omit')['status']=='DROPPED'
+    el('close').click()
+    panel.wait_for(state='detached')
+    assert page.input_value('#scratch')=='Preserve scratch notes'
+    assert page.input_value('#workForm textarea')=='Draft for work'
+    page.set_viewport_size({'width':1360,'height':900})
+    go('review')
+    page.click('[data-rv-tab=tasks]')
+    page.click('[data-queue=filed]')
+    page.locator('#rvTasks [data-restore="day-paper"]').click()
+    page.wait_for_selector('#rvTasks [data-restore="day-paper"]',state='detached')
+    assert page.evaluate("db.tasks.find(t=>t.id==='day-paper').status==='TODO'")
+    print('Daily review passed')
+
+
+
 def exercise(browser, url):
     check_signed_out_capture(browser,url)
     context = browser.new_context(viewport={"width": 1360, "height": 900})
@@ -2796,6 +2886,7 @@ def exercise(browser, url):
     check_extension(browser,url)
     check_deep_reader(page,go,url)
     print("Chrome captures passed")
+    check_day_review(page,go,url)
     assert not errors, errors
     print('Workspace passed')
     context.close()
@@ -2841,6 +2932,7 @@ with tempfile.TemporaryDirectory() as directory:
         const data=JSON.parse(opts.body);
         const prompt=data.messages[0].content;
         const reply=value=>Response.json({choices:[{message:{content:JSON.stringify(value)}}]});
+        if(prompt.includes('Suggest a daily review')) return reply({suggestions:[{task:0,action:'research',reason:'A possible research question'}]});
         if(prompt.includes('Explain the selected passage')) return reply({answer:'The model scores recorded actions. The passage does not specify what makes an action successful.'});
         if(prompt.includes('engineering work summary')){
           const input=JSON.parse(data.messages[1].content);

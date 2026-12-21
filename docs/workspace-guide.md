@@ -21,6 +21,16 @@ These examples use sample records and simulated model responses.
 | A reflection on your work | Review | Pick a date range and open the reflection note. It starts with completions and proposed priorities. Reopening the same period returns to the saved note. |
 | A summary of the field | Research → Monthly synthesis | Describe what changed, the evidence that changed your mind and the questions still open. Update your topic maps. |
 
+## Keep Today manageable
+
+**In the morning**, open **Today → Review remaining → Yesterday** if yesterday has open items. Select work you intend to do and choose **Today → Apply**. Star up to three tasks to keep them at the top. You can also choose **Focus** directly in the review sheet.
+
+**During the day**, use your existing Android Today shortcut. Open **Captured today** to find your new links. Use **Notes** beside a link if you start reading immediately. Leave the monthly routines in their own section.
+
+**Before finishing**, open **Review remaining**. Filter by **Links**, select the papers you intend to read, and choose **Reading → Apply**. Send unassessed leads to **Research**. Pick a date for an actual commitment. Use **Backlog** if you have no date yet. You can close the sheet without processing every item.
+
+**Once a week**, check **8+ days**, **Weekly cleanup** and **Possible duplicates** when those filters appear. Age is measured from the original daily date. At 3 days the app suggests revisiting, at 8 days scheduling or parking, at 15 days reconsidering, and at 30 days weekly cleanup. These reminders never move, merge or delete anything.
+
 ## Read a paper in depth
 
 Suppose you saved a robot learning project to Today on your phone. You want to know whether its reward model would work on your camera recordings.

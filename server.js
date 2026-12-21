@@ -576,6 +576,7 @@ phoneCapture.install(app,readData,writeData,readingJobs);
 const insights=require('./insight-service');
 insights.install(app,readData,writeData);
 require('./source-note-service').install(app,readData,writeData);
+require('./day-review-service').install(app,readData,writeData,readingJobs);
 require('./reader-service').install(app,readData,writeData,attachmentPath);
 
 app.get('/api/db', (req, res) => {
@@ -1257,7 +1258,7 @@ migrateAttachmentsToDisk();
 // Serve the browser bundle and reference prompts after authentication.
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
-  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/source-notes.js', '/deep-reader.js', '/deep-reader.css', '/paper-view.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
+  '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/source-notes.js', '/day-plan.js', '/day-review.js', '/day-review.css', '/deep-reader.js', '/deep-reader.css', '/paper-view.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
   '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);

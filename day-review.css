@@ -1,0 +1,99 @@
+/* Keep the task controls aligned with the existing Today grid. */
+#dayBar,#dayBar>span,#dayOpen {display:flex;align-items:center;gap:7px}
+#dayBar {justify-content:space-between;font-size:12px;color:var(--muted);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--btn-border)}
+#dayBar strong {color:var(--fg);font-size:13px}
+#dayBar svg,#dayOpen b {color:var(--acc)}
+#dayBar #dayOpen {font-size:12px;min-height:34px;white-space:nowrap;padding:5px 10px;border-radius:10px}
+#dayOpen b {font-variant-numeric:tabular-nums}
+#taskList .day-focus {background:var(--work-accent);border-color:color-mix(in srgb,var(--acc) 50%,var(--border))}
+#taskList .day-star {padding:3px 6px;line-height:1;color:var(--muted)}
+#taskList .day-star[aria-pressed=true] svg {color:var(--acc);fill:currentColor}
+#taskList .day-group>button:first-child {display:flex;align-items:center;gap:6px;text-align:left;color:var(--fg);background:none;border:0;font:inherit;font-size:13px;font-weight:600;cursor:pointer;width:100%;min-height:32px;padding:4px 2px}
+#taskList .day-group>button:first-child span {font-size:12px;color:var(--muted);font-weight:400;margin-left:auto}
+#taskList .today-group>.row {min-width:0}
+/* Give titles the available width. Destructive controls open in place. */
+.today-tasks #taskList .task-actions {align-items:center;gap:4px!important}
+.today-tasks #taskList .task-more {display:inline-flex;justify-content:center;align-items:center;order:2;padding:5px 8px;font-size:11px;color:var(--muted)}
+.today-tasks #taskList .task-more[aria-expanded=true] {color:var(--acc);border-color:var(--acc)}
+.today-tasks #taskList .task-more[aria-expanded=false] ~ :is([data-b],[data-drop],[data-del]) {display:none!important}
+.today-tasks #taskList .task-more[aria-expanded=true] ~ :is([data-b],[data-drop],[data-del]) {order:3}
+.today-tasks #taskList .web-ref bdi {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.today-tasks #taskList .row:has(>label .web-ref)>.task-actions:has(.task-more[aria-expanded=true]) {width:100%;justify-content:flex-end}
+@media(min-width:661px) {
+  .today-tasks #taskList .task-actions button {height:32px;min-width:32px}
+  .today-tasks #taskList .task-actions [data-edit] {padding-inline:6px}
+}
+@media(max-width:779px),(min-width:901px) and (max-width:1023px){
+  .today-grid .today-lists {max-height:clamp(310px,58dvh,560px);overflow:auto;scroll-padding:8px}
+  .today-grid .today-lists .compact-scroll {max-height:none;overflow:visible}
+  #dayBar {flex-wrap:wrap;gap:4px}
+  #dayBar #dayOpen {padding:6px;min-height:38px}
+  #taskList .day-group>button:first-child {min-height:38px}
+}
+body:has(#dayReview[open]) {overflow:hidden}
+#dayReview {
+  --rule:var(--btn-border,var(--border));
+  --shade:color-mix(in srgb,var(--fg) 4%,var(--card));
+  --tint:color-mix(in srgb,var(--acc) 10%,var(--card));
+  width:min(620px,96vw);height:fit-content;max-width:100vw;max-height:min(770px,92dvh);
+  padding:0;margin:auto;box-sizing:border-box;overflow:hidden;color:var(--fg);background:var(--card);
+  border:1px solid var(--rule);border-radius:20px;box-shadow:0 18px 70px #0004;font:14px/1.45 var(--font,system-ui,sans-serif)
+}
+#dayReview::backdrop {background:rgb(0 0 0 / 55%);backdrop-filter:blur(5px)}
+#dayReview[open] {display:flex;flex-direction:column}
+#dayReview * {box-sizing:border-box;min-width:0}
+#dayReview [hidden] {display:none!important}
+#dayReview :is(header,.day-line) {display:flex;justify-content:space-between;align-items:center;gap:10px}
+#dayReview header {padding:18px 22px 12px}
+#dayReview header small {font-size:10px;font-weight:750;letter-spacing:.15em;color:var(--acc)}
+#dayReview h2 {font-size:21px;letter-spacing:-.035em;line-height:1.35;margin:2px 0}
+#dayReview :is(button,select,input:not([type=checkbox])) {
+  font:inherit;font-size:13px;border:1px solid var(--rule);border-radius:10px;background:var(--card);
+  color:var(--fg);min-height:39px;max-width:100%;width:auto;padding:8px 10px;margin:0
+}
+#dayReview :is(button,select,label) {cursor:pointer}
+#dayReview button {font-weight:580;line-height:1.3}
+#dayReview button:disabled {opacity:.54;cursor:default}
+#dayReview :is(button:enabled:hover,[data-ai]) {color:var(--acc);background:var(--tint)}
+#dayReview :is(button:enabled:hover,input:focus,select:focus) {border-color:var(--acc)}
+#dayReview button[data-apply] {color:var(--bg);background:var(--acc);padding-inline:24px}
+#dayReview .day-tools {padding:0 22px 9px;border-bottom:1px solid var(--rule)}
+#dayReview .day-tools .day-line+.day-line {margin-top:10px}
+#dayReview [data-search] {flex:1;background:var(--shade)}
+#dayReview [data-filter] {max-width:46%}
+#dayReview label {display:flex;align-items:center;gap:11px;font-size:13px}
+#dayReview input[type=checkbox] {flex:none;margin:0;height:18px;width:18px;accent-color:var(--acc)}
+#dayReview [data-list] {min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain}
+#dayReview .day-item {border-bottom:1px solid var(--rule)}
+#dayReview .day-item:has(input:checked) {background:var(--tint)}
+#dayReview .day-item label {padding:13px 22px;overflow-wrap:anywhere}
+#dayReview .day-item strong {font-weight:600;font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#dayReview .day-item small {color:var(--muted);font-size:12px;display:block;margin-top:3px}
+#dayReview .day-tip {margin:0 20px 12px 50px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+#dayReview .day-tip button {color:var(--acc);min-height:34px;margin-right:4px}
+#dayReview [data-list]>p {padding:28px;text-align:center;color:var(--muted)}
+#dayReview footer {border-top:1px solid var(--rule);padding:12px 20px 18px;background:var(--shade);overflow:auto;max-height:52%}
+#dayReview [data-message] {font-size:13px;color:var(--muted);margin-bottom:9px;overflow-wrap:anywhere}
+#dayReview [data-message]:empty {display:none}
+#dayReview [data-choices] {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#dayReview [data-choices] button {padding-inline:3px}
+#dayReview form p {font-size:13px;color:var(--muted);margin:4px 0 12px}
+#dayReview form :is(select,input:not([type=checkbox])) {width:100%;margin-bottom:12px}
+@media(max-width:570px){
+  #dayReview {width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
+  #dayReview header {padding:12px 14px}
+  #dayReview .day-tools {padding:0 14px 9px}
+  #dayReview :is(button,input:not([type=checkbox]),select) {min-height:41px;font-size:13px;padding-inline:7px}
+  #dayReview input:not([type=checkbox]) {font-size:16px}
+  #dayReview .day-item label {padding:12px 14px}
+  #dayReview .day-tip {margin-left:42px}
+  #dayReview footer {padding:10px 12px 14px}
+  #dayReview [data-choices] {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  #dayReview [data-action=focus] {grid-column:span 2}
+  #dayReview [data-action=done] {grid-column:span 2}
+}
+@media(max-height:510px){
+  #dayReview {overflow:auto;display:block}
+  #dayReview [data-list] {max-height:45dvh}
+  #dayReview footer {max-height:none}
+}

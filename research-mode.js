@@ -936,7 +936,7 @@ Things outside UltraNote that compound. Adopt one at a time.
       if (nb && src.notebookId === nb.id) return true;
       return false;
     };
-    const followups = (db.tasks || []).filter(t => !t.deletedAt && t.status !== 'DONE' && (t.tags || []).includes('paper-followup') && isResearchSource(t.noteId));
+    const followups = (db.tasks || []).filter(t => !t.deletedAt && t.status !== 'DONE' && t.status !== 'FILED' && (t.tags || []).includes('paper-followup') && isResearchSource(t.noteId));
     const followupsByNote = new Map();
     followups.forEach(t => {
       const arr = followupsByNote.get(t.noteId) || [];
