@@ -44,8 +44,10 @@ class Deployment(unittest.TestCase):
         Path('attachments').mkdir()
         Path('attachments/book').write_text('page')
         Path('node_modules').mkdir()
-        self.args = SimpleNamespace(unit='test.service', branch='local', mode='apply', baseline=self.base)
+        self.args = SimpleNamespace(unit=b.PM2, branch='local', mode='apply', baseline=self.base)
         self.events = []
+        self.original_service = b.service
+        self.original_check = b.check_service
         real_run = b.run
         def fake_run(*args, **kwargs):
             return '' if args[0] == 'ss' else real_run(*args, **kwargs)
@@ -139,6 +141,70 @@ class Deployment(unittest.TestCase):
         self.assertEqual(b.start.call_count, 2)
         with self.assertRaisesRegex(RuntimeError, 'paused'):
             b.update(self.args, {})
+
+
+    def make_preview(self):
+        b.git("fetch", str(self.live), "local", cwd=self.remote)
+        b.git("merge", "--ff-only", "FETCH_HEAD", cwd=self.remote)
+        self.release('package-lock.json', '{"lockfileVersion":3,"packages":{"":{}}}')
+        self.args.mode = 'preview'
+        self.args.baseline = self.old
+        self.args.candidate = self.target
+
+    def test_preview_preserves_local_work(self):
+        self.make_preview()
+        Path('example').write_bytes(b'\0staged')
+        b.git('add', 'example')
+        Path('example').write_bytes(b'\0edited')
+        Path('private').write_text('local')
+        before = b.git('status', '--porcelain')
+        status = {}
+        self.assertIn('Preview passed', b.update(self.args, status))
+        folder = Path(status['preview'])
+        self.assertEqual((folder / 'candidate/example').read_bytes(), b'\0edited')
+        self.assertEqual((folder / 'untracked/private').read_text(), 'local')
+        self.assertFalse((folder / 'candidate/private').exists())
+        self.assertFalse((folder / 'candidate/.env').exists())
+        self.assertEqual(b.git('status', '--porcelain'), before)
+        self.assertEqual(b.git('rev-parse', 'HEAD'), self.old)
+        self.assertEqual(b.git('show', ':example'), '\0staged')
+        self.assertFalse(self.events)
+
+    def test_preview_conflict(self):
+        self.make_preview()
+        os.chdir(self.remote)
+        Path('example').write_text('remote')
+        self.args.candidate = self.commit()
+        os.chdir(self.live)
+        Path('example').write_text('local')
+        with self.assertRaisesRegex(RuntimeError, 'git apply failed'):
+            b.update(self.args, {})
+        self.assertEqual(Path('example').read_text(), 'local')
+        self.assertFalse(self.events)
+
+    def test_preview_collision(self):
+        self.make_preview()
+        Path('package-lock.json').write_text('private')
+        with self.assertRaisesRegex(RuntimeError, 'overlaps release'):
+            b.update(self.args, {})
+        self.assertEqual(Path('package-lock.json').read_text(), 'private')
+        self.assertFalse(self.events)
+
+    def test_pm2_actions(self):
+        app = dict(pm_id=4, pm2_env=dict(status='online'))
+        with patch.object(b, 'service', self.original_service), patch.object(b, 'pm2_app', return_value=app), \
+                patch.object(b, 'run') as command:
+            b.service(b.PM2, 'stop')
+            command.assert_called_once_with('pm2', 'stop', '4')
+            app['pm2_env']['status'] = 'stopped'
+            b.service(b.PM2, 'start')
+            command.assert_called_with('pm2', 'restart', '4')
+
+    def test_pm2_wrong_listener(self):
+        app = dict(pid=42, pm2_env=dict(status='online'))
+        with patch.object(b, 'pm2_app', return_value=app), patch.object(b, 'listener', return_value=43):
+            with self.assertRaisesRegex(RuntimeError, 'does not match'):
+                self.original_check(b.PM2)
 
 
 if __name__ == '__main__':

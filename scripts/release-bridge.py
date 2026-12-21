@@ -7,12 +7,14 @@ import json
 import os
 from pathlib import Path
 import re
+import pwd
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 
+PM2 = 'pm2:ultranote'
 CHANNEL = 'refs/heads/deploy/approved'
 SOURCE = 'refs/heads/codex/compact-workspace'
 STATE = Path.home() / '.local/state/ultranote-release'
@@ -51,8 +53,40 @@ def healthy():
         client.close()
 
 
+def pm2_app():
+    # The system unit owns the daemon. Only the individual app may be stopped.
+    user = pwd.getpwuid(os.getuid()).pw_name
+    unit = 'pm2-' + user + '.service'
+    home = Path(ENV.get('PM2_HOME', Path.home() / '.pm2'))
+    require((home / 'rpc.sock').is_socket() and (home / 'pm2.pid').is_file(),
+            'Existing PM2 socket and PID required')
+    run('systemctl', 'is-active', unit)
+    daemon = int(run('systemctl', 'show', '-p', 'MainPID', '--value', unit))
+    require(daemon > 1 and daemon == int((home / 'pm2.pid').read_text()) and
+            Path('/proc/%d' % daemon).stat().st_uid == os.getuid(), 'Wrong PM2 daemon')
+    # Never log jlist, which includes the environment of every managed app.
+    apps = [app for app in json.loads(run('pm2', 'jlist')) if app.get('name') == 'ultranote']
+    require(len(apps) == 1, 'Expected one ultranote app')
+    app = apps[0]
+    meta = app['pm2_env']
+    require(type(app['pm_id']) is int and app['pm_id'] >= 0 and
+            meta['exec_mode'] == 'fork_mode' and not meta.get('watch') and
+            Path(meta['pm_cwd']).samefile('.') and
+            Path(meta['pm_exec_path']).samefile('server.js'), 'Unexpected PM2 app or watch mode')
+    return app
+
+
 def service(unit, action):
-    run('systemctl', '--user', action, unit)
+    if unit != PM2:
+        run('systemctl', '--user', action, unit)
+        return
+    app = pm2_app()
+    require(action in ('start', 'stop'), 'Unsupported PM2 operation')
+    if action == 'start':
+        require(app['pm2_env']['status'] in ('stopped', 'errored'), 'App already running')
+    elif app['pm2_env']['status'] == 'stopped':
+        return
+    run('pm2', 'restart' if action == 'start' else 'stop', str(app['pm_id']))
 
 
 def listener():
@@ -63,9 +97,14 @@ def listener():
 
 
 def check_service(unit):
-    require(re.fullmatch(r'[a-zA-Z0-9][\w@.-]*\.service', unit), 'Invalid user service')
-    service(unit, 'is-active')
-    pid = int(run('systemctl', '--user', 'show', '-p', 'MainPID', '--value', unit))
+    if unit == PM2:
+        app = pm2_app()
+        require(app['pm2_env']['status'] == 'online', 'PM2 app offline')
+        pid = app['pid']
+    else:
+        require(re.fullmatch(r'[a-zA-Z0-9][\w@.-]*\.service', unit), 'Invalid user service')
+        service(unit, 'is-active')
+        pid = int(run('systemctl', '--user', 'show', '-p', 'MainPID', '--value', unit))
     require(pid > 1 and listener() == pid and Path('/proc/%d/cwd' % pid).samefile('.'),
             'Service working directory does not match checkout')
     require(Path('/proc/%d/exe' % pid).samefile(shutil.which('node')),
@@ -80,7 +119,7 @@ def doctor(unit):
         'HEAD': lambda: git('rev-parse', 'HEAD'),
         'Behind / ahead': lambda: git('rev-list', '--left-right', '--count', '@{u}...HEAD'),
         'Changed or untracked paths': lambda: len(git('status', '--porcelain').splitlines()),
-        'Node (use 24 LTS)': lambda: run('node', '-v'),
+        'Node': lambda: run('node', '-v'),
         'npm': lambda: run('npm', '-v'),
         'Database present': lambda: Path('data.json').is_file(),
         'Attachments present': lambda: Path('attachments').is_dir(),
@@ -150,19 +189,67 @@ def activate(unit, branch, old, new, folder):
         raise RuntimeError('Previous version restarted. ' + str(error)) from error
 
 
+def preview(args, old, status):
+    """Test an explicit first upgrade without fetching into the live repository."""
+    require(git('branch', '--show-current') == args.branch and old == args.baseline,
+            'Preview requires the exact reviewed live branch and HEAD as baseline')
+    require(not git('ls-files', '-u'), 'Unresolved live conflicts')
+    folder = Path(tempfile.mkdtemp(prefix='preview-', dir=STATE))
+    status.update(preview=str(folder), candidate=args.candidate)
+    bundle = str(folder / 'live.bundle')
+    git('bundle', 'create', bundle, 'refs/heads/' + args.branch, timeout=600)
+    git('bundle', 'verify', bundle)
+    # git's own file output preserves binary content and final newlines.
+    for name, flags in [('index', ['--cached']), ('work', []), ('combined', [old])]:
+        git('diff', '--binary', '--no-ext-diff', '--no-textconv',
+            '--output=' + str(folder / (name + '.patch')), *flags)
+    names = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '-z'],
+                                    env=ENV).split(b'\0')
+    untracked = [Path(os.fsdecode(raw)) for raw in names if raw]
+    status['untracked_count'] = len(untracked)
+    for path in untracked:
+        require(path.is_file() or path.is_symlink(), 'Review special untracked paths manually')
+        dest = folder / 'untracked' / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, dest, follow_symlinks=False)
+    stage = folder / 'candidate'
+    git('clone', '--no-checkout', '--single-branch', '--branch', SOURCE.split('/', 2)[2],
+        git('remote', 'get-url', 'origin'), str(stage), timeout=600)
+    git('merge-base', '--is-ancestor', old, args.candidate, cwd=stage)
+    git('merge-base', '--is-ancestor', args.candidate, 'HEAD', cwd=stage)
+    git('checkout', '--detach', args.candidate, cwd=stage)
+    git('remote', 'remove', 'origin', cwd=stage)
+    require(not any((stage / path).exists() or (stage / path).is_symlink() for path in untracked),
+            'Untracked path overlaps release. Review private preview')
+    patch = folder / 'combined.patch'
+    if patch.stat().st_size:
+        git('apply', '--3way', '--index', str(patch), cwd=stage)
+    require(git('rev-parse', 'HEAD') == old, 'Live checkout moved')
+    run('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', cwd=stage, timeout=900)
+    run('npm', 'test', cwd=stage, timeout=900)
+    check_service(args.unit)
+    return 'Preview passed with tracked edits. Review untracked files separately. No deployment'
+
+
+
 def update(args, status):
     old = git('rev-parse', 'HEAD')
     status['before'] = old
     require(Path(git('rev-parse', '--show-toplevel')).samefile('.'), 'Run at checkout root')
     require(git('remote', 'get-url', 'origin') in REMOTE, 'Unexpected origin')
     require(git('rev-parse', '--is-shallow-repository') == 'false', 'Full Git history required')
-    clean(args.branch, old)
-    require(run('node', '-v').startswith('v24.'), 'Use Node 24 LTS')
+    if args.mode != 'preview':
+        clean(args.branch, old)
+    version = run('node', '-v')
+    require(version.startswith('v24.') or (args.unit == PM2 and version == 'v25.7.0'),
+            'Use Node 24 LTS or audited PM2 runtime 25.7.0')
     check_service(args.unit)
     require(Path('data.json').is_file() and Path('attachments').is_dir() and
             Path('node_modules').is_dir(), 'Missing runtime files')
     require(not any(Path(p).is_symlink() for p in ('data.json', 'attachments', 'node_modules')),
             'Review symlinked runtime paths manually')
+    if args.mode == 'preview':
+        return preview(args, old, status)
     release = git('ls-remote', '--refs', 'origin', CHANNEL)
     if not release:
         return 'No approved release'
@@ -212,11 +299,19 @@ def update(args, status):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=['doctor', 'check', 'apply'], default='doctor', nargs='?')
-    parser.add_argument('--unit', default='')
+    parser.add_argument('mode', choices=['doctor', 'preview', 'check', 'apply'], default='doctor', nargs='?')
+    manager = parser.add_mutually_exclusive_group()
+    manager.add_argument('--unit', default='')
+    manager.add_argument('--pm2', action='store_const', const=PM2, dest='unit')
+    parser.add_argument('--candidate', help='Full reviewed SHA for preview only')
     parser.add_argument('--branch', default='codex/workspace-search-sync')
     parser.add_argument('--baseline', default='7f75da15571addfcd732db58ffa1b952ac00a98a')
     args = parser.parse_args()
+    if args.mode == 'preview':
+        if not re.fullmatch('[a-f0-9]{40}', args.candidate or ''):
+            parser.error('preview requires --candidate with full SHA')
+    elif args.candidate:
+        parser.error('--candidate is restricted to preview')
     if args.mode == 'doctor':
         doctor(args.unit)
         return 0

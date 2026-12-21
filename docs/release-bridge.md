@@ -11,9 +11,31 @@ cd /absolute/path/to/UltraNote
 python3 scripts/release-bridge.py doctor
 ```
 
-If the listener directory differs, locate the actual installation before proceeding. Confirm the existing backup schedule and restore path. Check the listener's systemd unit via its PID and /proc/PID/cgroup. This implementation supports only a user systemd unit running Node 24 directly, with the same node executable on PATH, local login on 127.0.0.1 port 3366, standard data paths, GNU cp, ss, Git, Python 3.9+ and npm. A shell wrapper, Docker, PM2, or system service requires separate integration. Do not replace the live service to fit this script.
+If the listener directory differs, locate the actual installation before proceeding. Confirm the existing backup schedule and restore path. Check the listener's systemd unit via its PID and /proc/PID/cgroup. This implementation supports a user systemd unit running Node 24 directly or the PM2 configuration below, with the same node executable on PATH, local login on 127.0.0.1 port 3366, standard data paths, GNU cp, ss, Git, Python 3.9+ and npm. A shell wrapper, Docker or other system service requires separate integration. Do not replace the live service to fit this script.
 
 Before onboarding, preserve the local branch, staged and unstaged diffs, untracked files and configuration in a private backup outside the checkout. Verify a consistent data.json and attachments backup. Review local edits and reconcile them privately with the source branch in an isolated copy. Never push local fixes containing secrets or user data. Review and test that integration before any live changes. The updater requires a clean full checkout on codex/workspace-search-sync containing 7f75da15571addfcd732db58ffa1b952ac00a98a or a reviewed common baseline supplied with --baseline. No automatic stashing or conflict resolution.
+
+## Existing PM2 installations
+
+Use `--pm2` in place of `--unit UNIT.service` for every command and in ExecStart. Run as the existing PM2 owner. Put the Node installation's bin directory first in PATH. Set PM2_HOME to the existing daemon directory, normally $HOME/.pm2. The bridge verifies the active system unit pm2-USERNAME.service against the PM2 PID file and owner, the unique fork-mode ultranote app, server.js, working directory, Node executable and port 3366 listener. Disablement of PM2 watch must already be in effect. If these checks fail, investigate without changing the live service. The bridge targets the app by numeric PM2 ID. It never restarts the daemon or runs pm2 save.
+
+Node 25.7.0 is accepted for this existing PM2 deployment. Plan an independent move to a supported Node LTS release. Never print pm2 jlist or process environments in a report.
+
+## Preview a pinned initial upgrade
+
+This one-time mode allows a dirty checkout, changed dependency manifests and a missing approval branch. It cannot activate code. Verify the script, review the candidate including dependencies and test scripts, and run from the live repository root with a separate copy of the script. Use full SHA values independently confirmed on the host. Only use an audited candidate that contains the current live HEAD. Keep the state directory outside the checkout.
+
+```sh
+python3 "$BRIDGE" doctor --pm2
+python3 "$BRIDGE" preview --pm2 --baseline "$LIVE_SHA" --candidate "$REVIEWED_SHA"
+```
+
+The private preview directory in the status report contains a verified Git bundle of the live branch, separate binary-capable patches of staged, unstaged and combined tracked edits, untracked file copies, and a detached candidate clone with no push remote. Keep all of it private. Avoid editing the checkout during the snapshot. Ignored data and configuration stay on the host and need independent backups. Confirm backup coverage before making any live changes.
+
+The script attempts to apply the combined tracked edits with a three-way merge in the clone. Untracked files stay separate and require manual review. Conflicts stop the preview. Resolve them only in the private candidate, review the staged diff and any missing untracked code, then run `npm ci --ignore-scripts --no-audit --no-fund` and `npm test` there. Do not copy production data into tests. The clone isolates files, not account permissions. Test commands run as your user.
+
+A passing preview is evidence for a separately reviewed first deployment. It does not authorize a release or change what the timer accepts. The initial dependency upgrade, configuration backup and reconciliation of local edits require a separate supervised rollout. For subsequent automatic checks use a clean live branch containing the integrated candidate, an approved release ref and the safeguards below. Never schedule preview as a timer.
+
 
 ## Approval and trust
 
