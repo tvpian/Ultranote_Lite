@@ -72,12 +72,22 @@ body:has(#dayReview[open]) {overflow:hidden}
 #dayReview .day-tip {margin:0 20px 12px 50px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 #dayReview .day-tip button {color:var(--acc);min-height:34px;margin-right:4px}
 #dayReview [data-list]>p {padding:28px;text-align:center;color:var(--muted)}
-#dayReview footer {border-top:1px solid var(--rule);padding:12px 20px 18px;background:var(--shade);overflow:auto;max-height:52%}
-#dayReview [data-message] {font-size:13px;color:var(--muted);margin-bottom:9px;overflow-wrap:anywhere}
+#dayReview .day-actions {flex:none;border-top:1px solid var(--rule);padding:14px 20px 18px;background:var(--shade);
+  overflow:auto;max-height:56dvh;overscroll-behavior:contain;color:var(--fg)}
+#dayReview [data-message] {font-size:15px;font-weight:650;color:var(--fg);margin-bottom:9px;overflow-wrap:anywhere}
 #dayReview [data-message]:empty {display:none}
 #dayReview [data-choices] {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-#dayReview [data-choices] button {padding-inline:3px}
-#dayReview form p {font-size:13px;color:var(--muted);margin:4px 0 12px}
+#dayReview [data-choices] button[data-action] {
+  padding-inline:3px;min-height:44px;font-size:14px;font-weight:650;color:var(--fg);
+  border-color:color-mix(in srgb,var(--fg) 38%,var(--card));
+  background:color-mix(in srgb,var(--fg) 9%,var(--card))
+}
+#dayReview [data-choices] button:disabled {opacity:1;color:color-mix(in srgb,var(--fg) 72%,var(--card));background:var(--card);border-color:var(--rule)}
+#dayReview [data-choices] button:enabled:is(:hover,:focus-visible) {background:var(--fg);color:var(--card);border-color:var(--fg)}
+#dayReview .day-actions button:focus-visible {outline:2px solid var(--acc);outline-offset:1px}
+#dayReview form [data-prompt] {font-size:16px}
+#dayReview form button[data-apply] {background:var(--fg);color:var(--card);font-weight:700}
+#dayReview form p {font-size:14px;color:var(--fg);margin:4px 0 12px}
 #dayReview form :is(select,input:not([type=checkbox])) {width:100%;margin-bottom:12px}
 @media(max-width:570px){
   #dayReview {width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom)}
@@ -87,13 +97,24 @@ body:has(#dayReview[open]) {overflow:hidden}
   #dayReview input:not([type=checkbox]) {font-size:16px}
   #dayReview .day-item label {padding:12px 14px}
   #dayReview .day-tip {margin-left:42px}
-  #dayReview footer {padding:10px 12px 14px}
+  #dayReview .day-actions {padding:10px 12px 14px}
   #dayReview [data-choices] {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
   #dayReview [data-action=focus] {grid-column:span 2}
   #dayReview [data-action=done] {grid-column:span 2}
 }
-@media(max-height:510px){
-  #dayReview {overflow:auto;display:block}
+/* Short landscape screens keep actions next to the scrolling task list. */
+@media(min-width:640px) and (max-height:510px){
+  #dayReview[open] {display:grid;width:min(940px,100vw);height:100dvh;max-height:100dvh;
+    grid-template-columns:minmax(0,1fr) clamp(245px,38vw,320px);grid-template-rows:auto auto minmax(0,1fr)}
+  #dayReview header {padding:6px 10px;position:static}
+  #dayReview header small {display:none}
+  #dayReview h2 {font-size:17px}
+  #dayReview .day-tools {padding:0 10px 6px}
+  #dayReview .day-actions {grid-column:2;grid-row:1/4;max-height:none;min-height:0;padding:10px;border-left:1px solid var(--rule)}
+  #dayReview [data-choices] {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:639px) and (max-height:510px){
+  #dayReview[open] {overflow:auto;display:block;max-height:100dvh}
   #dayReview [data-list] {max-height:45dvh}
-  #dayReview footer {max-height:none}
+  #dayReview .day-actions {max-height:none}
 }

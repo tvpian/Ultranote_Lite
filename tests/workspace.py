@@ -2702,6 +2702,22 @@ def check_day_review(page,go,url):
         el('apply').click()
         panel.locator('form').wait_for(state='hidden')
         assert 'saved' in el('message').inner_text()
+    check('Reset camera')
+    for width,height in [(1360,820),(375,710),(320,568),(740,360)]:
+        page.set_viewport_size({'width':width,'height':height})
+        assert panel.evaluate('''p=>{
+          const list=p.querySelector('[data-list]');
+          list.scrollTop=list.scrollHeight;
+          const controls=[...p.querySelectorAll('[data-message],[data-action]')];
+          return controls.length===11 && controls.every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth &&
+              (el.hasAttribute('data-action')?r.height>=44:r.height>0) && el.scrollWidth<=el.clientWidth+1 &&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          });
+        }'''),(width,height)
+        if os.getenv('DAY_SHOTS'): panel.screenshot(path=f'/tmp/actions-{width}.png')
+    page.set_viewport_size({'width':1360,'height':920})
     el('filter').select_option('weekly')
     check('Reset camera')
     act('tomorrow')

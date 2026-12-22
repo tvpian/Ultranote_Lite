@@ -69,7 +69,7 @@ const DayReview=(()=>{
         <button data-ai title="Suggest actions for up to 20 tasks using the local model">Suggest locally</button></div>
     </div>
     <div data-list></div>
-    <footer>
+    <div class="day-actions" role="group" aria-label="Task actions">
       <div data-message role="status"></div>
       <div data-choices>${Object.entries(names).map(([key,name])=>`<button data-action="${key}">${name}</button>`).join('')}</div>
       <form hidden>
@@ -79,7 +79,7 @@ const DayReview=(()=>{
         <input type="text" aria-label="Drop reason" maxlength="500" data-reason placeholder="Why are you dropping these?">
         <div class="day-line"><button type="button" data-cancel>Cancel</button><button type="submit" data-apply>Apply</button></div>
       </form>
-    </footer>`;
+    </div>`;
   async function open(day,refresh){
     if(working||document.getElementById('dayReview')) return;
     const panel=document.createElement('dialog');
@@ -94,6 +94,8 @@ const DayReview=(()=>{
     const sunday=DayPlan.shift(day,weekday?7-weekday:1);
     let rows=[],matches=[],busy=false,choice,asking=false;
     const message=s=>{$('message').textContent=s;};
+    const selectionMessage=()=>message(selected.size?
+      'Choose an action · '+selected.size+' selected':'Select tasks to enable actions.');
     const groups={
       all:['All open',()=>true],captured:['Captured today',r=>r.t.captured&&r.when===day],
       earlier:['Unfinished',r=>r.when<day],yesterday:['Yesterday',r=>r.when===DayPlan.shift(day,-1)],
@@ -180,7 +182,7 @@ const DayReview=(()=>{
       $('choices').hidden=true;form.hidden=false;message('');update();
       (form.querySelector('input:not([hidden]),select:not([hidden])')||$('apply')).focus();
     }
-    $('cancel').onclick=()=>{clear();message('Choose an action for the selection.');};
+    $('cancel').onclick=()=>{clear();selectionMessage();};
     form.onsubmit=async event=>{
       event.preventDefault();
       if(busy||!choice) return;
@@ -214,12 +216,12 @@ const DayReview=(()=>{
       const row=matches[ev.target.dataset.index];
       if(!row) return;
       if(ev.target.checked) selected.add(row.t.id);else selected.delete(row.t.id);
-      update();message(selected.size?'Choose an action below.':'Select tasks to review.');
+      update();selectionMessage();
     };
     select.onchange=()=>{
       selected.clear();
       if(select.checked) matches.forEach(r=>selected.add(r.t.id));
-      render(false);message(selected.size?'Choose an action below.':'Select tasks to review.');
+      render(false);selectionMessage();
     };
     $('search').oninput=filter.onchange=()=>{selected.clear();render();message('Select tasks to review.');};
     $('ai').onclick=async()=>{
