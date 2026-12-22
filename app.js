@@ -1399,6 +1399,7 @@ function createTask({title, due=null, noteId=null, projectId=null, priority="med
   const t = { id: uid(), title, status: "TODO", due, noteId, projectId, priority,
                description, subtasks, tags, createdAt: nowISO(), updatedAt: nowISO(),
                completedAt: null, deletedAt: null };
+  if(noteId&&!projectId) t.manualTask=true;
   db.tasks.push(t);
   logActivity('task:create', 'task', t.id, { title, projectId, priority, due });
   // When creating a project task, update the Today page counter if present. This must occur
@@ -3645,45 +3646,12 @@ function setRecurringCompletion(monthlyId, dateKey, done){
   save();
 }
 
-// Legacy helper (no longer used by syncMonthlyTasksToDaily but kept for any
-// other call sites). Returns the set of lowercased titles for non-deleted
-// monthly recurring tasks scoped to the same month as dateKey.
-function _recurringTitlesForMonth(dateKey){
-  const monthKey = (dateKey || '').slice(0, 7);
-  const titles = new Set();
-  (db.monthly || []).forEach(m => {
-    if(m.deletedAt) return;
-    if(!m.month || m.month !== monthKey) return;
-    titles.add((m.title || '').toLowerCase());
-  });
-  return titles;
-}
-
-// Broader version: titles of ALL non-deleted recurring monthly entries
-// regardless of month. Used to hide legacy materialized duplicates from
-// any cross-time task listing (Pending, Upcoming, Ctrl+K palette).
+// Keep Today, Planner, search and server-side daily review in agreement.
 function _allRecurringTitles(){
-  const titles = new Set();
-  (db.monthly || []).forEach(m => {
-    if(m.deletedAt) return;
-    titles.add((m.title || '').toLowerCase());
-  });
-  return titles;
+  return DayPlan.routineIndex(db.monthly);
 }
-
-// Shared dedup predicate: true if `t` is an undiverged materialized copy
-// of a recurring monthly task (same title, no user customization). Used
-// to hide such rows from listings while preserving the underlying data.
 function isUndivergedRecurringTask(t, titles){
-  titles = titles || _allRecurringTitles();
-  if(!t || t.captured || t.originDay || !titles.has((t.title || '').toLowerCase())) return false;
-  if(t.status !== 'TODO') return false;
-  if(t.due) return false;
-  if(t.description) return false;
-  if(Array.isArray(t.subtasks) && t.subtasks.length) return false;
-  if(t.priority && t.priority !== 'medium') return false;
-  if(t.projectId) return false;
-  return true;
+  return DayPlan.routineCopy(t, titles || _allRecurringTitles());
 }
 window.isUndivergedRecurringTask = isUndivergedRecurringTask;
 window._allRecurringTitles = _allRecurringTitles;
@@ -4299,22 +4267,7 @@ function renderToday(){
   function drawTasks(addedId){
     const list = $("#taskList"); if(!list) return;
     const todayStr = todayKey();
-    // TRIAL (Option 2): hide previously-materialized recurring duplicates
-    // whose titles match a non-deleted db.monthly entry for this month, and
-    // render them virtually instead (see getRecurringForDate). Only hide
-    // UNDIVERGED rows — anything the user customized (description, subtasks,
-    // due date, non-default priority, non-TODO status) stays visible.
-    const recurringTitles = _recurringTitlesForMonth(key);
-    const isUndivergedRecurring = (t) => {
-      if(!recurringTitles.has((t.title||'').toLowerCase())) return false;
-      if(t.status !== 'TODO') return false;
-      if(t.due) return false;
-      if(t.description) return false;
-      if(Array.isArray(t.subtasks) && t.subtasks.length) return false;
-      if(t.priority && t.priority !== 'medium') return false;
-      if(t.projectId) return false;
-      return true;
-    };
+    const routines = DayPlan.routineIndex(db.monthly,key.slice(0,7));
     // --- Main task list ---
     // Exclude anything with a projectId — those belong to the project page
     // (or the Today "project tasks" toggle), never the daily task list.
@@ -4325,7 +4278,7 @@ function renderToday(){
     const plan=DayPlan.snapshot(db,todayStr);
     const tasks = db.tasks.filter(t=> (t.dayScheduled&&t.due?t.due===key:t.noteId===daily.id) &&
       (!t.projectId || t.carriedToNoteId===daily.id) && ['TODO','DONE'].includes(t.status) && !t.deletedAt &&
-      (t.captured||t.originDay||!isUndivergedRecurring(t)))
+      !DayPlan.routineCopy(t,routines))
       .sort((a,b)=> { if(a.status!==b.status) return a.status==='DONE'?1:-1; const p={high:3,medium:2,low:1}; return (p[b.priority]||2)-(p[a.priority]||2); });
     // Virtual recurring rows for the displayed date.
     const recurring = getRecurringForDate(key);

@@ -25,19 +25,36 @@ const DayPlan=(()=>{
     const hint=days>=30?'Weekly cleanup':days>=15?'Reconsider':days>=8?'Schedule or park':days>=3?'Revisit':'';
     return {days,hint};
   }
+  // Older releases copied Monthly rows into daily notes, sometimes including
+  // the template description and checklist. Generated subtask IDs can differ.
+  const normalize=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+  const signature=t=>JSON.stringify([normalize(t.title),String(t.description||'').trim(),
+    (Array.isArray(t.subtasks)?t.subtasks:[]).map(s=>s?.title)]);
+  function routineIndex(monthly,month){
+    const keys=new Set();
+    for(const m of monthly||[]){
+      if(m.deletedAt||!m.title||(month&&m.month!==month)) continue;
+      keys.add(signature({title:m.title}));
+      keys.add(signature(m));
+    }
+    return keys;
+  }
+  function routineCopy(t,keys){
+    if(!t||t.status!=='TODO'||t.projectId||t.captured||t.originDay||t.manualTask||
+      t.due||t.repeat||t.dayScheduled||(t.priority&&t.priority!=='medium')) return false;
+    return keys.has(signature(t));
+  }
   function snapshot(db,day){
     const dates=new Map(db.notes.filter(n=>n.type==='daily'&&!n.deletedAt).map(n=>[n.id,n.dateIndex]));
-    const routines=new Set((db.monthly||[]).filter(m=>!m.deletedAt).map(m=>m.title.toLowerCase()));
+    const routines=routineIndex(db.monthly);
     const rows=[],focus=[];
     for(const t of db.tasks){
       if(t.deletedAt||t.projectId||!dates.has(t.noteId)||!['TODO','DONE'].includes(t.status)) continue;
+      if(routineCopy(t,routines)) continue;
       const from=dates.get(t.noteId);
       const when=t.dayScheduled&&t.due||from;
       if(t.focusDay===day&&when===day) focus.push(t);
       if(t.status!=='TODO'||when>day) continue;
-      // Ignore only unmodified legacy copies of monthly routines.
-      if(!t.captured&&!t.originDay&&!t.due&&!t.description&&!t.subtasks?.length&&
-        (!t.priority||t.priority==='medium')&&routines.has(t.title.toLowerCase())) continue;
       const origin=t.originDay||from;
       rows.push({t,origin,when,...age(day,origin)});
     }
@@ -54,6 +71,6 @@ const DayPlan=(()=>{
     }
     return rows;
   }
-  return {valid,shift,age,repeat,snapshot,enrich};
+  return {valid,shift,age,repeat,routineIndex,routineCopy,snapshot,enrich};
 })();
 if(typeof module!=='undefined') module.exports=DayPlan;

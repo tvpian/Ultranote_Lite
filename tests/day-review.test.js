@@ -173,3 +173,30 @@ test('local suggestions are advisory, bounded and validated against the supplied
   assert.equal((await suggest(input,f.db,null)).status,503);
   assert.deepEqual(f.db,before);
 });
+
+test('missed monthly copies stay out of daily review and bulk carry, including copied notes and checklists',()=>{
+  const f=fixture();
+  const routine={title:'TEDx',month:'2026-02',description:'Watch a talk',completions:{'2026-02-01':false}};
+  f.db.monthly.push(routine,{title:'Workout',subtasks:[{id:'template',title:'Stretch'}]});
+  f.db.tasks.push(task('ted',' TEDx ',{description:routine.description}),
+    task('workout','Workout',{subtasks:[{id:'copy',title:'Stretch',status:'DONE'}]}));
+  const before=f.read();
+  for(const date of [day,'2026-03-09','2026-04-01']){
+    assert.deepEqual(plan.snapshot(f.db,date).rows.map(r=>r.t.id),['a','b','c','d']);
+  }
+  for(const action of ['today','focus','schedule','backlog']){
+    assert.equal(f.run(action,['a','ted'],{due:'2026-03-10'}).status,409);
+  }
+  assert.equal(f.writes,0);
+  assert.deepEqual(f.db,before);
+});
+
+test('same-name personal tasks, phone captures and independent planner repeats stay actionable',()=>{
+  const f=fixture();
+  for(const [id,extra] of Object.entries({manual:{manualTask:true},edited:{description:'Specific paper'},
+    link:{captured:true},planner:{repeat:'weekly'},scheduled:{due:day}})){
+    f.db.tasks.push(task(id,'Habit',extra));
+  }
+  assert.deepEqual(plan.snapshot(f.db,day).rows.map(r=>r.t.id).slice(4),
+    ['manual','edited','link','planner','scheduled']);
+});
