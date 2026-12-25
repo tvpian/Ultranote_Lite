@@ -80,6 +80,19 @@ async function main([cmd,arg]){
     if(!result.ok) throw Error('Pairing rejected');
     return console.log('Connected. Local model:',result.model||'not configured');
   }
+  if(cmd==='enable-workspace'||cmd==='disable-workspace'){
+    if(!require('../opensky-service').pairing(dir)) throw Error('Enable pairing from this checkout first.');
+    const flags=process.argv.slice(3);
+    const allowed=['edit','work','network','trash'];
+    if(flags.some(f=>!allowed.includes(f))) throw Error('Unknown permission. Choose edit, work, network or trash.');
+    const data=JSON.parse(fs.readFileSync(pair,'utf8'));
+    data.permissions=cmd==='enable-workspace'?['workspace',...new Set(flags)]:[];
+    const tmp=pair+'.'+crypto.randomUUID();
+    fs.writeFileSync(tmp,JSON.stringify(data),{mode:0o600,flag:'wx'});
+    fs.renameSync(tmp,pair);
+    console.log('Workspace access:',data.permissions.join(', ')||'disabled');
+    return;
+  }
   if(cmd==='enable'){
     fs.mkdirSync(dir,{recursive:true,mode:0o700});
     const d=fs.lstatSync(dir);
@@ -96,7 +109,7 @@ async function main([cmd,arg]){
     console.log('Access revoked. Restart UltraNote to close the local socket.');
     return;
   }
-  throw Error('Usage: node scripts/opensky.js prepare /path/to/opensky | enable | status | disable');
+  throw Error('Usage: node scripts/opensky.js prepare /path/to/opensky | enable | status | disable | enable-workspace [edit work network trash] | disable-workspace');
 }
 if(require.main===module) main(process.argv.slice(2)).catch(error=>{
   console.error('OpenSky setup:',error.message);process.exitCode=1;

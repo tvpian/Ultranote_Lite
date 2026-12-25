@@ -1,5 +1,7 @@
 # UltraNote desktop integrations for Linux
 
+See [Workspace actions and MCP permissions](workspace-actions.md) for the optional workflow tools and authenticated action catalog.
+
 Use the same Linux login and machine as the UltraNote server. This optional connector uses a private Unix socket, adds no network port and leaves normal phone capture alone. MCP works independently of the OpenSky desktop app.
 
 ## Enable the shared actions

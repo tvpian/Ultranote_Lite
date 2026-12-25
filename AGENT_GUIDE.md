@@ -1,5 +1,7 @@
 # UltraNote — Coding-Agent API Guide
 
+See [Workspace actions and MCP permissions](docs/workspace-actions.md) for the optional workflow tools and authenticated action catalog.
+
 Drop this file (plus a `.ultranote.json`) into any project workspace. Your coding
 agent reads it to manage that project's **tasks** and **notes** in UltraNote.
 UltraNote's DB is the single source of truth — never cache or mirror; always

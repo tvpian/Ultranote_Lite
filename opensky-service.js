@@ -9,17 +9,20 @@ const {localModel,generateJSON}=require('./local-model');
 const {createSearch}=require('./ask-research');
 const work=require('./work-log-service');
 
-function pairing(dir){
+function config(dir){
   try{
     const file=path.join(dir,'pair.json');
     const d=fs.lstatSync(dir), f=fs.lstatSync(file);
     if(!d.isDirectory()||!f.isFile()||[d,f].some(x=>x.uid!==process.getuid()||(x.mode&0o077))) return;
     const data=JSON.parse(fs.readFileSync(file,'utf8'));
-    if(data.root===__dirname && /^[0-9a-f]{64}$/.test(data.key)) return data.key;
+    if(data.root===__dirname && /^[0-9a-f]{64}$/.test(data.key)) return data;
   }catch{}
 }
 
-function companion({read,write,jobs,directory,attachmentPath,secret,model=localModel,infer=generateJSON}){
+const pairing=dir=>config(dir)?.key;
+const permissions=dir=>config(dir)?.permissions||[];
+
+function companion({executeWorkspace,access=()=>[],read,write,jobs,directory,attachmentPath,secret,model=localModel,infer=generateJSON}){
   const api=express(), index=createSearch(attachmentPath);
   api.use((req,res,next)=>{
     res.set('Cache-Control','no-store');
@@ -30,6 +33,8 @@ function companion({read,write,jobs,directory,attachmentPath,secret,model=localM
   });
   api.post('/',express.json({limit:'15mb',inflate:false}),async(req,res)=>{
     const {action,text='',day,time,requestId,studyId,studyTitle,image,url,projectId}=req.body||{};
+    if(action==='workspace'&&executeWorkspace)
+      return executeWorkspace(req,res,req.body.name,req.body.input,access());
     const fail=(error,status=400)=>res.status(status).json({error});
     if(typeof text!=='string'||text.length>100000) return fail('Invalid text.');
     const db=read();
@@ -84,14 +89,14 @@ function companion({read,write,jobs,directory,attachmentPath,secret,model=localM
   return api;
 }
 
-function install(read,write,jobs,directory,attachmentPath){
+function install(read,write,jobs,directory,attachmentPath,executeWorkspace){
   if(process.platform!=='linux') return;
   const dir=path.join(require('node:os').homedir(),'.config','ultranote-opensky');
   const secret=()=>pairing(dir);
   if(!secret()) return;
   const socket=path.join(dir,crypto.randomUUID()+'.sock');
   if(Buffer.byteLength(socket)>106) return console.warn('OpenSky socket path too long');
-  const api=companion({read,write,jobs,directory,attachmentPath,secret});
+  const api=companion({read,write,jobs,directory,attachmentPath,secret,executeWorkspace,access:()=>permissions(dir)});
   const server=api.listen(socket,error=>{
     if(error) return;
     try{
@@ -103,4 +108,4 @@ function install(read,write,jobs,directory,attachmentPath){
   server.on('error',()=>console.warn('OpenSky connector unavailable'));
   server.unref();
 }
-module.exports={install,companion,pairing};
+module.exports={install,companion,pairing,permissions};

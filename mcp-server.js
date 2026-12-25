@@ -23,4 +23,5 @@ mcp.registerTool('fetch',{
     nextOffset:record.text.length>offset+12000?offset+12000:null});
 });
 if(process.argv.includes('--desktop')) require('./desktop-tools')(mcp,result,process.argv.includes('--allow-capture'));
+if(process.argv.includes('--workspace')) require('./workspace-mcp')(mcp,result);
 mcp.connect(new StdioServerTransport()).catch(err=>{console.error(err);process.exitCode=1;});

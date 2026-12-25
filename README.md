@@ -754,12 +754,16 @@ When changing the offline editor or its dependencies, bump `CACHE` in `sw.js`. A
 
 ## API
 
+[Workspace actions and MCP setup](docs/workspace-actions.md) covers the shared catalog, workflow prompts, Linux pairing and permissions.
+
 See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `GET` | `/api/actions` | Discover workspace actions, schemas and workflow prompts |
+| `POST` | `/api/actions/:name` | Invoke a validated action with an authorized session |
 | `GET`  | `/api/db` | Returns the full database as JSON |
-| `POST` | `/api/db` | Replaces the database with the posted JSON body |
+| `POST` | `/api/db` | Merges supported collections and settings with the stored workspace |
 | `GET`  | `/?capture=<text>&dest=research\|today\|ask` | Opens the chooser for `ask`. Otherwise silently appends `text` to 📥 Research Inbox (`dest=research`, default) or adds it as a task on today's daily note (`dest=today`) |
 | `POST` | `/api/source-notes` | Open or save a notebook page by URL. Saves check the page ID and timestamp. Requires the same browser authorization and request header as workspace saves. |
 | `POST` | `/api/capture` | Save a browser capture to Today, Reading, Research inbox or a study note. Requires the same browser authorization and request header as workspace saves. |
@@ -770,7 +774,7 @@ See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).
 
 ### Agent-friendly read endpoints
 
-These return small, clean JSON (not the full DB) and are what a coding agent uses to read state. Writes still go through `POST /api/db` (merge-by-id, strictly-newer-`updatedAt` wins). Use a session when a password is configured. Writes require the header `X-Requested-With: XMLHttpRequest`.
+These return small, clean JSON (not the full DB) and are what a coding agent uses to read state. For targeted writes prefer the named workspace actions. Browser sync uses `POST /api/db`. Use a session when a password is configured. Writes require the header `X-Requested-With: XMLHttpRequest`.
 
 | Method | Endpoint | Description |
 |---|---|---|

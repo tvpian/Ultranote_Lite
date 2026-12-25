@@ -6,6 +6,7 @@ import socket
 import subprocess
 import tempfile
 from pathlib import Path
+from datetime import date
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
@@ -2791,12 +2792,15 @@ def exercise(browser, url):
     page.fill('#planNew [name=title]', 'Read Orbit')
     page.fill('#planNew [name=due]', '2027-01-31')
     page.click('#planNew button')
-    page.click('[data-edit]')
+    # Friday and month-start research rituals can precede the new task.
+    task_id=page.evaluate("db.tasks.find(t=>t.title==='Read Orbit').id")
+    page.click(f'[data-edit="{task_id}"]')
     page.select_option('#taskRepeat', 'monthly')
     page.click('#taskSave')
-    page.select_option('[data-move]', 'DONE')
+    page.select_option(f'[data-move="{task_id}"]', 'DONE')
     assert page.evaluate("db.tasks.some(t=>t.due==='2027-02-28')")
-    page.select_option('[data-lane=TODO] [data-move]', 'DONE')
+    next_id=page.evaluate("id=>db.tasks.find(t=>t.id===id).nextTaskId",task_id)
+    page.select_option(f'[data-lane=TODO] [data-move="{next_id}"]', 'DONE')
     assert page.evaluate("db.tasks.some(t=>t.due==='2027-03-31')")
     page.click('[data-mode=Calendar]')
     page.fill('#planMonth', '2027-03')
@@ -2917,6 +2921,9 @@ with tempfile.TemporaryDirectory() as directory:
         (temp/folder).symlink_to(root/folder)
     data=json.loads((root/'data.template.json').read_text())
     data['settings']['seenTip'] = True
+    # Keep deadline totals deterministic on Fridays and the first of a month.
+    today = date.today()
+    data['settings']['researchRituals'] = dict(lastWeekly=today.strftime('%G-W%V'), lastMonthly=today.strftime('%Y-%m'))
     data.update(notes=[dict(id='orbit',title='Orbit',content='Test paper',type='note',tags=['paper'])],
                 notebooks=[dict(id='a',title='Child'),dict(id='b',title='Parent')])
     (temp/'data.json').write_text(json.dumps(data))

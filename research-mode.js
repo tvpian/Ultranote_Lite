@@ -8,7 +8,12 @@
 // yourself returning to a thread of literature.
 // Idempotent: safe to load on every boot; will not duplicate notes/tasks.
 
-(function(){
+// The server binds the same template and triage helpers to a request-local
+// database. It commits once after validation and never starts the UI.
+(function(bind){
+  if(typeof window==='undefined') module.exports=db=>bind({db,save(){}},true);
+  else bind(window,false);
+})(function(window,headless){
   'use strict';
 
   function ready(fn){
@@ -19,7 +24,7 @@
     if (document.readyState !== 'loading') tryStart();
     else document.addEventListener('DOMContentLoaded', tryStart);
   }
-  ready(init);
+  if(!headless) ready(init);
 
   // ------------------------------------------------------------------
   // Init
@@ -873,6 +878,10 @@ Things outside UltraNote that compound. Adopt one at a time.
 
   // ------------------------------------------------------------------
   // Reuse the same research prompts when upgrading an existing Study note.
+  if(headless) return {ensureResearchScaffold,ensurePage,ensureNotebook,topicMap,PAPER_TEMPLATE,SYNTH_TEMPLATE,
+    parseInboxLines,parseTrashedInboxLines,removeInboxLineByIdx,restoreTrashedInboxLine,deferInboxLine,
+    updateInboxLineText,markInboxLineFiled,unfileInboxLine,appendTopicMapSource,removeTopicMapSource,
+    stripDeferPrefix,stripFiledPrefix,extractFiledTopic};
   window.paperOutline = () => PAPER_TEMPLATE.slice(PAPER_TEMPLATE.indexOf('## TL;DR')).trim();
   const visiblePaper=(p,notes)=>SourceNotes.eligible(p)&&p.tags?.includes('paper')&&SourceNotes.primary(notes,p)===p;
 
@@ -1899,4 +1908,4 @@ Things outside UltraNote that compound. Adopt one at a time.
     return iso.slice(0,10);
   }
 
-})();
+});

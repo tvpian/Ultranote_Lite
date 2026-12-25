@@ -547,7 +547,9 @@ app.post('/api/agent-prompt-file', (req, res) => {
 });
 
 // Recovery reads one snapshot at a time, never replacing the live database.
-app.get('/api/history/:id', async (req,res) => {
+const actionRoutes=express.Router();
+app.use(actionRoutes);
+actionRoutes.get('/api/history/:id', async (req,res) => {
   res.set('Cache-Control','no-store');
   const versions = [];
   for (let i=0; i<=30; i++) {
@@ -566,18 +568,23 @@ app.get('/api/history/:id', async (req,res) => {
   res.json(versions);
 });
 
-require('./assistant-api')(app,readData,attachmentPath);
-require('./work-log-service').install(app,readData,writeData);
-require('./radar-service').install(app,readData,writeData);
-require('./lab-service').install(app,readData,writeData,attachmentPath);
-const readingJobs=require('./reading-metadata').install(app,readData,writeData);
+require('./assistant-api')(actionRoutes,readData,attachmentPath);
+require('./work-log-service').install(actionRoutes,readData,writeData);
+require('./radar-service').install(actionRoutes,readData,writeData);
+require('./lab-service').install(actionRoutes,readData,writeData,attachmentPath);
+const readingJobs=require('./reading-metadata').install(actionRoutes,readData,writeData);
 
-phoneCapture.install(app,readData,writeData,readingJobs);
+phoneCapture.install(actionRoutes,readData,writeData,readingJobs);
 const insights=require('./insight-service');
-insights.install(app,readData,writeData);
-require('./source-note-service').install(app,readData,writeData);
-require('./day-review-service').install(app,readData,writeData,readingJobs);
-require('./reader-service').install(app,readData,writeData,attachmentPath);
+insights.install(actionRoutes,readData,writeData);
+require('./source-note-service').install(actionRoutes,readData,writeData);
+require('./day-review-service').install(actionRoutes,readData,writeData,readingJobs);
+require('./reader-service').install(actionRoutes,readData,writeData,attachmentPath);
+
+
+const executeWorkspace=require('./workspace-api').install(app,actionRoutes,{
+  read:readData,write:writeData,jobs:readingJobs,attachmentPath
+});
 
 app.get('/api/db', (req, res) => {
   res.set('Cache-Control','no-store');
@@ -592,7 +599,7 @@ app.get('/api/db', (req, res) => {
 // browser can't call it directly — we proxy through this endpoint. Strictly
 // limited to a single ID per request; the upstream URL is constructed from a
 // validated ID so we can't be tricked into proxying arbitrary URLs.
-app.get('/api/arxiv', async (req, res) => {
+actionRoutes.get('/api/arxiv', async (req, res) => {
   const id = String(req.query.id || '').trim();
   if (!/^([a-z\-]+\/\d{7}|\d{4}\.\d{4,5})(v\d+)?$/i.test(id)) {
     return res.status(400).json({ error: 'Invalid arXiv id' });
@@ -602,6 +609,7 @@ app.get('/api/arxiv', async (req, res) => {
     const upstream = await fetch(url, { headers: { 'User-Agent': 'UltraNote-Lite/1.0 (local research tool)' } });
     if (!upstream.ok) return res.status(502).json({ error: 'arxiv upstream ' + upstream.status });
     const xml = await upstream.text();
+    if(res.locals.workspaceAction==='arxiv_lookup') return res.json({xml});
     res.set('Content-Type', 'application/atom+xml; charset=utf-8');
     res.set('Cache-Control', 'public, max-age=86400');
     res.send(xml);
@@ -869,7 +877,7 @@ app.get('/api/query', (req, res) => {
  * be pasted as system-context into an LLM prompt without blowing the context
  * window.  Full note content is NOT included; only structural metadata.
  */
-app.get('/api/context', (req, res) => {
+actionRoutes.get('/api/context', (req, res) => {
   const data = readData();
   if (!data) return res.status(500).json({ error: 'DB unavailable' });
 
@@ -921,7 +929,7 @@ app.get('/api/context', (req, res) => {
     })),
     noteTitles: liveNotes
       .filter(n => n.type === 'note' || n.type === 'idea')
-      .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))
+      .sort((a,b) => String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')))
       .slice(0, 100)
       .map(n => ({ id: n.id, title: n.title, type: n.type, tags: n.tags,
                    projectId: n.projectId, updatedAt: n.updatedAt })),
@@ -1296,6 +1304,6 @@ app.use((req, res, next) => {
 });
 
 app.listen(PORT, HOST, () => {
-  require("./opensky-service").install(readData,writeData,readingJobs,ATTACHMENTS_DIR,attachmentPath);
+  require("./opensky-service").install(readData,writeData,readingJobs,ATTACHMENTS_DIR,attachmentPath,executeWorkspace);
   console.log(`Server running on http://localhost:${PORT}`);
 });

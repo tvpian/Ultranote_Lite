@@ -14,14 +14,14 @@ function send(body,signal,dir=home){
       agent:false,signal,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'}},res=>{
       let data='';
       res.setEncoding('utf8');
-      res.on('data',chunk=>{data+=chunk;if(data.length>100000) res.destroy(Error('Response too large'));});
+      res.on('data',chunk=>{data+=chunk;if(data.length>(body.action==='workspace'?16000000:100000)) res.destroy(Error('Response too large'));});
       res.on('error',reject);
       res.on('end',()=>{
         try{resolve(JSON.parse(data));}catch{reject(Error('Invalid response'));}
       });
     });
     req.on('error',reject);
-    req.setTimeout(95000,()=>req.destroy(Error('Timed out')));
+    req.setTimeout(body.action==='workspace'?195000:95000,()=>req.destroy(Error('Timed out')));
     req.end(JSON.stringify(body));
   });
 }

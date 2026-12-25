@@ -1,5 +1,7 @@
 # Linux upgrade and AI setup
 
+See [Workspace actions and MCP permissions](workspace-actions.md) for the optional workflow tools and authenticated action catalog.
+
 Keep UltraNote on your Linux computer. The browser talks to UltraNote on port
 3366. UltraNote calls the selected model from the server. The local model and
 UltraNote should run on the same Linux host, outside separate containers.
