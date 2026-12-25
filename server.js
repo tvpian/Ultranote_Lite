@@ -1296,5 +1296,6 @@ app.use((req, res, next) => {
 });
 
 app.listen(PORT, HOST, () => {
+  require("./opensky-service").install(readData,writeData,readingJobs,ATTACHMENTS_DIR,attachmentPath);
   console.log(`Server running on http://localhost:${PORT}`);
 });

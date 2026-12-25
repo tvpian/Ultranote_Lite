@@ -74,7 +74,7 @@ If Notion feels too heavy, Obsidian too plugin-laden, and Markdown-in-VS-Code to
 **Ask UltraNote** panel searches notes, tasks, projects, Research Lab records,
 Reading entries and attached PDF pages with a local model. [See the complete research routine](docs/workspace-guide.md).
 Local backends include LM Studio, llama.cpp and Ollama. OpenAI is opt-in.
-The optional local MCP server exposes read-only search and fetch tools.
+The local MCP server defaults to read-only search and fetch. See [OpenSky and optional desktop MCP tools](docs/opensky.md) for Linux capture, Study notes, Work Log and research search.
 
 - **Planner** combines a board, calendar, due-date timeline and progress by project. Set the repeat interval in a task editor. Each completion creates the next occurrence once. Reminders require permission and an open tab.
 - **Library** filters by text and tags. Import PDFs, record page comments, edit citation fields, export BibTeX or select sources to create a linked synthesis outline.

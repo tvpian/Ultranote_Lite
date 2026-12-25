@@ -1,4 +1,4 @@
-// Local MCP clients launch this process over stdio. No listener or write tools.
+// Default stdio tools are read-only. Desktop captures require both flags.
 const {McpServer}=require('@modelcontextprotocol/sdk/server/mcp.js');
 const {StdioServerTransport}=require('@modelcontextprotocol/sdk/server/stdio.js');
 const {z}=require('zod');
@@ -22,4 +22,5 @@ mcp.registerTool('fetch',{
   return result({id,title:record.title,text:record.text.slice(offset,offset+12000),
     nextOffset:record.text.length>offset+12000?offset+12000:null});
 });
+if(process.argv.includes('--desktop')) require('./desktop-tools')(mcp,result,process.argv.includes('--allow-capture'));
 mcp.connect(new StdioServerTransport()).catch(err=>{console.error(err);process.exitCode=1;});
