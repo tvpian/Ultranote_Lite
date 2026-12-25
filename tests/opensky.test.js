@@ -21,7 +21,7 @@ async function fixture(t){
   let db={notes:[],projects:[{id:'p',name:'Robotics'}],tasks:[],links:[],settings:{}};
   const read=()=>structuredClone(db);
   const server=companion({read,write:next=>{db=next;return true;},directory:home,
-    jobs:{auto(){}},attachmentPath:id=>path.join(home,id+'.bin'),secret:()=>pairing(dir),
+    jobs:{auto(){}},attachmentPath:id=>path.join(home,id+'.bin'),secret:()=>pairing(dir),access:()=>['workspace'],
     model:()=>({model:'test'}),infer:async()=>({answer:'See [1]'})}).listen(path.join(dir,file));
   await once(server,'listening');
   t.after(()=>{server.close();fs.rmSync(home,{recursive:true,force:true});});
@@ -92,4 +92,18 @@ test('stdio tools default to read only and opt-in saves use the running companio
   await call('add_work_entry',{kind:'log',text:'privateworktoken'});
   assert.deepEqual((await call('find_research',{query:'privateworktoken'})).hits,[]);
   assert((await client.callTool({name:'append_study_note',arguments:{text:'ambiguous'}})).isError);
+});
+
+test('remote projection sees the same source captures on the private socket',async t=>{
+  const {read,call}=await fixture(t);
+  const input={action:'append',url:'https://example.org/video',day:'2026-12-20',text:'Architecture',requestId:'1'.repeat(32)};
+  await call(input);
+  await call(input);
+  await call({...input,text:'Calibration',requestId:'2'.repeat(32)});
+  assert.equal(read().notes.length,1);
+  const {results}=await call({action:'gateway-read',name:'search',input:{query:'Architecture'}});
+  assert.equal(results.length,1);
+  const record=await call({action:'gateway-read',name:'fetch',input:{id:results[0].id}});
+  assert.match(record.text,/Calibration/);
+  assert.equal(record.text.split('Architecture').length,2);
 });

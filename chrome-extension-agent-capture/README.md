@@ -1,5 +1,7 @@
 # UltraNote Capture for Chrome
 
+[Optional Remote MCP setup](../docs/remote-access.md) adds authenticated search and capture from outside your home network.
+
 Use the extension if you like a toolbar button, manual forms or right-click saves. For the same quick choices with no installation, use the [bookmarks bar shortcut](../README.md#save-from-chrome).
 
 ## Set up once

@@ -39,6 +39,10 @@ function companion({executeWorkspace,access=()=>[],read,write,jobs,directory,att
     if(typeof text!=='string'||text.length>100000) return fail('Invalid text.');
     const db=read();
     if(!db) return fail('Open UltraNote and initialize the workspace first.',503);
+    if(action==='gateway-read'){
+      if(!access().includes('workspace')) return fail('Workspace disabled.',403);
+      return res.json(require('./gateway-projection').project(db,req.body));
+    }
     if(action==='status') return res.json({ok:true,model:model()?.model||null});
     if(action==='study'||action==='project'){
       const study=action==='study';

@@ -83,6 +83,16 @@ async function init(){
     if(!source) pasteSession.open();
   }
   if(extension){
+    // Keep normal capture independent of remote access, including at startup.
+    $('gateway').hidden=false;
+    $('gateway').onclick=async()=>{
+      try{
+        const key='gateway-'+crypto.randomUUID();
+        await chrome.storage.session.set({[key]:{url:source?.href||'',title:$('headline').value,text:$('annotation').value}});
+        await chrome.tabs.create({url:chrome.runtime.getURL('gateway.html')+'#'+key});
+        window.close();
+      }catch{status('Could not open Remote MCP. Reload UltraNote Capture.',true);}
+    };
     $('studySession').hidden=false;
     $('studySession').onclick=async()=>{
       const url=chrome.runtime.getURL('session.html');

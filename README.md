@@ -754,6 +754,8 @@ When changing the offline editor or its dependencies, bump `CACHE` in `sw.js`. A
 
 ## API
 
+[Remote access from Chrome and ChatGPT](docs/remote-access.md) covers the optional loopback gateway, OAuth and private access from your phone.
+
 [Workspace actions and MCP setup](docs/workspace-actions.md) covers the shared catalog, workflow prompts, Linux pairing and permissions.
 
 See the authentication section in [AGENT_GUIDE.md](AGENT_GUIDE.md).

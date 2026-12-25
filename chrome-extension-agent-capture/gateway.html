@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Remote MCP · UltraNote</title><link rel="stylesheet" href="capture.css"></head>
+<body class="settings"><main>
+<header><h1>UltraNote · Remote MCP</h1><button class="text" id="disconnect" hidden>Disconnect</button></header>
+<section id="setup">
+<p>Use your dedicated gateway address. Never enter your UltraNote password or API key here.</p>
+<label>Gateway origin<input type="url" id="origin" placeholder="https://notes-gateway.example.org"></label>
+<p>Extension ID <code id="extensionId"></code></p>
+<label><input id="capture" type="checkbox"> Request capture permission</label>
+<button class="primary" id="connect">Connect securely</button>
+</section>
+<p role="status" id="status"></p>
+<section id="tools" hidden>
+<label>Find related notes, tasks or links<input id="query" maxlength="300"></label>
+<button id="search" class="primary">Search UltraNote</button>
+<div id="results"></div>
+<section id="save" hidden><h2>Capture</h2>
+<label>Source URL<input id="url" type="url"></label>
+<label>Selected text or task<textarea id="text" rows="5" maxlength="20000"></textarea></label>
+<p>Check the URL for private parameters. Highlights use the same Study note for this source. Tasks use the text field only.</p>
+<div class="row"><button class="primary" id="highlight">Save highlight</button><button class="text" id="task">Add to Today</button></div>
+</section></section>
+</main><script src="gateway.js"></script></body></html>
