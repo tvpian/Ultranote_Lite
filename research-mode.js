@@ -1174,12 +1174,15 @@ Things outside UltraNote that compound. Adopt one at a time.
              <div style="margin-top:12px;"><a class="research-chip" href="/clip" target="_blank" rel="noopener noreferrer">Paste session ↗</a> Paste highlights from a desktop PDF into one Study note.</div>
              <details style="margin-top:12px;">
                <summary style="cursor:pointer;">Set up the Chrome extension</summary>
+               <div style="margin-top:10px;"><a class="research-chip" href="/api/extension/chrome.zip" download>Download Chrome extension (.zip)</a></div>
                <ol style="padding-left:20px;overflow-wrap:anywhere;">
+                 <li>Extract the ZIP to a permanent folder on this computer.</li>
                  <li>In desktop Chrome, open <code>chrome://extensions</code> and enable Developer mode.</li>
-                 <li>Choose <b>Load unpacked</b> and select the <code>chrome-extension-agent-capture</code> folder from your UltraNote installation.</li>
+                 <li>Choose <b>Load unpacked</b> and select the <code>chrome-extension-agent-capture</code> folder containing <code>manifest.json</code>. Keep the folder after installation.</li>
                  <li>Pin <b>UltraNote Capture</b>. Open its Settings and enter <code>${esc(location.origin)}</code> as the server address.</li>
                  <li>Save, allow access and sign in to UltraNote in the same Chrome profile. Quick saves need no token.</li>
                </ol>
+               <p>To update, replace the files in the same folder and click <b>Reload</b> in Chrome.</p>
                Highlight a passage, right-click and choose <b>Save highlight to Study note</b>. A green ✓ confirms the save. Find your highlights in Vault with <code>#study</code>.
              </details>`,
             'Choose Today, Reading list, Research inbox or Study note. No extension needed.'

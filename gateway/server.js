@@ -18,7 +18,8 @@ function configuration(env) {
   const { ULTRA_GATEWAY_ORIGIN: origin, ULTRA_CHROME_ID: chromeId, ULTRA_CHATGPT_REDIRECT: redirect } = env;
   if (!origin || !/^https:\/\/[a-z0-9.-]+$/.test(origin) || new URL(origin).origin !== origin)
     throw Error('Set a dedicated HTTPS origin without path or trailing slash.');
-  if (chromeId && !/^[a-p]{32}$/.test(chromeId)) throw Error('Invalid Chrome extension ID.');
+  const chromeIds = chromeId ? [...new Set(chromeId.split(',').map((id) => id.trim()))] : [];
+  if (chromeIds.some((id) => !/^[a-p]{32}$/.test(id))) throw Error('Invalid Chrome extension ID.');
   if (
     redirect &&
     !/^https:\/\/chatgpt\.com\/(?:connector\/oauth\/[A-Za-z0-9_-]+|connector_platform_oauth_redirect)$/.test(
@@ -27,14 +28,14 @@ function configuration(env) {
   )
     throw Error('Set the exact ChatGPT OAuth callback.');
   if (!chromeId && !redirect) throw Error('Configure a ChatGPT callback or Chrome extension ID.');
-  return { origin, chromeId, redirect, allowCapture: env.ULTRA_REMOTE_CAPTURE === '1' };
+  return { origin, chromeIds, redirect, allowCapture: env.ULTRA_REMOTE_CAPTURE === '1' };
 }
 function createGateway(
   env,
   { consume = require('./approve').consume, clock, grants = clientScopes, call = send } = {},
 ) {
   const config = configuration(env);
-  const { origin, chromeId } = config;
+  const { origin, chromeIds } = config;
   const { resource, provider, approve, scopes } = oauth({ ...config, consume, clock });
   const app = express();
   app.disable('x-powered-by');
@@ -48,14 +49,14 @@ function createGateway(
       'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy':
         "default-src 'none'; form-action 'self' https://chatgpt.com" +
-        (chromeId ? ' https://' + chromeId + '.chromiumapp.org' : '') +
+        chromeIds.map((id) => ' https://' + id + '.chromiumapp.org').join('') +
         "; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'",
     });
     if (req.headers.host !== new URL(origin).host) return res.sendStatus(421);
     if (
       req.headers.origin &&
       req.headers.origin !== origin &&
-      (!chromeId || req.headers.origin !== 'chrome-extension://' + chromeId)
+      !chromeIds.some((id) => req.headers.origin === 'chrome-extension://' + id)
     )
       return res.sendStatus(403);
     if (Date.now() - windowStart > 60000) {

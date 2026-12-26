@@ -487,6 +487,7 @@ function requireSameOrigin(req, res, next) {
   return res.status(403).json({ error: 'Forbidden: missing X-Requested-With header' });
 }
 app.use('/api', requireSameOrigin);
+app.get('/api/extension/chrome.zip', require('./extension-download').download);
 
 // === Password re-check for editing "immutable" reference content ===
 // The Reference Prompts library (db.agentPrompts, see app.js) is presented

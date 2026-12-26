@@ -10,7 +10,7 @@ const {
 const opaque = () => randomBytes(32).toString('base64url');
 const read = 'ultranote.read',
   write = 'ultranote.capture';
-function oauth({ origin, chromeId, redirect, allowCapture, consume, clock = Date.now }) {
+function oauth({ origin, chromeIds, redirect, allowCapture, consume, clock = Date.now }) {
   const resource = new URL('/mcp', origin);
   const clients = new Map(),
     pending = new Map(),
@@ -30,10 +30,10 @@ function oauth({ origin, chromeId, redirect, allowCapture, consume, clock = Date
     map.set(id, { ...data, until: clock() + seconds * 1000 });
     return id;
   }
-  if (chromeId)
+  if (chromeIds.length)
     clients.set('ultranote-chrome', {
       client_id: 'ultranote-chrome',
-      redirect_uris: ['https://' + chromeId + '.chromiumapp.org/mcp'],
+      redirect_uris: chromeIds.map((id) => 'https://' + id + '.chromiumapp.org/mcp'),
       token_endpoint_auth_method: 'none',
     });
   function checkResource(value) {
@@ -85,7 +85,7 @@ function oauth({ origin, chromeId, redirect, allowCapture, consume, clock = Date
         !p.state ||
         p.state.length > 2048 ||
         !/^[A-Za-z0-9_-]{43}$/.test(p.codeChallenge) ||
-        p.redirectUri !== client.redirect_uris[0]
+        !client.redirect_uris.includes(p.redirectUri)
       )
         throw new InvalidRequestError('Check state, redirect and PKCE');
       const requested = p.scopes?.filter(Boolean) || [];

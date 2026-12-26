@@ -1,5 +1,6 @@
 """End-to-end checks against an isolated, password-protected local installation."""
 import json
+import zipfile
 import os
 import shutil
 import socket
@@ -1757,6 +1758,7 @@ def check_browser_capture(page,go,url):
     assert '📥 Capture to UltraNote' in link.inner_text()
     setup=page.locator('.research-card-body:has(.research-bookmarklet) details')
     assert url in setup.text_content() and 'chrome-extension-agent-capture' in setup.text_content()
+    assert setup.locator('a[download]').get_attribute('href')=='/api/extension/chrome.zip'
     code=link.get_attribute('href')
     video='https://www.youtube.com/watch?v=dgs9UzfB6Ao&list=R%2BX#paper'
     site=page.context.new_page()
@@ -2775,6 +2777,7 @@ def exercise(browser, url):
     page.on("console", lambda m: print(m.text[:150]) if m.type == 'error' and 'net::ERR_' not in m.text else None)
     page.route("https://**", lambda r: r.abort())
     assert context.request.get(url + '/api/db').status == 401
+    assert context.request.get(url + '/api/extension/chrome.zip').status == 401
     page.goto(url)
     page.fill('[name=password]', 'temporary-fixture')
     page.press('[name=password]', 'Enter')
@@ -2787,6 +2790,13 @@ def exercise(browser, url):
     def save():
         assert page.evaluate('async () => await persistDB()')
 
+    page.click('#workspaceTools summary')
+    with page.expect_download() as download:
+        page.click('#workspaceTools a[download]')
+    with zipfile.ZipFile(download.value.path()) as archive:
+        manifest=json.loads(archive.read('chrome-extension-agent-capture/manifest.json'))
+        assert download.value.suggested_filename=='UltraNote-Capture-'+manifest['version']+'.zip'
+        assert archive.testzip() is None
     check_appearance(page)
     go('planner')
     page.fill('#planNew [name=title]', 'Read Orbit')

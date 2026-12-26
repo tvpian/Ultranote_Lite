@@ -6,7 +6,7 @@ Use the extension if you like a toolbar button, manual forms or right-click save
 
 ## Set up once
 
-1. Update the server and sign in to UltraNote in Chrome.
+1. Sign in to UltraNote in desktop Chrome. Select **Tools → Download Chrome extension** and extract the ZIP to a permanent folder on that computer.
 2. At `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the `chrome-extension-agent-capture` folder. If already installed, update that folder and click **Reload** on UltraNote Capture. Existing settings stay in Chrome when reloading the same installation.
 3. Pin **UltraNote Capture**. Click its icon, open **Settings** and enter the server address you use to open the app, including the port. Use HTTPS or a trusted private network.
 4. Click **Save** and grant Chrome access to that host. Chrome host permissions cover the matching scheme and hostname across ports. Requests use the port in your saved address.

@@ -466,6 +466,8 @@ UltraNote has a real mobile story, not just a "yes it scales down" story.
 
 ### Save from Chrome
 
+Choose **Tools → Download Chrome extension** on any computer where you can sign in. Extract the ZIP and follow INSTALL.txt. The server assembles the current extension files on demand. The ZIP contains no workspace data or user configuration.
+
 **Start with the bookmarks bar.** In UltraNote, open **Research → Save from Chrome** and drag **📥 Capture to UltraNote** to the bookmarks bar. Press Ctrl+Shift+B to show it on Linux. Existing `/clip` bookmarks receive Paste session updates automatically. Drag the bookmarklet again once to include formatting when saving highlighted webpage text directly. There is no extension or token to configure.
 
 <p align="center">

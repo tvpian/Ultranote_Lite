@@ -81,3 +81,9 @@ Search by the current page title, edit the query or open a result. The extension
 ## Verification
 
 Run `npm test`, `python3 tests/gateway-browser.py` and `python3 tests/workspace.py`. The first exercises OAuth, HTTP MCP, consent and the private socket. The browser tests use simulated Chrome APIs. Test a real extension sign-in, one read-only ChatGPT search and a mobile-data connection from Android before relying on remote access. No production connection is created by installing this code.
+
+## Install on another computer
+
+In the signed-in UltraNote web app, choose **Tools → Download Chrome extension**. Extract the ZIP and follow INSTALL.txt. Standard capture uses your UltraNote sign-in on that computer and needs no gateway configuration.
+
+For optional Remote MCP, check the new extension ID. If it differs, preserve the first ID and add the new one to the gateway's existing `ULTRA_CHROME_ID` value, separated by a comma. Only include verified IDs from devices you trust. Keep all other gateway environment settings when restarting the gateway. Reauthorize each client after a gateway restart. No wildcard is accepted. To update an unpacked installation without changing its ID, replace its files in the same folder and click **Reload**.

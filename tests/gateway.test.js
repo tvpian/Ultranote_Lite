@@ -25,12 +25,12 @@ const db = {
   links: [{ id: '3', title: 'Robotics', url: 'https://example.org' }],
   workLog: { entries: [{ text: 'private' }] },
 };
-async function start(t, enable = false) {
+async function start(t, enable = false, ids = chromeId) {
   let now = Date.now(),
     grants = ['workspace', 'edit'];
   const calls = [];
   const app = createGateway(
-    { ...env, ULTRA_REMOTE_CAPTURE: enable ? '1' : '0' },
+    { ...env, ULTRA_CHROME_ID: ids, ULTRA_REMOTE_CAPTURE: enable ? '1' : '0' },
     {
       grants: () => grants,
       clock: () => now,
@@ -61,11 +61,11 @@ async function start(t, enable = false) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ redirect_uris: [uri], token_endpoint_auth_method: 'none' }),
     });
-  async function login(kind, edit) {
+  async function login(kind, edit, extension = chromeId) {
     const chrome = kind === 'chrome';
     const client_id = chrome ? 'ultranote-chrome' : (await (await register(redirect)).json()).client_id;
     assert(client_id);
-    const redirect_uri = chrome ? 'https://' + chromeId + '.chromiumapp.org/mcp' : redirect;
+    const redirect_uri = chrome ? 'https://' + extension + '.chromiumapp.org/mcp' : redirect;
     const verifier = randomBytes(32).toString('base64url');
     const auth = {
       response_type: 'code',
@@ -135,11 +135,20 @@ test('gateway isolates routes and clients, issues narrow read tokens and denies 
   for (const config of [
     { ULTRA_GATEWAY_ORIGIN: 'http://localhost' },
     { ULTRA_CHROME_ID: '*' },
+    { ULTRA_CHROME_ID: chromeId + ',*' },
     { ULTRA_CHATGPT_REDIRECT: 'https://evil.example/' },
   ])
     assert.throws(() => configuration({ ...env, ...config }));
   const { request, register, login, client, calls, tick } = await start(t);
-  for (const path of ['/api/db', '/api/actions', '/login', '/data.json', '/api/attachments/1', '/'])
+  for (const path of [
+    '/api/db',
+    '/api/actions',
+    '/api/extension/chrome.zip',
+    '/login',
+    '/data.json',
+    '/api/attachments/1',
+    '/',
+  ])
     assert.equal((await request(path)).status, 404);
   assert.equal((await request('/mcp', { headers: { origin: 'https://bad.example' } })).status, 403);
   assert.equal((await request('/mcp', { headers: { 'bad-host': '1' } })).status, 421);
@@ -239,4 +248,24 @@ test('one-time owner proof is bound to both client and scope', (t) => {
     ],
     { cwd: require('node:path').resolve(__dirname, '..'), env: { HOME: home } },
   );
+});
+
+test('multiple Chrome installations use independent exact redirects with no wildcard', async (t) => {
+  const second = 'b'.repeat(32),
+    other = 'c'.repeat(32);
+  const { request, login } = await start(t, false, chromeId + ', ' + second);
+  for (const id of [chromeId, second]) {
+    assert((await login('chrome', false, id)).access_token);
+    assert.equal((await request('/mcp', { headers: { origin: 'chrome-extension://' + id } })).status, 401);
+  }
+  assert.equal((await request('/mcp', { headers: { origin: 'chrome-extension://' + other } })).status, 403);
+  const params = new URLSearchParams({
+    client_id: 'ultranote-chrome',
+    redirect_uri: 'https://' + other + '.chromiumapp.org/mcp',
+    response_type: 'code',
+    code_challenge_method: 'S256',
+    state: 'one',
+    code_challenge: 'a'.repeat(43),
+  });
+  assert.equal((await request('/authorize?' + params)).status, 400);
 });

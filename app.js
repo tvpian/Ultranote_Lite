@@ -9915,7 +9915,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('desktopCapture').onclick = () => openQuickCapture();
   document.getElementById('importBackup').onclick = () => importFile.click();
   document.addEventListener('click', event => {
-    if (tools.open && (!tools.contains(event.target) || event.target.closest('button'))) tools.open = false;
+    if (tools.open && (!tools.contains(event.target) || event.target.closest('button, a[download]'))) tools.open = false;
   });
   tools.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
