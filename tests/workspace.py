@@ -2309,6 +2309,107 @@ def check_extension(browser,url):
     assert web['content'].endswith('From a desktop editor')
     assert not any('Copied while paused' in n.get('content','') for n in notes)
     print('Copy session passed')
+    # Drive the shipped editor with temporary per-profile Chrome session storage.
+    profile.add_init_script("""
+      chrome.storage.session={
+        get:async k=>({[k]:JSON.parse(localStorage.getItem(k)||'null')}),
+        set:async obj=>Object.entries(obj).forEach(([k,v])=>localStorage.setItem(k,JSON.stringify(v))),
+        remove:async k=>localStorage.removeItem(k)
+      };
+      chrome.runtime.getURL=name=>location.origin+'/fixture/'+name;
+      chrome.windows={create:async opts=>window.created=opts};
+      window.close=()=>{};
+    """)
+    write=open_popup()
+    write.fill('#annotation','An interrupted draft')
+    write.wait_for_function("document.querySelector('#draftInfo').textContent.includes('session')")
+    write.reload()
+    write.wait_for_selector('#quick')
+    assert write.input_value('#annotation')=='An interrupted draft'
+    write.click('#blank')
+    assert not write.is_checked('#includeLink')
+    write.fill('#newNote','Lecture notebook')
+    write.uncheck('#includeLink')
+    write.click('#detach')
+    write.wait_for_function('!!window.created')
+    link=write.evaluate('created.url')
+    assert 'interrupted' not in link
+    write.goto(link)
+    write.reload()
+    write.wait_for_selector('body.writer')
+    assert write.input_value('#annotation')=='An interrupted draft'
+    assert not write.is_checked('#includeLink')
+    write.press('#annotation','Control+Enter')
+    write.wait_for_selector('#trail')
+    write.click('#trail summary')
+    assert 'interrupted' in write.inner_text('#entries')
+    assert write.input_value('#annotation')==''
+    write.fill('#annotation','Second observation')
+    def lose_writer_reply(route):
+        assert route.fetch().ok
+        route.abort()
+    write.route('**/api/capture',lose_writer_reply,times=1)
+    write.click('[data-place=note]')
+    write.wait_for_selector('#retry')
+    write.reload()
+    write.wait_for_selector('#retry')
+    write.click('#retry')
+    write.wait_for_function("document.querySelector('#annotation').value===''")
+    write.click('#insert')
+    write.wait_for_function("document.querySelector('#annotation').value==='First quote'")
+    write.click('[data-place=note]')
+    write.wait_for_function("document.querySelector('#annotation').value===''")
+    stored=profile.request.get(url+'/api/db').json()['notes']
+    found=[n for n in stored if n['title']=='Lecture notebook']
+    assert len(found)==1 and found[0]['content']=='An interrupted draft\n\n---\n\nSecond observation\n\n---\n\nFirst quote'
+    profile.grant_permissions(['clipboard-read','clipboard-write'])
+    write.focus('#annotation')
+    copy_figure(write,'PINNED NOTES')
+    write.keyboard.press('Control+v')
+    write.wait_for_selector('#figure')
+    write.fill('#annotation','Annotated diagram')
+    write.click('[data-place=note]')
+    write.wait_for_selector('#figure',state='hidden',timeout=15000)
+    records=profile.request.get(url+'/api/db').json()['notes']
+    entry=next(n for n in records if n['id']==found[0]['id'])
+    assert 'Annotated diagram' in entry['content'] and entry['content'].count('![Study image]')==1
+    write.close()
+    manual=open_popup()
+    manual.click('#toggle')
+    manual.fill('#content','Advanced draft')
+    manual.reload()
+    manual.wait_for_selector('#studySession')
+    manual.click('#toggle')
+    assert manual.input_value('#content')=='Advanced draft'
+    manual.close()
+    blank=profile.new_page()
+    blank.add_init_script("chrome.tabs.query=async()=>[{id:7,url:'chrome://settings'}];chrome.scripting.executeScript=async()=>{throw Error()}")
+    blank.goto(url+'/fixture/popup.html')
+    blank.wait_for_selector('#quick')
+    assert not blank.is_visible('#manual') and not blank.is_visible('[data-place=today]')
+    blank.fill('#annotation','From a restricted page')
+    blank.click('[data-place=note]')
+    blank.wait_for_selector('body.saved')
+    blank.close()
+    video=profile.new_page()
+    video.add_init_script('''chrome.scripting.executeScript=async()=>[{result:{
+      url:'https://www.youtube.com/watch?v=WriterTest1',title:'(556) Workshop - YouTube',
+      seconds:window.position||7,selection:''}}]''')
+    video.goto(url+'/fixture/popup.html')
+    video.wait_for_selector('#quick')
+    assert video.input_value('#headline')=='Workshop'
+    video.evaluate('window.position=73')
+    video.click('#stamp')
+    video.wait_for_selector('#resume:checked')
+    assert '01:13' in video.inner_text('#moment')
+    video.fill('#annotation','Timestamped thought')
+    video.click('[data-place=note]')
+    video.wait_for_selector('body.saved')
+    records=profile.request.get(url+'/api/db').json()['notes']
+    assert any('t=73s' in n['content'] and 'Timestamped thought' in n['content'] for n in records)
+    video.close()
+    print('Standalone writer passed')
+
     profile.close()
 
 

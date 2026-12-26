@@ -85,7 +85,7 @@ async function captureToUltraNote(payload, config) {
     if (!body?.ok || (!quick&&!body.record?.id)) {
       return {ok:false,unconfirmed:true,error:'The server did not confirm the save.'};
     }
-    return {ok:true,record:body.record,duplicate:body.duplicate,study:body.study};
+    return {ok:true,record:body.record,duplicate:body.duplicate,study:body.study,studyId:body.studyId,ocr:body.ocr};
   } catch {
     return {ok:false,unconfirmed:true,error:'Check the connection to UltraNote.'};
   }
@@ -158,7 +158,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 // Messages from popup.js
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg && msg.type === 'un-capture') {
-    captureToUltraNote(msg.payload).then(sendResponse);
+    getConfig().then(config=>{
+      if(msg.expectedHost!==undefined && msg.expectedHost!==config.host)
+        return {error:'Server changed. Reopen Capture before saving.'};
+      return captureToUltraNote(msg.payload,config);
+    }).then(sendResponse);
     return true; // keep the message channel open for the async response
   }
   if (msg && msg.type === 'un-test-connection') {

@@ -12,6 +12,8 @@
   <header>
     <svg class="brand" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M6 7h5v10a4.5 4.5 0 0 0 9 0v-4h5v4a9.5 9.5 0 0 1-19 0zM14 10l5-5h8l-5 5z"/></svg>
     <h1>Save to UltraNote</h1>
+    <button class="text" id="blank" hidden>New note</button>
+    <button class="text" id="detach" hidden>Keep open</button>
     <button class="text" id="openOptions" hidden>Settings</button>
     <button class="text" id="close">Cancel</button>
   </header>
@@ -23,7 +25,20 @@
       </div>
       <textarea rows="2" id="headline" aria-label="Page title" maxlength="500" dir="auto"></textarea>
     </div>
+    <div id="writing" hidden>
+      <div class="row">
+        <label for="route">Study note</label>
+        <button class="text" id="insert" hidden>+ Selection</button>
+        <button class="text" id="stamp" hidden>+ Time</button>
+        <button class="text" id="clearEntry" hidden>Clear</button>
+      </div>
+      <select id="route" aria-label="Save study note to"></select>
+      <input id="newNote" placeholder="New study note title" aria-label="New study note title" maxlength="200" hidden>
+      <label id="linkSource" hidden><input id="includeLink" type="checkbox" checked>Include page link</label>
+    </div>
     <textarea id="annotation" rows="3" aria-label="Note or selection" dir="auto" placeholder="Add a note or quote (optional)"></textarea>
+    <div id="figure" class="row" hidden><img alt="Pasted screenshot"><span>Image attached</span><button class="text" id="removeImage">Remove</button></div>
+    <div class="row" id="draftLine" hidden><small id="draftInfo"></small><small>Ctrl / ⌘ + Enter</small></div>
     <div class="places">
       <button data-place="today">
         <span class="bookmark-icon" aria-hidden="true">✅</span>
@@ -69,6 +84,7 @@
     </div>
   </section>
   <form id="manual" hidden>
+    <small id="manualInfo">Create a separate record · Requires an Agent API token in Settings</small>
     <div class="row">
       <select id="kind" aria-label="Save as">
         <option value="note">Note</option><option value="idea">Idea</option>
@@ -93,6 +109,8 @@
     <button class="text" id="studySession" hidden>Copy session</button>
     <button class="text" id="gateway" hidden>Remote MCP</button>
   </div>
+  <button class="text" id="editAgain" hidden>Edit draft</button>
+  <details id="trail" hidden><summary>Saved in this window</summary><div id="entries"></div></details>
   <div role="status" id="status"></div>
   <a id="login" href="/login" target="_blank" rel="noopener" hidden>Sign in to UltraNote</a>
   <button class="text" id="retry" hidden>Retry save</button>

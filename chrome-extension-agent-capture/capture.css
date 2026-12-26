@@ -70,3 +70,46 @@ body.settings main{max-width:500px;width:100%}
 .settings label{margin-top:18px}
 .settings .primary{width:auto;padding-inline:24px;margin-right:14px}
 @media(max-width:360px){main{padding:12px}[data-place]{padding:10px 8px}small{font-size:11px}}
+
+/* Chrome editor. The bookmarklet keeps its four original destinations. */
+body.extension{width:396px;display:block;background:var(--card)}
+.extension main{width:100%;max-width:none;padding:15px 17px}
+.extension header{margin-bottom:12px}
+.extension h1{font-size:17px}
+.extension .source{padding:9px 12px;border-color:transparent}
+.extension #headline{font-size:14px;margin-top:3px}
+.extension #writing label{color:var(--fg);font-size:13px;margin:0}
+.extension #writing .row{min-height:35px;margin-top:4px}
+.extension #writing :is(select,input){padding:7px 10px;font-size:13px;border-radius:9px}
+.extension #newNote{margin-top:6px}
+.extension #annotation{margin:8px 0 0;line-height:1.55;padding:11px 12px;min-height:99px;background:var(--bg)}
+.extension #draftLine{justify-content:space-between;margin:3px 0 9px}
+#draftInfo{overflow-wrap:anywhere}
+.extension .places{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.extension [data-place]{text-align:center;padding:9px 2px;font-size:12px;border-radius:10px}
+.extension [data-place] svg{margin:0 auto 4px;width:17px;height:17px}
+.extension [data-place] small{display:none}
+.extension [data-place=note]{grid-row:1;grid-column:1/-1;background:var(--acc);color:var(--card);border:0;font-size:14px;padding:11px}
+.extension [data-place=note] svg{display:none}
+.extension [data-place=note]:hover{filter:brightness(.92)}
+.extension #manualInfo{margin:10px 0}
+.extension #studySession,.extension #toggle,.extension #gateway{margin:9px 0 0}
+.extension #gateway{margin-left:auto}
+.extension #figure{margin-top:7px;font-size:12px}
+#figure img{width:64px;height:43px;object-fit:contain;background:var(--bg);border-radius:5px}
+#removeImage{margin-left:auto}
+.extension #status{font-size:13px;font-weight:550;text-align:left;padding:0}
+body.writer{width:100%;min-height:100vh}
+.writer #annotation{height:clamp(132px,calc(100dvh - 405px),70dvh);font-size:16px}
+.writer .places [data-place]:not([data-place=note]),.writer #toggle,.writer #gateway{display:none}
+.extension #manual textarea{min-height:92px}
+.extension .text{font-size:12px}
+@media(max-width:365px){.extension main{padding:10px}.extension header{gap:6px}.extension h1{font-size:14px}}
+#linkSource{overflow-wrap:anywhere;display:flex;gap:6px;align-items:center;margin-top:6px}
+#linkSource input{margin:0;accent-color:var(--acc)}
+#trail{margin-top:8px;padding:9px 11px;background:var(--bg);border-radius:10px}
+#trail summary{cursor:pointer;font-size:12px;color:var(--acc);font-weight:600}
+#entries{overflow:auto;max-height:165px}
+#entries p{white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0 0;padding-top:6px;border-top:1px solid var(--edge)}
+#entries small{font-weight:600;margin-bottom:3px}
+.writer #studySession{margin-left:0}

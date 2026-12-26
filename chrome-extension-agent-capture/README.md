@@ -11,6 +11,16 @@ Use the extension if you like a toolbar button, manual forms or right-click save
 3. Pin **UltraNote Capture**. New installations from the ZIP automatically use the server address you downloaded from. Keep the ZIP private. Use HTTPS or a trusted private network and allow site access if prompted.
 4. For a source checkout or to change servers, open **Settings**, enter the app address including the port and click **Save**. Chrome grants site access by scheme and hostname across ports. Requests use the port in your saved address.
 
+## Write without opening the full app
+
+Click **Keep open** for a separate writing window. It stays linked to the original tab while you work elsewhere. Use **Ctrl+Enter** or **⌘+Enter** to save an entry. The editor clears after confirmation and stays on the chosen note. Expand **Saved in this window** to review the current session. This view adds entries. Use UltraNote to edit earlier ones.
+
+- **This page** groups highlights by source. Use **+ Selection** to bring text from the original tab and **+ Time** to read the current YouTube position before saving. If the page has changed or Chrome restricts access, paste manually.
+- **New note** starts a titled Study note with the page link switched off. It keeps your own typed draft. Turn on **Include link** if needed. You can also choose a recent note or today’s highlights in the dropdown.
+- Paste text, formatted passages or one PNG, JPEG or WebP screenshot. Check the image preview, add a caption, then save. Use Copy session for automatic collection.
+- Drafts use temporary Chrome session storage for the same tab, URL and server. Return to that tab and reopen Capture after an interruption. Restarting Chrome or reloading the extension clears temporary storage. If the storage warning appears, keep the window open until you save. Use **Retry save** for a lost response. Editing first creates a different request.
+- On a restricted tab, the editor uses today’s highlights by default. No page address is attached. A signed-in UltraNote session is required for all these saves.
+
 ## Save highlights without opening the popup
 
 Select text on an HTTP or HTTPS page, right-click and choose **Save highlight to Study note**. Repeat with another passage. UltraNote saves the source title, page address and selected text. Search **Library → Study notes** for the title, then choose **Deep read**. To collect a project page, repository and paper together, add each URL once under **Sources**. For a PDF in another app, choose the same note in **Copy session**. This uses your signed-in Chrome profile. No agent token is needed.
@@ -59,7 +69,7 @@ Quick saves use the signed-in browser session at `/api/capture`. No API token is
 
 These use the original create-only `/api/agent/capture` API. In **Settings**, enter the server’s `AGENT_API_TOKEN`, optionally select a destination for the extra text-only command, click **Save**, then **Test token**. Keep the token private.
 
-- **More options** opens the manual form. Choose a kind, paste content or click **Use selection**, add optional tags, notebook or project and click **Send to UltraNote**. For a task, link or project, the content becomes the description.
+- **Advanced** opens the manual form. Choose a kind, paste content or click **Use selection**, add optional tags, notebook or project and click **Send to UltraNote**. For a task, link or project, the content becomes the description.
 - **Right-click → Send selection to UltraNote (text only)** sends just the highlighted text to your chosen destination. Choose **Save highlight to Study note** to keep the source and group highlights.
 
 ### `kind` reference
