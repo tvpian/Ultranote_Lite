@@ -29,7 +29,21 @@ async function installMenus() {
     });
   });
 }
-chrome.runtime.onInstalled.addListener(installMenus);
+// Only the in-app ZIP supplies a homepage and matching Chrome host permission.
+// Never redirect an existing installation or pair an old token with a new host.
+chrome.runtime.onInstalled.addListener(async () => {
+  try {
+    const manifest = chrome.runtime.getManifest();
+    if (!manifest.homepage_url) return;
+    const url = new URL(manifest.homepage_url);
+    const pattern = url.protocol + '//' + url.hostname + '/*';
+    if (!['http:', 'https:'].includes(url.protocol) || !manifest.host_permissions?.includes(pattern)) return;
+    const { un_host, un_token } = await chrome.storage.local.get(['un_host', 'un_token']);
+    if (!un_host && !un_token) await chrome.storage.local.set({ un_host: url.origin });
+  } finally {
+    await installMenus();
+  }
+});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && (changes.un_token || changes.un_defaultKind)) installMenus();
 });

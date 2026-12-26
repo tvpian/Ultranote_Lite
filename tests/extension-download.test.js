@@ -34,3 +34,58 @@ test('Chrome ZIP mirrors the installed runtime files and excludes local extras',
   await fs.symlink(path.join(tmp, '.env'), path.join(tmp, 'popup.js'));
   await assert.rejects(bundle(tmp));
 });
+
+test('personalized ZIP uses only the download origin and preserves existing Chrome settings', async () => {
+  const { downloadOrigin } = require('../extension-download');
+  const request = (host, referer) => ({
+    protocol: 'http',
+    get: (key) => ({ host, referer, 'x-forwarded-host': 'other.test' })[key],
+  });
+  const origin = downloadOrigin(request('100.64.1.2:3366', 'https://other.test/page'));
+  assert.equal(origin, 'http://100.64.1.2:3366');
+  assert.equal(
+    downloadOrigin(request('notes.test', 'https://notes.test/posts?private=secret')),
+    'https://notes.test',
+  );
+  for (const host of ['user@host', '*.test', 'bad/path', 'host?secret', 'host:99999', undefined]) {
+    assert.throws(() => downloadOrigin(request(host)));
+  }
+  const { bytes } = await bundle(undefined, origin);
+  const zip = await JSZip.loadAsync(bytes);
+  const read = (name) => zip.file('chrome-extension-agent-capture/' + name).async('string');
+  const manifest = JSON.parse(await read('manifest.json'));
+  assert.equal(manifest.homepage_url, origin + '/');
+  assert.deepEqual(manifest.host_permissions, ['http://100.64.1.2/*']);
+  let install;
+  const noop = { addListener() {} };
+  const settings = {};
+  const chrome = {
+    runtime: {
+      getManifest: () => manifest,
+      onInstalled: { addListener: (fn) => (install = fn) },
+      onMessage: noop,
+    },
+    contextMenus: { onClicked: noop, removeAll: (cb) => cb(), create() {} },
+    storage: {
+      onChanged: noop,
+      local: {
+        get: async () => ({ ...settings }),
+        set: async (patch) => Object.assign(settings, patch),
+      },
+    },
+  };
+  require('node:vm').runInNewContext(await read('background.js'), {
+    chrome,
+    URL,
+    importScripts() {},
+  });
+  await install();
+  assert.deepEqual(settings, { un_host: origin });
+  settings.un_host = 'https://saved.test';
+  await install();
+  assert.equal(settings.un_host, 'https://saved.test');
+  delete settings.un_host;
+  settings.un_token = 'existing';
+  await install();
+  assert.deepEqual(settings, { un_token: 'existing' });
+});

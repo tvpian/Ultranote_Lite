@@ -1179,8 +1179,8 @@ Things outside UltraNote that compound. Adopt one at a time.
                  <li>Extract the ZIP to a permanent folder on this computer.</li>
                  <li>In desktop Chrome, open <code>chrome://extensions</code> and enable Developer mode.</li>
                  <li>Choose <b>Load unpacked</b> and select the <code>chrome-extension-agent-capture</code> folder containing <code>manifest.json</code>. Keep the folder after installation.</li>
-                 <li>Pin <b>UltraNote Capture</b>. Open its Settings and enter <code>${esc(location.origin)}</code> as the server address.</li>
-                 <li>Save, allow access and sign in to UltraNote in the same Chrome profile. Quick saves need no token.</li>
+                 <li>Pin <b>UltraNote Capture</b>. This ZIP sets <code>${esc(location.origin)}</code> automatically on a new installation. Keep the ZIP private.</li>
+                 <li>Allow site access if prompted and sign in to UltraNote in this Chrome profile. To change servers, open Settings. Quick saves need no token.</li>
                </ol>
                <p>To update, replace the files in the same folder and click <b>Reload</b> in Chrome.</p>
                Highlight a passage, right-click and choose <b>Save highlight to Study note</b>. A green ✓ confirms the save. Find your highlights in Vault with <code>#study</code>.

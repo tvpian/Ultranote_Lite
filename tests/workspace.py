@@ -2016,6 +2016,7 @@ def check_extension(browser,url):
       window.commands=[];
       window.feedbackLog={};
       chrome.runtime={
+        getManifest:()=>({}),
         onInstalled:{addListener(fn){window.install=fn}},
         onMessage:{addListener(fn){listener=fn}},
         sendMessage:m=>new Promise(resolve=>listener(m,{},resolve))
@@ -2795,6 +2796,8 @@ def exercise(browser, url):
         page.click('#workspaceTools a[download]')
     with zipfile.ZipFile(download.value.path()) as archive:
         manifest=json.loads(archive.read('chrome-extension-agent-capture/manifest.json'))
+        assert manifest['homepage_url']==url+'/'
+        assert manifest['host_permissions']==['http://127.0.0.1/*']
         assert download.value.suggested_filename=='UltraNote-Capture-'+manifest['version']+'.zip'
         assert archive.testzip() is None
     check_appearance(page)
