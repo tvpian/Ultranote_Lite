@@ -135,16 +135,32 @@ Requirements for this to work from your existing extension:
   already exists (see `server.js`'s `AGENT_TOKEN_PATHS` for the full
   server-side reasoning).
 
-## Chrome side panel · 1.8
+## Chrome side panel · 1.9
 
-Use desktop Chrome 116 or later. If updating an unpacked extension, replace the files in its existing folder, reload it at chrome://extensions and review the new sidePanel permission. Keep the original folder to preserve the ID and settings. Sign in on your UltraNote server in this profile.
+Use Chrome 116 or later on desktop. Replace the contents of your existing unpacked extension folder, reload at chrome://extensions and sign in to UltraNote in this Chrome profile. Keeping the folder preserves the extension ID and settings.
 
-Click **Open notes in sidebar** in the toolbar popup, or use **Alt+Shift+U**. If the shortcut is taken, assign it at chrome://extensions/shortcuts.
+Open **UltraNote → Open notes in sidebar** from the toolbar or press **Alt+Shift+U**. If needed, assign the shortcut at chrome://extensions/shortcuts.
 
-- **Notes** searches titles, content and tags. Choose a note to read or edit. Only title and body are changed. Daily journals, metadata and attachments remain separate.
-- **Editor** supports bold, italic, headings, lists, links and multiple inline screenshots. Use **MD** for exact Markdown. Complex notes can open in Markdown to preserve syntax. Paste images, use **Image** or drop one file at a time. Images are sent to your own server when inserted, even if the draft is discarded. The panel displays local attachment images only.
-- **Ctrl+S / Cmd+S** saves. A temporary draft is kept per Chrome window and server during the browser session. Closing the entire browser or reloading the extension clears these drafts. Use **Compare latest** or **Save a copy** after a conflict. The app's large deletion safeguards still apply.
-- **Chats** imports selected text or loaded conversation blocks on ChatGPT, Claude or Gemini. The page may load only part of a long conversation. Read the preview and remove sensitive text. The original URL is optional and off by default. Click **Review in editor** and choose a destination. To add to an existing note, open it first, switch to Chats and choose **Append to open note**, then save the draft. Pasting works if the page changes or blocks access. Page access applies to the tab where you invoked the extension. After switching tabs, choose Allow ChatGPT, Allow Claude or Allow Gemini if prompted and approve the matching site in Chrome. The sidebar retries on the same tab. Chrome can remember this site permission. Revoke it under Manage extension → Site access. For other sites, invoke the toolbar icon again or paste text.
-- **Capture** loads the existing quick picker on demand. Use **Refresh current page** after changing tabs. The original toolbar, Keep open writer, Copy session, right-click, bookmarklet and phone routes remain available.
+| Start writing | Edit an existing note | Save a video |
+| --- | --- | --- |
+| ![Home with sample notes](../docs/screenshots/sidebar-home.png) | ![Editing a research note](../docs/screenshots/sidebar-note.png) | ![Choosing where to save a video](../docs/screenshots/sidebar-page.png) |
+
+### Take notes while you read
+
+Start typing or paste a screenshot. The editor expands and the first line becomes the title if you leave it blank. To continue earlier work, open a recent note or search by title, content or tag. Editing an existing note changes only its title and body.
+
+- **Selection** inserts the highlighted text from the active page. **Aa** reveals formatting and Markdown controls. Complex notes may open in Markdown to preserve syntax.
+- Paste, drop or pick one image at a time. Images upload to your server when inserted and remain there if you discard the draft. The panel displays local attachment images only.
+- **Save** or **Ctrl+S / Cmd+S** writes to UltraNote. Back keeps an unfinished draft under **Continue**. Save it before opening another note or choose **⋯ → Discard draft**. Drafts are temporary, per window and server. Closing Chrome or reloading the extension clears them. If another device edited the note, compare the latest version or save a copy.
+
+### Save a page or conversation
+
+**Save page** files the current URL. Check the title, optional thought or highlight and YouTube timestamp, then click a destination to save immediately. Choose Today for action, Reading for later, Research for triage or Study note to group highlights by source. Your writing draft stays separate.
+
+**Import chat** brings loaded messages from ChatGPT, Claude or Gemini into the editor. With an open note or draft the same button reads **Add chat** and appends the conversation. Review and remove private details before saving. Including the conversation URL is optional and off by default. Long chats may only be partly loaded.
+
+If Chrome asks for access after a tab change, approve only the matching chat site. Revoke this permission in Manage extension → Site access. For other pages, invoke the toolbar icon on the new tab or paste the text.
+
+The original toolbar popup, Keep open writer, Copy session, context menu, bookmarklet and phone capture remain available.
 
 [Sidebar API, MCP and deployment guide](../docs/sidebar.md)

@@ -4,7 +4,11 @@
 
 Install the ZIP from Tools on the UltraNote server. Keep the same unpacked folder, reload in Chrome and check the saved server address. Review the new sidePanel permission. The Chrome panel uses your signed-in browser session. No chatbot credentials, Agent API token, public hostname or remote MCP connection are required for this route.
 
-Open a conversation and press Alt+Shift+U. In Chats, preview a selection or loaded messages, optionally include the URL, then save through the editor. The extraction is best effort and user initiated. It reads rendered text, not attachments or inaccessible earlier turns. To keep an answer in an existing note, open it in Notes first and use Append to open note. Ctrl+S saves. The new record type selector supports Note, Study note, Idea, Paper summary, Task, Project, Person and Notebook page. For a Today task, Reading bookmark or Research inbox entry, use Capture.
+Press **Alt+Shift+U** and start writing or open a recent note. **Selection** inserts highlighted text. **Import chat** brings loaded conversation blocks into a new draft. In an open note the same control becomes **Add chat**. Review the text, optionally include the URL and press Ctrl+S. Extraction is user initiated and limited to rendered text. Attachments and unloaded turns are excluded.
+
+For new content, choose Note, Study note, Idea, Paper summary, Task, Project, Person or Notebook page in the editor. **Save page** files the active URL in Today, Reading, Research or a source-linked study note without replacing your draft.
+
+[See the sidebar with example notes](../chrome-extension-agent-capture/README.md#chrome-side-panel--19)
 
 ## Private HTTP API
 

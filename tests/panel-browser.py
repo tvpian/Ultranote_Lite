@@ -33,11 +33,15 @@ def exercise(browser, origin):
           text:'## You\\n\\nExample',provider:'Claude',count:1,source:'https://claude.ai/chat/test'}}]};
     """)
     page.goto(origin+'/fixture/panel.html')
-    page.click('#new')
+    page.wait_for_selector('#edit')
+    assert not page.locator('iframe,nav').count()
+    assert not page.is_visible('#tools')
+    page.click('#rich')
     page.fill('#title','Panel exercise')
     page.fill('#rich','Experiment')
     page.focus('#rich')
     page.keyboard.press('Control+a')
+    page.click('#format')
     page.click('[data-cmd=bold]')
     page.click('#mode')
     assert '**Experiment**' in page.input_value('#raw')
@@ -46,7 +50,7 @@ def exercise(browser, origin):
     page.wait_for_selector('#rich img')
     page.click('#save')
     page.wait_for_function("document.getElementById('state').textContent==='Saved'")
-    page.click('#library')
+    page.click('#back')
     page.get_by_text('Panel exercise',exact=True).click()
     page.wait_for_function("document.querySelector('#rich img')?.naturalWidth>0")
     page.fill('#title','Edited title')
@@ -66,7 +70,7 @@ def exercise(browser, origin):
     page.get_by_text('Changed elsewhere',exact=False).first.wait_for()
     page.click('#copy')
     page.wait_for_function("document.querySelector('#title').value==='Edited title (copy)'")
-    page.click('#import')
+    page.click('#back')
     # A sidebar can stay open on a new tab with no activeTab grant.
     page.evaluate('''()=>{
         window.requested=[];
@@ -87,7 +91,7 @@ def exercise(browser, origin):
           return original(opts);
         };
     }''')
-    page.click('#conversation')
+    page.click('#import')
     page.wait_for_selector('#access')
     assert page.locator('#sites button').count()==3
     page.click('#sites button:has-text("Allow Claude")')
@@ -98,11 +102,13 @@ def exercise(browser, origin):
     page.wait_for_function("document.querySelector('#feedback').textContent.includes('does not match')")
     assert page.evaluate('reads')==0
     page.evaluate('window.site=undefined;window.switched=false')
-    page.click('#conversation')
+    page.click('#import')
     page.click('#sites button:has-text("Allow Claude")')
     assert page.evaluate('requested')==[['https://claude.ai/*']]*3
-    page.wait_for_function("document.querySelector('#transcript').value.includes('Example')")
-    page.click('#compose')
+    page.wait_for_function("document.querySelector('#rich').innerText.includes('Example')")
+    page.click("#import")
+    page.wait_for_function("document.querySelector('#feedback').textContent.includes('already in the note')")
+    assert page.inner_text("#rich").count("Example")==1
     page.select_option('#kind','idea')
     page.click('#save')
     page.wait_for_function("document.querySelector('#state').textContent==='Saved'")
@@ -110,6 +116,37 @@ def exercise(browser, origin):
     row=next(n for n in db['notes'] if n['title']=='Reviewed discussion')
     assert row['type']=='idea' and 'chat' in row['tags'] and 'claude.ai' not in row['content']
     assert next(n for n in db['notes'] if n['id']==note['id'])['title']=='Changed elsewhere'
+    page.click('#back')
+    page.wait_for_selector('#results button')
+    page.click('#search')
+    page.fill('#query','Changed elsewhere')
+    page.wait_for_function("document.querySelector('#count').innerText==='1 result'")
+    page.click('#back')
+    page.click('#rich')
+    page.keyboard.type('Robotics notes without a title')
+    page.click('#back')
+    page.click('#resume')
+    assert 'Robotics notes' in page.inner_text('#rich')
+    page.click('#save')
+    page.wait_for_function("document.querySelector('#state').textContent==='Saved'")
+    assert page.input_value('#title')=='Robotics notes without a title'
+    page.evaluate('''chrome.scripting.executeScript=async()=>[{result:{
+        title:'(556) Imitation learning - YouTube',url:'https://www.youtube.com/watch?v=sample',
+        seconds:73,selection:'Reward shaping'
+    }}]''')
+    page.click('#quick')
+    assert page.input_value('#headline')=='Imitation learning'
+    page.check('#time')
+    page.click('[data-place=today]')
+    page.wait_for_selector('#rich')
+    assert page.input_value('#title')=='Robotics notes without a title'
+    stored=profile.request.get(origin+'/api/db').json()
+    assert any('t=73s' in t['title'] and t.get('description')=='Reward shaping' for t in stored['tasks'])
+    page.click('#back')
+    page.wait_for_selector('#results button')
+    for width in [300,360,460]:
+        page.set_viewport_size({'width':width,'height':650})
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors
     profile.close()
 

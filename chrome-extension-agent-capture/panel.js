@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const draftFields=['title','kind','book'];
 let host, draftKey, current, dirty=false, sourceMode=false, saving=false, loading=false;
 let listSeq=0, offset=0, cursor=null, linkRange=null, importing=false;
-let media=[], chat=null;
+let media=[];
 const rich=$('rich'),raw=$('raw');
 const reqId=()=>crypto.randomUUID().replaceAll('-','');
 function say(message='',error=false){
@@ -34,22 +34,137 @@ const action=async(name,input)=>(await api('/api/actions/'+name,input)).json();
 function run(fn){
   return async(...args)=>{try{await fn(...args);}catch(err){say(err.message,true);}};
 }
+const icons={
+  back:'M20 12H4m7-7-7 7 7 7',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  more:'M5 12h.1M12 12h.1M19 12h.1',
+  pen:'M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15Z',
+  bookmark:'M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4Z',
+  image:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 5-6 4 4M10 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+  chat:'M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2ZM8 9h8m-8 4h5',
+  quote:'M4 7h6v6q0 4-5 5l2-5H4Zm11 0h6v6q0 4-5 5l2-5h-3Z',
+  note:'M5 3h10l4 4v14H5ZM9 11h6m-6 4h4',
+  daily:'M3 6h18v15H3ZM7 3v5m10-5v5M3 11h18M8 16h2',
+  idea:'M9 21h6m0-4H9c0-4-4-4-4-8a7 7 0 1 1 14 0c0 4-4 4-4 8Z',
+  check:'M20 12v8H4V4h12m-8 7 4 4 9-10',
+  inbox:'M3 13l4-9h10l4 9v7H3ZM3 13h6l1 3h4l1-3h6'
+};
+function icon(name){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',icons[name]||icons.note);
+  if(name==='more')path.setAttribute('stroke-width','3.5');
+  svg.append(path);
+  return svg;
+}
+let screen='home',pageClip,previous='home',pendingClip,searching=false;
 function view(id){
+  screen=id;
+  document.body.dataset.screen=id;
   $('access').hidden=true;
-  for(const [tab,section] of Object.entries({library:'list',writing:'edit',import:'chats',quick:'capture'})){
-    $(section).hidden=id!==section;
-    $(tab).setAttribute('aria-pressed',String(id===section));
-  }
+  $('menu').open=false;
+  const home=id==='home';
+  $('back').hidden=home;
+  $('logo').toggleAttribute('hidden',!home);
+  $('discardCheck').hidden=true;
+  $('search').hidden=!home;
+  $('heading').textContent=home?'UltraNote':id==='capture'?'Save page':id==='search'?'Find a note':current?.id?'Edit note':'New note';
+  $('list').hidden=!home&&id!=='search';
+  $('find').hidden=id!=='search';
+  $('edit').hidden=id!=='edit'&&(!home||dirty);
+  $('shortcuts').hidden=!home&&id!=='edit';
+  $('import').lastChild.textContent=dirty||current?.id?'Add chat':'Import chat';
+  $('resume').hidden=!home||!dirty;
+  $('resume').querySelector('span').textContent=$('title').value||'Unfinished note';
+  $('capture').hidden=id!=='capture';
+  $('discard').hidden=!dirty||id==='capture';
+  $('refresh').hidden=$('list').hidden;
+  if($('list').hidden)listSeq++;
   say();
-  if(id!=='list') listSeq++;
+}
+function beginWriting(){
+  if(screen==='home'&&!dirty) view('edit');
+}
+function toggleTools(show){
+  $('tools').hidden=!show;
+  $('format').setAttribute('aria-expanded',String(show));
+  if(!show)$('urlForm').hidden=true;
+}
+async function home(){
+  if(saving||loading||importing)return;
+  if(!dirty)display();
+  searching=false;
+  $('query').value=$('filter').value='';
+  await list();
+}
+function dateLabel(value){
+  if(!value)return '';
+  const d=new Date(value),now=new Date();
+  if(!Number.isFinite(d.getTime()))return '';
+  if(d.toDateString()===now.toDateString())return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return d.toLocaleDateString([],{month:'short',day:'numeric',...(d.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})});
+}
+// Save a URL independently of the writing draft. Read the source only on click.
+async function showPage(){
+  if(saving||importing||loading)return;
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab?.id)throw Error('Open the page you want to save.');
+  let page=tab;
+  try{
+    const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>({
+      url:location.href,title:document.title,selection:String(getSelection()||''),
+      seconds:Math.floor(document.querySelector('video')?.currentTime||0)
+    })});
+    if(frame?.result?.url)page=frame.result;
+  }catch{} // PDF and other viewers can still expose a shareable address.
+  let url;
+  try{url=new URL(page.url);}catch{}
+  if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password)
+    throw Error('Open the webpage and click the UltraNote toolbar icon to give access to this tab.');
+  previous=screen;
+  view('capture');
+  const video=/^(?:(?:www\.|m\.|music\.)?youtube\.com|youtu\.be)$/.test(url.hostname);
+  const title=video?page.title?.replace(/^\((?!(?:19|20)\d{2}\))\d[\d,]*\+?\)\s+/,'').replace(/ - YouTube$/i,''):page.title;
+  $('domain').textContent=url.hostname;
+  $('headline').value=(title||url.hostname).slice(0,500);
+  $('caption').value=page.selection||'';
+  $('time').checked=false;
+  $('timeRow').hidden=!video||!(page.seconds>0&&page.seconds<86400);
+  if(!$('timeRow').hidden)$('timeRow').querySelector('span').textContent='Start at '+new Date(page.seconds*1000).toISOString().slice(page.seconds>=3600?11:14,19);
+  pageClip={url,seconds:page.seconds};
+  pendingClip=null;
+}
+async function filePage(button){
+  if(saving||!pageClip)return;
+  const dest=button.dataset.place;
+  const url=new URL(pageClip.url);
+  if($('time').checked){url.searchParams.delete('start');url.searchParams.set('t',pageClip.seconds+'s');}
+  const clip={url:url.href,title:$('headline').value.trim(),note:$('caption').value.trim()};
+  const key=JSON.stringify([dest,clip]);
+  if(pendingClip?.key!==key){
+    const now=new Date();
+    const day=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    pendingClip={key,body:{requestId:reqId(),day,dest,clip}};
+  }
+  freeze(true);
+  say('Saving…');
+  try{
+    const result=await (await api('/api/capture',pendingClip.body)).json();
+    if(!result.ok)throw Error('Save unconfirmed. Choose the same destination to retry.');
+    pendingClip=null;
+    if(previous==='home')await list();else view('edit');
+    say(result.duplicate?'Already in Reading':result.study==='existing'?'Already in the study note':'Saved to '+button.querySelector('span').firstChild.textContent);
+  }finally{freeze(false);}
 }
 function editable(){
-  if(saving||loading){say('Wait for the current operation to finish.',true);return false;}
-  if(dirty){view('edit');say('Save or discard your draft before opening another note.',true);return false;}
+  if(saving||loading||importing){say('Wait for the current operation to finish.',true);return false;}
+  if(dirty){view('edit');say('Save your draft or choose ⋯ → Discard draft first.',true);return false;}
   return true;
 }
 async function list(next=false){
-  view('list');
+  view(searching?'search':'home');
   const serial=++listSeq;
   const filter=$('filter').value;
   if(!next){offset=0;$('results').replaceChildren();$('count').textContent='Finding notes…';}
@@ -60,13 +175,16 @@ async function list(next=false){
   for(const item of res.items){
     const row=document.createElement('button'),name=document.createElement('strong'),meta=document.createElement('small');
     name.textContent=item.title||'Untitled';
-    meta.textContent=[item.type||'note',item.updatedAt?new Date(item.updatedAt).toLocaleDateString():''].filter(Boolean).join(' · ');
+    meta.textContent=dateLabel(item.updatedAt);
+    row.title=name.textContent;
+    row.append(icon(item.type));
     row.append(name,meta);
     row.onclick=run(()=>openNote(item.id));
     $('results').append(row);
   }
   offset+=res.items.length;
-  $('count').textContent=res.total?res.total+' notes':'No matching notes';
+  $('count').textContent=searching?res.total+(res.total===1?' result':' results'):'Recent notes';
+  if(!res.total)$('results').textContent=searching?'No matches. Try a different word.':'Your saved notes will appear here.';
   $('more').hidden=offset>=res.total;
 }
 async function openNote(id){
@@ -102,11 +220,14 @@ function mode(useRaw,value){
 }
 function stats(){
   const n=content().match(/\S+/g)?.length||0;
-  $('words').textContent=n+' word'+(n===1?'':'s');
+  $('state').title=n+' word'+(n===1?'':'s');
 }
 function display(note={},restore=false){
-  view('edit');
   current={...note,requestId:note.requestId||reqId()};
+  dirty=restore;
+  view('edit');
+  $('includeRow').hidden=!note.chatUrl&&!note.appendUrl;
+  $('include').checked=!!note.source||!!note.includeAppend;
   $('title').value=note.title||'';
   $('kind').hidden=!!note.id;
   $('kind').value=note.kind||'note';
@@ -116,13 +237,13 @@ function display(note={},restore=false){
   $('conflict').hidden=$('comparison').hidden=true;
   const body=note.content||'';
   mode(note.sourceMode??NoteFormat.complex(body),body);
-  dirty=restore;
-  $('state').textContent=restore?'Draft restored':note.id?'Saved':'New';
-  $('save').textContent=note.id?'Save changes':'Save';
+  toggleTools(sourceMode);
+  $('state').textContent=restore?'Draft restored':note.id?'Saved':'';
+  $('save').textContent='Save';
   stats();
   if(!note.id&&note.kind==='page') run(books)(note.book);
   if(sourceMode) say('Complex Markdown opened in source mode. Choose Rich to format.');
-  if(!note.title) $('title').focus();
+
 }
 async function books(id){
   const menu=$('book');
@@ -139,13 +260,18 @@ async function books(id){
   if(id) menu.value=id;
 }
 function snapshot(){
-  const note={...current,content:content(),sourceMode};
+  const note={...current,content:content(),sourceMode,includeAppend:$('include').checked};
   for(const key of draftFields) if(!$(key).hidden) note[key]=$(key).value;
   return note;
 }
 function changed(){
+  beginWriting();
   dirty=true;stats();
-  $('state').textContent='Unsaved · session draft';
+  $('import').lastChild.textContent='Add chat';
+  $('discardCheck').hidden=true;
+  $('discard').hidden=false;
+  $('state').textContent='Draft';
+  if(!$('feedback').classList.contains('error'))say();
   const entry=snapshot();
   if(current.attempt && current.attempt!==JSON.stringify([entry.title,entry.content,entry.kind,entry.book])){
     current.requestId=entry.requestId=reqId();
@@ -155,14 +281,17 @@ function changed(){
 }
 function freeze(on){
   saving=on;
-  rich.contentEditable=String(!on);
-  for(const el of document.querySelectorAll('#edit input,#edit button,#edit select,#edit textarea,header button,nav button')) el.disabled=on;
+  if(rich.isContentEditable===on) rich.contentEditable=String(!on);
+  for(const el of document.querySelectorAll('#edit input,#edit button,#edit select,#edit textarea,header button,#shortcuts button,#capture button,#capture textarea,#capture input')) el.disabled=on;
   if(!on&&sourceMode) for(const el of document.querySelectorAll('[data-cmd],#link')) el.disabled=true;
 }
 async function save(asCopy=false){
-  if(!current||saving||loading) return;
-  const entry=snapshot(),title=entry.title.trim(),body=entry.content;
-  if(!title) return say('Add a title before saving.',true);
+  if(!current||saving||loading||importing) return;
+  const entry=snapshot();
+  const reference=entry.appendUrl&&$('include').checked?'\n\n[Conversation]('+entry.appendUrl.replace(/\)/g,'%29')+')':'';
+  const body=entry.content+reference;
+  const title=entry.title.trim().replace(/[\r\n]+/g,' ')||body.trim().split('\n')[0].replace(/^#+\s*/,'').replace(/!\[.*?\]\(.*?\)/g,'Image').replace(/[*_`]/g,'').slice(0,90)||'Untitled';
+
   if(!current.id&&!body.trim()) return say('Write something before saving.',true);
   if(body.length>(entry.id&&!asCopy?1000000:500000)) return say('Split this long note into smaller sections first.',true);
   if(!entry.id&&entry.kind==='page'&&!entry.book) return say('Choose a notebook.',true);
@@ -183,7 +312,7 @@ async function save(asCopy=false){
     }else{
       const kind=asCopy?'note':entry.kind;
       const label=asCopy?title.slice(0,490)+' (copy)':title;
-      current.attempt=JSON.stringify([entry.title,body,entry.kind,entry.book]);
+      current.attempt=JSON.stringify([entry.title,entry.content,entry.kind,entry.book]);
       changed();
       const result=await action('save_chat',{requestId:entry.requestId,destination:kind,title:label,text:body,
         provider:entry.provider||'UltraNote',...(entry.source?{source:entry.source}:{}),
@@ -196,7 +325,7 @@ async function save(asCopy=false){
     if(saved){
       const r=saved.record;
       display({id:r.id,version:saved.version,title:r.title,kind:r.type,content:r.content,sourceMode});
-      say('Saved · '+r.title);
+      $('state').textContent='Saved';
     }else{display();say('Saved to '+(entry.kind==='task'?'Tasks':'Projects')+' · '+title);}
   }catch(err){
     $('state').textContent='Unsaved';
@@ -282,7 +411,7 @@ async function readPage(all,expected){
   }catch(err){
     if(/no tab|frame .*removed|tab .*closed/i.test(err.message)) throw Error('The page changed. Wait for it to load and retry.');
     if(!expected&&/cannot access|permission|not allowed|access denied/i.test(err.message)){
-      if(offerAccess(tab,all,!$('edit').hidden)) throw Error('Choose the active chat site below to retry.');
+      if(offerAccess(tab,all,!all)) throw Error('Choose the active chat site below to retry.');
       throw Error('Click UltraNote in the toolbar on this webpage, then retry or paste the text.');
     }
     throw Error('Chrome could not read this page. Check site access, refresh the tab or paste text.');
@@ -296,20 +425,36 @@ async function readPage(all,expected){
 async function insertSelection(expected){
   const note=current;
   const result=await readPage(false,expected);
-  if(note===current&&!$('edit').hidden&&!saving) insert(result.text);
+  if(note===current&&!$('edit').hidden&&!saving){
+    beginWriting();
+    insert(result.text);
+    say('Selection added. Save when ready.');
+  }
 }
 async function importText(all,expected){
-  if(importing) return;
-  if($('transcript').value.trim()&&!confirm('Replace the current preview?')) return;
+  if(importing||saving||loading)return;
   importing=true;
-  $('transcript').readOnly=true;
+  const original=current;
+  const append=dirty||current?.id;
   try{
-    chat=await readPage(all,expected);
-    $('transcript').value=chat.text;
-    $('include').checked=false;
-    $('include').disabled=!chat.source;
-    say((all?chat.count+' message blocks':'Selection')+' · '+chat.provider+' · Review before saving.');
-  }finally{importing=false;$('transcript').readOnly=false;}
+    const chat=await readPage(all,expected);
+    if(current!==original||saving)return;
+    if(append||dirty){
+      if(content().includes(chat.text))return say('This conversation is already in the note.');
+      const combined=[content(),chat.text].filter(Boolean).join('\n\n---\n\n');
+      view('edit');
+      mode(sourceMode,combined);
+      const field=sourceMode?raw:rich;
+      field.scrollTop=field.scrollHeight;
+      current.appendUrl=chat.source;
+      $('includeRow').hidden=!chat.source;
+      $('include').checked=false;
+    }else{
+      display({title:chat.title,provider:chat.provider,content:chat.text,chatUrl:chat.source});
+    }
+    changed();
+    say(chat.count+' loaded messages · Review before saving.');
+  }finally{importing=false;}
 }
 function rememberCursor(){
   const sel=window.getSelection();
@@ -361,44 +506,34 @@ function paste(event){
   insert(data.getData('text/plain'));
 }
 function wire(){
-  $('library').onclick=run(()=>list());
-  $('writing').onclick=()=>{if(!loading) current?view('edit'):display();};
-  $('new').onclick=()=>{if(editable())display();};
-  $('import').onclick=()=>{
-    $('appendChat').hidden=!current;
-    $('appendChat').textContent='Append to '+($('title').value||'open draft');
-    view('chats');
-  };
-  $('appendChat').onclick=()=>{
-    if(importing) return;
-    const text=$('transcript').value.trim();
-    if(!current||!text||saving||loading) return say('Open a note and select a passage first.',true);
-    const ref=$('include').checked&&chat?.source?'\n\n[Conversation]('+chat.source.replace(/\)/g,'%29')+')':'';
-    const body=[content(),text+ref].filter(Boolean).join('\n\n---\n\n');
-    view('edit');
-    mode(sourceMode,body);
-    changed();
-    $('transcript').value='';$('include').checked=false;chat=null;
-    (sourceMode?raw:rich).scrollTop=(sourceMode?raw:rich).scrollHeight;
-    say('Added to draft. Review the note and save.');
-  };
-  $('quick').onclick=()=>{
-    view('capture');
-    if(!$('picker').getAttribute('src')) $('picker').src='popup.html';
-  };
-  $('again').onclick=()=>$('picker').src='popup.html';
+  document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)));
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('#menu summary'))$('menu').open=false;
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape') $('menu').open=false;
+  });
+  $('back').onclick=run(async()=>{
+    if(screen==='capture'&&previous==='edit')view('edit');
+    else await home();
+  });
+  $('search').onclick=run(async()=>{
+    searching=true;
+    const request=list();
+    $('query').focus();
+    await request;
+  });
+  $('resume').onclick=()=>view('edit');
+  $('quick').onclick=run(showPage);
+  for(const button of document.querySelectorAll('[data-place]'))button.onclick=run(()=>filePage(button));
   $('settings').onclick=()=>chrome.runtime.openOptionsPage();
-  $('excerpt').onclick=run(()=>importText(false));
-  $('conversation').onclick=run(()=>importText(true));
-  $('compose').onclick=()=>{
-    if(importing) return;
-    const content=$('transcript').value.trim();
-    if(!content) return say('Add a passage to review.',true);
-    if(!editable()) return;
-    display({title:chat?.title||'',content,provider:chat?.provider||'Other',source:$('include').checked?chat?.source:''});
+  $('import').onclick=run(()=>importText(true));
+  $('include').onchange=()=>{
+    if(!current.appendUrl)current.source=$('include').checked?current.chatUrl:'';
     changed();
-    $('transcript').value='';$('include').checked=false;chat=null;
   };
+  $('format').onclick=()=>{beginWriting();toggleTools($('tools').hidden);};
+  rich.onfocus=beginWriting;
   $('refresh').onclick=$('filter').onchange=run(()=>list());
   $('more').onclick=run(()=>list(true));
   let timer;
@@ -414,12 +549,16 @@ function wire(){
     $('comparison').hidden=false;
     say('Latest version shown below. Your draft is unchanged.');
   });
-  $('discard').onclick=run(async()=>{
-    if(dirty&&!confirm('Discard the unsaved draft?')) return;
+  $('discard').onclick=()=>{$('discardCheck').hidden=false;$('keep').focus();};
+  $('keep').onclick=()=>$('discardCheck').hidden=true;
+  $('removeDraft').onclick=run(async()=>{
     await chrome.storage.session.remove(draftKey);
-    dirty=false;current=null;release();await list();
+    dirty=false;current=null;release();await home();
   });
   for(const el of [rich,raw,$('title'),$('kind'),$('book')]) el.oninput=changed;
+  $('title').onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();(sourceMode?raw:rich).focus();}
+  };
   $('kind').onchange=run(()=>books());
   $('mode').onclick=()=>mode(!sourceMode,content());
   $('selection').onclick=run(()=>insertSelection());
@@ -454,7 +593,7 @@ function wire(){
     e.preventDefault();if(e.dataTransfer.files.length===1)run(imageFile)(e.dataTransfer.files[0]);
     else say('Drop one image, or paste text.',true);
   };
-  $('image').onclick=()=>$('file').click();
+  $('image').onclick=()=>{beginWriting();$('file').click();};
   $('file').onchange=()=>{const file=$('file').files[0];$('file').value='';run(imageFile)(file);};
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&!$('edit').hidden){
@@ -469,7 +608,7 @@ run(async()=>{
   draftKey='panel:'+win.id+':'+host;
   $('login').href=host+'/login';
   wire();
-  if(!host) return say('Connect UltraNote in Settings, then reopen the sidebar.',true);
+  if(!host) return say('Open ⋯ → Settings to connect UltraNote, then reopen this sidebar.',true);
   const draft=(await chrome.storage.session.get(draftKey))[draftKey];
-  if(draft) display(draft,true);else await list();
+  if(draft) display(draft,true);else await home();
 })();
