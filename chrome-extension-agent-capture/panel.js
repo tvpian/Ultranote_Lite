@@ -35,6 +35,7 @@ function run(fn){
   return async(...args)=>{try{await fn(...args);}catch(err){say(err.message,true);}};
 }
 function view(id){
+  $('access').hidden=true;
   for(const [tab,section] of Object.entries({library:'list',writing:'edit',import:'chats',quick:'capture'})){
     $(section).hidden=id!==section;
     $(tab).setAttribute('aria-pressed',String(id===section));
@@ -210,7 +211,8 @@ async function save(asCopy=false){
 
 // Only access the active tab on an explicit import. Never crawl history,
 // follow embedded links, or read cookies, hidden form values or page storage.
-function pageText(all){
+function pageText(all,expectedSite){
+  if(expectedSite && location.origin!==expectedSite) return {wrongSite:true};
   const provider={'chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','claude.ai':'Claude','gemini.google.com':'Gemini'}[location.hostname];
   const selection=String(window.getSelection()||'').trim();
   const rows=[];
@@ -231,28 +233,78 @@ function pageText(all){
   return {provider:provider||'Other',source:provider?location.origin+location.pathname:'',
     title:document.title.slice(0,500),text:all?rows.join('\n\n'):selection,count:rows.length};
 }
-async function readPage(all){
-  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-  if(!tab?.id) throw Error('Select text in a webpage, or paste it here.');
-  try{
-    const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:pageText,args:[all]});
-    const result=frame.result;
-    if(!result.text) throw Error('empty');
-    if(result.text.length>500000) throw Error('long');
-    return result;
-  }catch(err){
-    if(err.message==='long') throw Error('Choose a shorter excerpt, up to 500,000 characters.');
-    if(err.message==='empty') throw Error(all?'No messages found. Select the passage or paste it here.':'Select some text on the page first.');
-    throw Error('Click the UltraNote toolbar icon on this tab to grant access, then retry. Or paste directly.');
+const sites=[
+  ['ChatGPT','https://chatgpt.com'],
+  ['Claude','https://claude.ai'],
+  ['Gemini','https://gemini.google.com']
+];
+function offerAccess(tab,all,editor){
+  // Without tabs permission, Chrome deliberately hides a tab's URL. Let the
+  // reader choose one optional host rather than requesting browsing history.
+  const choices=sites.filter(([,site])=>!tab.url||tab.url.startsWith(site+'/'));
+  if(!choices.length) return false;
+  $('sites').replaceChildren();
+  for(const [label,site] of choices){
+    const button=document.createElement('button');
+    button.className='accent';
+    button.textContent='Allow '+label;
+    button.title=site;
+    button.onclick=run(async()=>{
+      // Request directly inside the click so Chrome retains user activation.
+      let allowed;
+      try{allowed=await chrome.permissions.request({origins:[site+'/*']});}
+      catch{throw Error('Chrome blocked the request. Check extension site access or paste the text.');}
+      if(!allowed) return say('Access declined. Paste the text or choose a site to retry.',true);
+      if($('access').hidden||!button.isConnected) return;
+      $('access').hidden=true;
+      const expected={id:tab.id,site};
+      if(editor) await insertSelection(expected);
+      else await importText(all,expected);
+    });
+    $('sites').append(button);
   }
+  $('access').hidden=false;
+  return true;
 }
-async function importText(all){
+async function readPage(all,expected){
+  $('access').hidden=true;
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab?.id) throw Error('Open a chat or webpage in this browser window.');
+  if(expected&&(tab.id!==expected.id||!tab.url?.startsWith(expected.site+'/')))
+    throw Error('The active tab does not match the approved site. Return to the chat and retry.');
+  if(tab.url&&!/^https?:/.test(tab.url))
+    throw Error('Chrome restricts access to this tab. Open the chat in a regular browser tab or paste text.');
+  let frame;
+  try{
+    [frame]=await chrome.scripting.executeScript({
+      target:{tabId:tab.id},func:pageText,args:[all,expected?.site||null]
+    });
+  }catch(err){
+    if(/no tab|frame .*removed|tab .*closed/i.test(err.message)) throw Error('The page changed. Wait for it to load and retry.');
+    if(!expected&&/cannot access|permission|not allowed|access denied/i.test(err.message)){
+      if(offerAccess(tab,all,!$('edit').hidden)) throw Error('Choose the active chat site below to retry.');
+      throw Error('Click UltraNote in the toolbar on this webpage, then retry or paste the text.');
+    }
+    throw Error('Chrome could not read this page. Check site access, refresh the tab or paste text.');
+  }
+  const result=frame?.result;
+  if(!result||result.wrongSite) throw Error('Page changed or unavailable. Return to your chat and retry.');
+  if(!result.text) throw Error(all?'No messages found. Select the passage or paste it here.':'Select some text on the page first.');
+  if(result.text.length>500000) throw Error('Choose a shorter excerpt, up to 500,000 characters.');
+  return result;
+}
+async function insertSelection(expected){
+  const note=current;
+  const result=await readPage(false,expected);
+  if(note===current&&!$('edit').hidden&&!saving) insert(result.text);
+}
+async function importText(all,expected){
   if(importing) return;
   if($('transcript').value.trim()&&!confirm('Replace the current preview?')) return;
   importing=true;
   $('transcript').readOnly=true;
   try{
-    chat=await readPage(all);
+    chat=await readPage(all,expected);
     $('transcript').value=chat.text;
     $('include').checked=false;
     $('include').disabled=!chat.source;
@@ -370,7 +422,7 @@ function wire(){
   for(const el of [rich,raw,$('title'),$('kind'),$('book')]) el.oninput=changed;
   $('kind').onchange=run(()=>books());
   $('mode').onclick=()=>mode(!sourceMode,content());
-  $('selection').onclick=run(async()=>insert((await readPage(false)).text));
+  $('selection').onclick=run(()=>insertSelection());
   document.addEventListener('selectionchange',rememberCursor);
   for(const button of document.querySelectorAll('[data-cmd]')){
     button.onmousedown=e=>e.preventDefault();

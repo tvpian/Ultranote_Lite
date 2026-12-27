@@ -45,3 +45,5 @@ pre{white-space:pre-wrap;max-height:32vh;overflow:auto}
 label{display:block;margin:12px 0 6px}input[type=checkbox]{accent-color:var(--acc)}
 #capture{padding:0}#again{margin:0 12px;color:var(--acc)}
 iframe{display:block;width:100%;height:calc(100dvh - 145px);border:0}
+#access{padding:12px;margin:8px 14px;background:var(--soft);border:1px solid var(--edge);border-radius:10px}
+#sites{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}

@@ -67,7 +67,40 @@ def exercise(browser, origin):
     page.click('#copy')
     page.wait_for_function("document.querySelector('#title').value==='Edited title (copy)'")
     page.click('#import')
+    # A sidebar can stay open on a new tab with no activeTab grant.
+    page.evaluate('''()=>{
+        window.requested=[];
+        window.grant=false;
+        window.activeId=42;
+        window.reads=0;
+        const original=chrome.scripting.executeScript;
+        chrome.tabs.query=async()=>[{id:activeId,url:window.site}];
+        chrome.permissions={request:async({origins})=>{
+          requested.push(origins);
+          if(grant) window.site='https://claude.ai/chat/test';
+          if(window.switched) activeId++;
+          return grant;
+        }};
+        chrome.scripting.executeScript=async opts=>{
+          if(!window.site) throw Error('Cannot access contents of url. Extension manifest must request permission.');
+          reads++;
+          return original(opts);
+        };
+    }''')
     page.click('#conversation')
+    page.wait_for_selector('#access')
+    assert page.locator('#sites button').count()==3
+    page.click('#sites button:has-text("Allow Claude")')
+    page.wait_for_function("document.querySelector('#feedback').textContent.includes('declined')")
+    assert page.evaluate('reads')==0
+    page.evaluate('window.grant=true;window.switched=true')
+    page.click('#sites button:has-text("Allow Claude")')
+    page.wait_for_function("document.querySelector('#feedback').textContent.includes('does not match')")
+    assert page.evaluate('reads')==0
+    page.evaluate('window.site=undefined;window.switched=false')
+    page.click('#conversation')
+    page.click('#sites button:has-text("Allow Claude")')
+    assert page.evaluate('requested')==[['https://claude.ai/*']]*3
     page.wait_for_function("document.querySelector('#transcript').value.includes('Example')")
     page.click('#compose')
     page.select_option('#kind','idea')
