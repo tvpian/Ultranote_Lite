@@ -400,14 +400,32 @@ If a model is already running locally, set its loaded model ID in one of these e
 
 The model receives only the retrieved title and an excerpt. A **Local AI summary** may omit details or contain mistakes. With no usable model response, the preview displays a **Source excerpt** when available. Suggested topics combine local model output, page keywords and title terms. Tap a suggestion to accept it. Search the reading list by author, title, summary, note or tag.
 
-### Editor niceties
+### Writing and reading
 
-- Markdown rendered with [marked](https://marked.js.org/) — toggle preview with `Ctrl+Shift+V`
+In Notes and notebook pages, press Enter in the title to start writing. Pick **Write** for Markdown, **Split** to see a live preview alongside the source on wide screens, or **Preview** to read. On phones, **Tools** holds Outline and the other document actions. Formatting, Find and text appearance open one at a time. In Today, switch back to Preview when you finish editing.
+
+[Desktop split view](docs/screenshots/writing-split.png) · [Phone editor](docs/screenshots/writing-phone.png)
+
+Select one or more lines before applying a list. Repeat the same command to remove the markers. **Format → •••** includes equations, tables, code blocks and diagrams. In Deep Reader, use **Aa**. In the Chrome sidebar, use **Aa → MD** to work in Markdown.
+
+A dot on the Notes Save button indicates pending edits. Save before leaving the note and check for any sync warnings. The sidebar keeps its own temporary browser-session draft until you save it.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl/Cmd+B or I | Bold or italic |
+| Ctrl/Cmd+Alt+1, 2 or 3 | Heading level |
+| Ctrl/Cmd+Shift+7, 8 or 9 | Numbered list, bullets or tasks in Markdown |
+| Ctrl/Cmd+F | Find in the active main writing field |
+| Ctrl/Cmd+Shift+V | Paste plain text |
+| Alt+Shift+V | Cycle the note or notebook view |
+
+
+- Markdown rendered with [marked](https://marked.js.org/)
 - Inline `$math$` and block `$$math$$` rendered with **KaTeX**
 - Fenced code blocks syntax-highlighted with **highlight.js** (GitHub Dark theme)
 - **Sketch canvas** modal — draw with finger/stylus, embed PNG into the note
 - **Voice memo** recorder modal — attach audio to a note
-- "Saved ✓" inline confirmation on every save (Ctrl+S works everywhere)
+- Ctrl/Cmd+S to save the active note
 
 ### Themes
 
@@ -665,7 +683,7 @@ Now you have versioned history of every change to your notes, separate from the 
 | `Alt+N` | Anywhere | Quick capture popup |
 | `Ctrl+K` | Anywhere | Fuzzy command palette |
 | `Ctrl+S` | Any editor | Save current note / page / draft |
-| `Ctrl+Shift+V` | Note editor | Toggle markdown preview |
+| `Alt+Shift+V` | Note editor | Toggle markdown preview |
 | `Alt+I` | Anywhere | Inbox capture modal (Research) |
 | `Enter` | Task quick-add | Add task |
 | `Esc` | Modals & panels | Close |

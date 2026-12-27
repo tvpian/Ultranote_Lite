@@ -2011,27 +2011,6 @@ function logActivity(type, entityType, entityId, detail) {
 
 // --- Markdown toolbar helpers ---
 // Ordered list of actions for the compact formatting toolbar shown in note/page editors.
-const MD_TOOLBAR_ACTIONS = [
-  {label:'B',       before:'**',      after:'**',     ph:'bold text',    title:'Bold'},
-  {label:'I',       before:'_',       after:'_',      ph:'italic text',  title:'Italic'},
-  {label:'~~',      before:'~~',      after:'~~',     ph:'strikethrough',title:'Strikethrough'},
-  {label:'H1',      before:'\n# ',    after:'',       ph:'Heading',      title:'Heading 1'},
-  {label:'H2',      before:'\n## ',   after:'',       ph:'Heading',      title:'Heading 2'},
-  {label:'H3',      before:'\n### ',  after:'',       ph:'Heading',      title:'Heading 3'},
-  {label:'`code`',  before:'`',       after:'`',      ph:'code',         title:'Inline code'},
-  {label:'```',     before:'\n```\n', after:'\n```',  ph:'code here',    title:'Code block'},
-  {label:'>',       before:'\n> ',    after:'',       ph:'quoted text',  title:'Blockquote'},
-  {label:'\u2022 List',before:'\n- ', after:'',       ph:'item',         title:'Bullet list'},
-  {label:'1. List', before:'\n1. ',   after:'',       ph:'item',         title:'Numbered list'},
-  {label:'[link]',  before:'[',       after:'](url)', ph:'link text',    title:'Link'},
-  {label:'[[w]]',   before:'[[',      after:']]',     ph:'Note Title',   title:'Wiki link to another note'},
-  {label:'$x$',     before:'$',       after:'$',      ph:'a^2+b^2=c^2',  title:'Inline math (KaTeX)'},
-  {label:'$$',      before:'\n$$\n',  after:'\n$$\n', ph:'\\int_0^1 x\\,dx', title:'Block math (KaTeX)'},
-  {label:'\u25A6',  before:'\n| Col 1 | Col 2 | Col 3 |\n| :--- | :---: | ---: |\n| a | b | c |\n', after:'', ph:'', title:'Table'},
-  {label:'[ ]',     before:'\n- [ ] ', after:'',      ph:'task',         title:'Task list item'},
-  {label:'flow',    before:'\n```mermaid\nflowchart LR\n  A --> B\n', after:'\n```\n', ph:'', title:'Mermaid diagram'},
-  {label:'\u2014',  before:'\n---\n', after:'',       ph:'',             title:'Horizontal rule'},
-];
 // Highlights/margin notes (==text==, ==color:text==, ==text==^[note]) are
 // intentionally NOT in this toolbar — they only make sense to add while
 // reading, so they're created by selecting text directly in the rendered
@@ -2055,16 +2034,49 @@ function _undoableReplaceRange(ta, start, end, text){
   try { ok = document.execCommand('insertText', false, text); } catch(_) { ok = false; }
   if(!ok) ta.setRangeText(text, start, end, 'end');
 }
-function insertMd(ta, before, after, ph){
-  if(!ta) return;
-  const s = ta.selectionStart, e = ta.selectionEnd;
-  const sel = ta.value.substring(s, e) || ph || '';
-  _undoableReplaceRange(ta, s, e, before + sel + after);
-  if(!ta.value.substring(s, e) && ph){
-    ta.setSelectionRange(s + before.length, s + before.length + ph.length);
+function editorViews(id){
+  return `<div class="editor-views" role="group" aria-label="Document view" id="${id}">
+    <button type="button" data-view="edit">Write</button>
+    <button type="button" data-view="split">Split</button>
+    <button type="button" data-view="preview">Preview</button>
+  </div>`;
+}
+function bindEditorViews(group, apply, field){
+  const row=group.parentElement;
+  const tools=document.createElement('button');
+  tools.type='button';
+  tools.className='btn view-options';
+  tools.textContent='Tools';
+  tools.setAttribute('aria-expanded','false');
+  row.append(tools);
+  function expand(on){
+    row.classList.toggle('expanded',on);
+    tools.setAttribute('aria-expanded',String(on));
   }
-  ta.focus();
-  ta.dispatchEvent(new Event('input'));
+  tools.onclick=()=>expand(!row.classList.contains('expanded'));
+  row.addEventListener('click',e=>{if(e.target!==tools)expand(false);});
+  row.addEventListener('keydown',e=>{if(e.key==='Escape'){expand(false);tools.focus();}});
+  group.onclick=e=>{if(e.target.dataset.view)apply(e.target.dataset.view);};
+  const narrow=matchMedia('(max-width:719px)');
+  const resize=()=>{if(narrow.matches&&group.querySelector('[data-view=split][aria-pressed=true]'))apply('edit');};
+  narrow.addEventListener('change',resize);
+  const observer=new MutationObserver(()=>{
+    if(group.isConnected)return;
+    observer.disconnect();
+    narrow.removeEventListener('change',resize);
+  });
+  observer.observe(document.getElementById('content'),{childList:true,subtree:true});
+  const title=document.getElementById(field.id==='pgContent'?'pgTitle':'title');
+  title.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.isComposing)return;
+    e.preventDefault();
+    if(!field.offsetWidth)apply('edit');
+    field.focus();
+  });
+  title.addEventListener('input',()=>{if(/[\r\n]/.test(title.value))title.value=title.value.replace(/[\r\n]+/g,' ');});
+}
+function setEditorView(group,mode){
+  for(const btn of group.children)btn.setAttribute('aria-pressed',String(btn.dataset.view===mode));
 }
 
 // --- Inline images ---------------------------------------------------------
@@ -2093,9 +2105,15 @@ async function _uploadAndInsertImage(file, ta){
   ta.dispatchEvent(new Event('input'));
   const replacePlaceholder = (text) => {
     const idx = ta.value.indexOf(placeholder);
-    if(idx >= 0) _undoableReplaceRange(ta, idx, idx + placeholder.length, text);
-    else _undoableReplaceRange(ta, ta.value.length, ta.value.length, text); // placeholder text got edited away
-    ta.dispatchEvent(new Event('input'));
+    if(idx<0||!ta.isConnected)return; // User undid the paste or left this editor.
+    const {selectionStart,selectionEnd,selectionDirection,scrollTop}=ta;
+    const last=idx+placeholder.length;
+    const remap=pos=>pos<=idx?pos:pos>=last?pos+text.length-placeholder.length:idx+text.length;
+    if(document.activeElement===ta)_undoableReplaceRange(ta,idx,last,text);
+    else ta.setRangeText(text,idx,last,'preserve');
+    ta.setSelectionRange(remap(selectionStart),remap(selectionEnd),selectionDirection);
+    ta.scrollTop=scrollTop;
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
   };
   try {
     const att = await uploadAttachmentFile(file);
@@ -2144,19 +2162,31 @@ function wireInlineImagePicker(inputId, textareaId){
 }
 
 function markdownToolbarHtml(taId){
-  // Thin dividers after these indices visually cluster related actions
-  // (style / headings / code / lists / links / math / table+task / diagram)
-  // instead of one undifferentiated wall of icon buttons.
-  const GROUP_BREAKS = new Set([2, 5, 8, 10, 12, 14, 16]);
-  return `<div class='md-toolbar' style='display:flex;flex-wrap:wrap;gap:2px;padding:4px 0;
-      margin-bottom:5px;border-bottom:1px solid var(--btn-border);'>
-    ${MD_TOOLBAR_ACTIONS.map((a,i)=>`<button type='button' class='btn md-tb-btn' data-ta='${taId}' data-idx='${i}'
-      title='${htmlesc(a.title)}' style='font-size:11px;padding:3px 7px;min-width:28px;'>${htmlesc(a.label)}</button>${GROUP_BREAKS.has(i) ? `<span class='md-tb-divider' aria-hidden='true'></span>` : ''}`).join('')}
+  const primary=[0,1,4,9,10,16,11];
+  const labels={2:'Strike',6:'Code',7:'Code block',8:'Quote',11:'Link',12:'Note link',13:'Math',14:'Equation',15:'Table',16:'Task',17:'Diagram',18:'Divider'};
+  function button(i){
+    const action=MD_TOOLBAR_ACTIONS[i];
+    return `<button type="button" class="btn md-tb-btn" data-ta="${taId}" data-idx="${i}"
+      title="${htmlesc(action.title)}">${labels[i]||htmlesc(action.label)}</button>`;
+  }
+  return `<div class="md-toolbar" role="group" aria-label="Formatting">
+    ${primary.map(button).join('')}
+    <button type="button" class="btn md-expand" aria-expanded="false" aria-label="More formatting" title="More formatting">•••</button>
+    <div class="md-secondary" hidden>${MD_TOOLBAR_ACTIONS.map((_,i)=>primary.includes(i)?'':button(i)).join('')}</div>
   </div>`;
 }
 function bindMarkdownToolbar(textareaId,includeWritingTools=true){
   if(includeWritingTools) window.attachWritingTools?.(textareaId);
+  const toolbar=document.querySelector(`.md-tb-btn[data-ta="${textareaId}"]`)?.closest('.md-toolbar');
+  if(!toolbar)return;
+  const more=toolbar.querySelector('.md-expand'),extra=toolbar.querySelector('.md-secondary');
+  more.onclick=()=>{
+    extra.hidden=!extra.hidden;
+    more.setAttribute('aria-expanded',String(!extra.hidden));
+  };
   document.querySelectorAll(`.md-tb-btn[data-ta='${textareaId}']`).forEach(btn=>{
+    btn.onmousedown=e=>e.preventDefault();
+    btn.setAttribute('aria-label',btn.title);
     btn.onclick = e=>{
       e.preventDefault();
       const ta = document.getElementById(btn.dataset.ta);
@@ -3843,7 +3873,7 @@ function renderToday(){
         </div>
         <div class="row" style="margin-bottom:6px;gap:8px;align-items:center;">
           <button id="dailyModeToggle" class="btn" style="font-size:12px;" title="Switch between Edit and Preview">✏️ Edit</button>
-          <span class="muted daily-hint">Click to edit · Click outside to preview · Ctrl+S to save</span>
+          <span class="muted daily-hint">Click text to edit · Ctrl+S to save</span>
         </div>
         <div id="dailyPaneWrap" class="editor-pane-wrap" data-mode="preview">
           <textarea id="dailyContent" class="pane-editor" style="min-height:300px;">${htmlesc(daily.content)}</textarea>
@@ -4047,7 +4077,7 @@ function renderToday(){
       dailyMode = mode;
       if(dailyPaneWrap) dailyPaneWrap.setAttribute('data-mode', mode);
       if(dailyToolbarRowEl) dailyToolbarRowEl.style.display = mode === 'edit' ? 'block' : 'none';
-      if(dailyModeToggleBtn) dailyModeToggleBtn.textContent = mode === 'edit' ? '👁 Preview' : '✏️ Edit';
+      if(dailyModeToggleBtn) dailyModeToggleBtn.textContent = mode === 'edit' ? 'Preview' : 'Write';
       if(mode === 'preview') renderDailyPreview();
       else if(dailyContent) dailyContent.focus();
     }
@@ -4056,22 +4086,13 @@ function renderToday(){
     if(dailyContent){
       dailyContent.addEventListener('focus', () => { if(dailyMode !== 'edit') applyDailyMode('edit'); });
       dailyContent.addEventListener('blur', () => {
-        // Deferred: a toolbar button click blurs the textarea on mousedown
-        // then re-focuses it inside its own click handler — checking
-        // document.activeElement on the next tick (instead of immediately)
-        // lets that re-focus win so the toolbar keeps working instead of
-        // the textarea getting yanked away mid-click.
-        setTimeout(() => {
-          if(document.activeElement !== dailyContent&&!dailyToolbarRowEl?.contains(document.activeElement)){
-            doSaveDaily();
-            applyDailyMode('preview');
-          }
-        }, 0);
+        // Keep the view stable while formatting, selecting a file or switching tabs.
+        if(dailyContent.isConnected)doSaveDaily();
       });
     }
     if(dailyPreviewEl){
       dailyPreviewEl.addEventListener('click', (e) => {
-        if(e.target.closest('input[type=checkbox]')) return; // handled by its own change listener
+        if(e.target.closest('input,a,button')||!window.getSelection().isCollapsed) return; // handled by its own change listener
         applyDailyMode('edit');
       });
     }
@@ -7746,8 +7767,7 @@ function openPageInNotebook(pageId, nbId){
                   Editing here works, but the dashboard expects its current structure.
                 </div>`;
       })()}
-      <input id='pgTitle' type='text' value='${htmlesc(p.title)}'
-             style='width:100%;font-size:17px;font-weight:600;margin-bottom:8px;box-sizing:border-box;' />
+      <textarea rows="1" id="pgTitle" aria-label="Page title" placeholder="Untitled" class="note-title-input">${htmlesc(p.title)}</textarea>
       ${(() => {
         if(!p.parentPageId) return '';
         const parent = db.notes.find(x=>x.id===p.parentPageId && !x.deletedAt);
@@ -7758,10 +7778,10 @@ function openPageInNotebook(pageId, nbId){
              style='width:100%;margin-bottom:8px;font-size:13px;box-sizing:border-box;' />
       <div class='note-toolbar note-toolbar-view'>
         ${SourceNotes.eligible(p)?'<button class="btn" id="pgDeep">Deep read</button>':''}
-        <button id='pgToggleModeBtn' class='btn acc' style='font-size:12px;' title='Cycle Edit → Split → Preview'>Split</button>
-        <button id='pgOutlineToggleBtn' class='btn' style='font-size:12px;' title='Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this page'>📑 Outline</button>
+        ${editorViews('pgToggleModeBtn')}
+        <button id='pgOutlineToggleBtn' class='btn' style='font-size:12px;' title='Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this page'>Outline</button>
         ${!p.parentPageId ? `<button id='pgAddSubpage' class='btn' style='font-size:12px;margin-left:auto;' title='Create a sub-page nested under this one'>+ Sub-page</button>` : ''}
-        <span class='note-toolbar-hint'>Ctrl+Shift+V cycles view</span>
+
       </div>
       <div class='note-toolbar note-toolbar-format'>${markdownToolbarHtml('pgContent')}</div>
       <div id='pgEditorPaneWrap' class='editor-pane-wrap' data-mode='edit'>
@@ -7914,7 +7934,6 @@ function openPageInNotebook(pageId, nbId){
   const pgPaneWrap = document.getElementById('pgEditorPaneWrap');
   const pgToggleModeBtn = document.getElementById('pgToggleModeBtn');
   const PG_MODES = ['edit', 'split', 'preview'];
-  const PG_NEXT_LABEL = { edit: 'Split', split: 'Preview', preview: 'Edit' };
   const pgNarrow = () => (window.innerWidth || document.documentElement.clientWidth) < 720;
   let pgCurrentMode = (db.settings && PG_MODES.includes(db.settings.noteViewMode))
     ? db.settings.noteViewMode : 'edit';
@@ -7942,7 +7961,7 @@ function openPageInNotebook(pageId, nbId){
     if (mode === 'split' && pgNarrow()) mode = 'preview';
     pgCurrentMode = mode;
     if (pgPaneWrap) pgPaneWrap.setAttribute('data-mode', mode);
-    if (pgToggleModeBtn) pgToggleModeBtn.textContent = PG_NEXT_LABEL[mode];
+    setEditorView(pgToggleModeBtn,mode);
     if (mode !== 'edit') renderPgPreview();
     syncPgSplitHeight();
     if (initial) return;
@@ -7964,7 +7983,7 @@ function openPageInNotebook(pageId, nbId){
   const syncPgSplitHeight = _wireSplitScrollSync(contentEl, pgPreviewEl, pgPaneWrap);
   applyPgMode(pgCurrentMode,true);
   contentEl.addEventListener('input', schedulePgPreview);
-  if (pgToggleModeBtn) pgToggleModeBtn.onclick = cyclePgMode;
+  bindEditorViews(pgToggleModeBtn,applyPgMode,contentEl);
   if (pgPreviewEl) pgPreviewEl.setAttribute('tabindex', '0');
 
   // --- Outline & Highlights panel — see _wireOutlinePanel for the shared
@@ -8014,7 +8033,7 @@ function openPageInNotebook(pageId, nbId){
       e.preventDefault();
       e.stopPropagation();
       doSavePage();
-    } else if(e.ctrlKey && e.shiftKey && (e.key==='V' || e.key==='v' || e.code==='KeyV')){
+    } else if(e.altKey && e.shiftKey && (e.key==='V' || e.key==='v' || e.code==='KeyV')){
       e.preventDefault();
       cyclePgMode();
     }
@@ -8481,8 +8500,24 @@ function openNote(id){
                   Editing here works, but the dashboard expects its current structure.
                 </div>`;
       })()}
-      <input id="title" type="text" class="note-title-input" value="${htmlesc(n.title)}" />
+      <textarea rows="1" id="title" aria-label="Note title" placeholder="Untitled" class="note-title-input">${htmlesc(n.title)}</textarea>
 
+
+      <div class="note-toolbar note-toolbar-view">
+        ${editorViews('toggleModeBtn')}
+        <button id="outlineToggleBtn" class="btn" style="font-size:12px;" title="Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this note">Outline</button>
+        ${SourceNotes.eligible(n)?'<button class="btn" id="noteDeep">Deep read</button>':''}
+        <button class="btn" id="askNote">Ask about note</button>
+      </div>
+
+      <div style="margin-top:8px;">
+        ${markdownToolbarHtml('contentBox')}
+        <div id="editorPaneWrap" class="editor-pane-wrap" data-mode="edit">
+          <div id="noteOutlinePanel" class="note-outline-panel hidden"></div>
+          <textarea id="contentBox" style="min-height:300px;">${htmlesc(n.content||'')}</textarea>
+          <div id="markdownPreview" class="markdown-preview" style="min-height:300px;"></div>
+        </div>
+      </div>
       <!-- Properties: tags, pin, organization, and insert/attach actions —
            grouped into labeled clusters instead of one long undifferentiated row. -->
       <details class="writing-properties"><summary>Tags, project, templates and attachments</summary>
@@ -8530,23 +8565,6 @@ function openNote(id){
       <div id="tagSuggestRow" class="row" style="margin-top:4px;flex-wrap:wrap;gap:4px;align-items:center;font-size:11px;"></div>
 
       </details>
-      <!-- View controls: mode cycle + outline panel toggle, with the
-           keyboard-shortcut hint demoted to its own quiet caption line. -->
-      <div class="note-toolbar note-toolbar-view">
-        <button id="toggleModeBtn" class="btn acc" style="font-size:12px;" title="Cycle Edit → Split → Preview">Split</button>
-        <button id="outlineToggleBtn" class="btn" style="font-size:12px;" title="Toggle Outline / Highlights panel — jump to headings or review all highlights &amp; sticky notes in this note">📑 Outline</button>
-        ${SourceNotes.eligible(n)?'<button class="btn" id="noteDeep">Deep read</button>':''}
-        <button class="btn" id="askNote">Ask about note</button><span class="note-toolbar-hint">Ctrl+S saves · / commands · [[ links</span>
-      </div>
-
-      <div style="margin-top:8px;">
-        ${markdownToolbarHtml('contentBox')}
-        <div id="editorPaneWrap" class="editor-pane-wrap" data-mode="edit">
-          <div id="noteOutlinePanel" class="note-outline-panel hidden"></div>
-          <textarea id="contentBox" style="min-height:300px;">${htmlesc(n.content||'')}</textarea>
-          <div id="markdownPreview" class="markdown-preview" style="min-height:300px;"></div>
-        </div>
-      </div>
       <div id="attachments" class="list" style="margin-top:8px;"></div>
       <!-- Linked notes section -->
       <div id="linkedNotesSection" style="margin-top:8px;">
@@ -8570,22 +8588,11 @@ function openNote(id){
           <button id="back" class="btn">Back</button>
         </div>
         <button id="delete" class="btn note-btn-danger">Delete</button>
-        <span id="noteSaveStatus" class="muted" style="font-size:11px;"></span>
+
       </div>`;
   // Bind the markdown toolbar to the content box
   bindMarkdownToolbar('contentBox');
   Recovery.editor(n);
-  // Attach listeners to detect editing and mark the note as dirty. We attach after
-  // injecting the HTML so the elements exist. Editing any field will set
-  // `_editorDirty` to true until the note is saved.
-  {
-    const titleEl = document.getElementById('title');
-    const contentEl = document.getElementById('contentBox');
-    ['input','change'].forEach(evt=>{
-      if(titleEl) titleEl.addEventListener(evt, () => { window._editorDirty = true; });
-      if(contentEl) contentEl.addEventListener(evt, () => { window._editorDirty = true; });
-    });
-  }
   // --- Tag suggestion chips (subtle) ---
   // Renders a quiet row of ghost chips below the tags input — only when
   // the corpus has relevant matches against title + content. Click to
@@ -8654,8 +8661,17 @@ function openNote(id){
       status: selectedStatus || null
     });
     window._editorDirty = false;
-    showSavedToast('noteSaveStatus');
+    saveBtn.classList.remove('pending-edit');
+    saveBtn.setAttribute('aria-label','Save');
+
   };
+  for(const id of ['title','contentBox','tags','noteProject','pinned','noteStatus']){
+    document.getElementById(id)?.addEventListener('input',()=>{
+      window._editorDirty=true;
+      saveBtn.classList.add('pending-edit');
+      saveBtn.setAttribute('aria-label','Save unsaved changes');
+    });
+  }
   saveBtn.onclick = doSaveNote;
   window._doSaveNote = doSaveNote;
   document.getElementById('noteDeep')?.addEventListener('click',async()=>{
@@ -8915,7 +8931,7 @@ function openNote(id){
   // Initialize markdown view-mode cycle (edit → split → preview → edit).
   // Persists the chosen mode in db.settings.noteViewMode so every note opens
   // the way you left it. Live re-renders the preview as you type in split or
-  // preview modes (debounced ~150ms) so Ctrl+Shift+V no longer has to be
+  // preview modes (debounced ~150ms) so Alt+Shift+V no longer has to be
   // pressed to refresh.
   const previewEl    = document.getElementById('markdownPreview');
   const contentBoxEl = document.getElementById('contentBox');
@@ -8923,8 +8939,6 @@ function openNote(id){
   const paneWrap     = document.getElementById('editorPaneWrap');
 
   const MODES = ['edit', 'split', 'preview'];
-  // Label = the action the button performs (the NEXT mode in the cycle).
-  const NEXT_LABEL = { edit: 'Split', split: 'Preview', preview: 'Edit' };
 
   // Honor saved preference; fall back to edit. On narrow screens, demote
   // 'split' to 'edit' since side-by-side panes are not useful below ~720px.
@@ -8963,7 +8977,7 @@ function openNote(id){
     if (mode === 'split' && narrow()) mode = 'preview';
     currentMode = mode;
     if (paneWrap) paneWrap.setAttribute('data-mode', mode);
-    if (toggleModeBtn) toggleModeBtn.textContent = NEXT_LABEL[mode];
+    setEditorView(toggleModeBtn,mode);
     if (mode !== 'edit') renderPreview();
     syncSplitHeight();
     if (mode === 'edit') contentBoxEl.focus();
@@ -8991,7 +9005,7 @@ function openNote(id){
   // Live preview while typing.
   if (contentBoxEl) contentBoxEl.addEventListener('input', schedulePreview);
 
-  if (toggleModeBtn) toggleModeBtn.onclick = cycleMode;
+  bindEditorViews(toggleModeBtn,applyMode,contentBoxEl);
 
   // --- Outline & Highlights panel (Chrome-PDF-reader-style collapsible
   // side panel) — see _wireOutlinePanel for the shared implementation used
@@ -9018,18 +9032,18 @@ function openNote(id){
       saveBtn.click();
     }
   };
-  // Ctrl+Shift+V cycles Edit → Split → Preview
-  const onCtrlShiftV = (e) => {
-    if(e.ctrlKey && e.shiftKey && (e.key === 'V' || e.key === 'v' || e.code === 'KeyV')) {
+  // Alt+Shift+V cycles Edit → Split → Preview
+  const onAltShiftV = (e) => {
+    if(e.altKey && e.shiftKey && (e.key === 'V' || e.key === 'v' || e.code === 'KeyV')) {
       e.preventDefault();
       cycleMode();
     }
   };
   // Bind to the actual input elements — most reliable: fires before browser shortcuts
   const titleEl = document.getElementById('title');
-  if(contentBoxEl) { contentBoxEl.addEventListener('keydown', onCtrlS); contentBoxEl.addEventListener('keydown', onCtrlShiftV); }
-  if(titleEl)      { titleEl.addEventListener('keydown', onCtrlS); titleEl.addEventListener('keydown', onCtrlShiftV); }
-  if(previewEl)    { previewEl.setAttribute('tabindex','0'); previewEl.addEventListener('keydown', onCtrlS); previewEl.addEventListener('keydown', onCtrlShiftV); }
+  if(contentBoxEl) { contentBoxEl.addEventListener('keydown', onCtrlS); contentBoxEl.addEventListener('keydown', onAltShiftV); }
+  if(titleEl)      { titleEl.addEventListener('keydown', onCtrlS); titleEl.addEventListener('keydown', onAltShiftV); }
+  if(previewEl)    { previewEl.setAttribute('tabindex','0'); previewEl.addEventListener('keydown', onCtrlS); previewEl.addEventListener('keydown', onAltShiftV); }
   // Also capture on document+window as belt-and-suspenders
   if(window._noteKeyHandler) {
     document.removeEventListener('keydown', window._noteKeyHandler, true);

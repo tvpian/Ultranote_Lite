@@ -216,13 +216,13 @@ function mode(useRaw,value){
   $('mode').title=useRaw?'Return to rich editor':'Edit Markdown';
   rich.hidden=useRaw;raw.hidden=!useRaw;
   if(useRaw) raw.value=value;else NoteFormat.render(rich,value,figure);
-  for(const button of document.querySelectorAll('[data-cmd],#link')) button.disabled=useRaw;
+
 }
 function stats(){
   const n=content().match(/\S+/g)?.length||0;
   $('state').title=n+' word'+(n===1?'':'s');
 }
-function display(note={},restore=false){
+function display(note={},restore=false,keepBody=false){
   current={...note,requestId:note.requestId||reqId()};
   dirty=restore;
   view('edit');
@@ -236,13 +236,15 @@ function display(note={},restore=false){
   $('book').hidden=true;
   $('conflict').hidden=$('comparison').hidden=true;
   const body=note.content||'';
-  mode(note.sourceMode??NoteFormat.complex(body),body);
-  toggleTools(sourceMode);
+  if(!keepBody){
+    mode(note.sourceMode??NoteFormat.complex(body),body);
+    toggleTools(sourceMode);
+  }
   $('state').textContent=restore?'Draft restored':note.id?'Saved':'';
   $('save').textContent='Save';
   stats();
   if(!note.id&&note.kind==='page') run(books)(note.book);
-  if(sourceMode) say('Complex Markdown opened in source mode. Choose Rich to format.');
+  if(sourceMode&&!keepBody) say('Markdown mode · Formatting works here too.');
 
 }
 async function books(id){
@@ -283,7 +285,7 @@ function freeze(on){
   saving=on;
   if(rich.isContentEditable===on) rich.contentEditable=String(!on);
   for(const el of document.querySelectorAll('#edit input,#edit button,#edit select,#edit textarea,header button,#shortcuts button,#capture button,#capture textarea,#capture input')) el.disabled=on;
-  if(!on&&sourceMode) for(const el of document.querySelectorAll('[data-cmd],#link')) el.disabled=true;
+
 }
 async function save(asCopy=false){
   if(!current||saving||loading||importing) return;
@@ -296,6 +298,11 @@ async function save(asCopy=false){
   if(body.length>(entry.id&&!asCopy?1000000:500000)) return say('Split this long note into smaller sections first.',true);
   if(!entry.id&&entry.kind==='page'&&!entry.book) return say('Choose a notebook.',true);
   if(!dirty&&!asCopy&&entry.id) return say('Already saved.');
+  const field=sourceMode?raw:rich;
+  const editing=document.activeElement===field;
+  const scroll=field.scrollTop;
+  const range=sourceMode?[raw.selectionStart,raw.selectionEnd]:cursor?.cloneRange();
+  let resume=false;
   freeze(true);
   $('state').textContent='Saving…';
   try{
@@ -324,7 +331,8 @@ async function save(asCopy=false){
     dirty=false;
     if(saved){
       const r=saved.record;
-      display({id:r.id,version:saved.version,title:r.title,kind:r.type,content:r.content,sourceMode});
+      resume=r.content===entry.content;
+      display({id:r.id,version:saved.version,title:r.title,kind:r.type,content:r.content,sourceMode},false,resume);
       $('state').textContent='Saved';
     }else{display();say('Saved to '+(entry.kind==='task'?'Tasks':'Projects')+' · '+title);}
   }catch(err){
@@ -335,7 +343,14 @@ async function save(asCopy=false){
       $('reload').hidden=!current.id;
     }
     throw err;
-  }finally{freeze(false);}
+  }finally{
+    freeze(false);
+    if(resume&&editing){
+      if(sourceMode){raw.focus();raw.setSelectionRange(...range);}
+      else{cursor=range;focusCursor();}
+      field.scrollTop=scroll;
+    }
+  }
 }
 
 // Only access the active tab on an explicit import. Never crawl history,
@@ -468,7 +483,10 @@ function focusCursor(){
   const sel=window.getSelection();sel.removeAllRanges();sel.addRange(cursor);
 }
 function insert(text){
-  if(sourceMode){raw.setRangeText(text,raw.selectionStart,raw.selectionEnd,'end');raw.focus();}
+  if(sourceMode){
+    raw.focus();
+    if(!document.execCommand('insertText',false,text))raw.setRangeText(text,raw.selectionStart,raw.selectionEnd,'end');
+  }
   else{focusCursor();document.execCommand('insertText',false,text);}
   changed();
 }
@@ -497,15 +515,43 @@ async function imageFile(file){
     say('Image inserted. Save the note to keep the link.');
   }finally{freeze(false);}
 }
+let plainPaste=false;
 function paste(event){
   const data=event.clipboardData;
   if(!data) return;
   event.preventDefault();
   if(data.files.length>1) return say('Insert one image at a time.',true);
   if(data.files.length) return run(imageFile)(data.files[0]);
-  insert(data.getData('text/plain'));
+  const text=data.getData('text/plain');
+  if(!text)return;
+  if(!plainPaste&&/^https?:\/\/[^\s]+$/i.test(text)){
+    if(sourceMode&&raw.selectionStart!==raw.selectionEnd){
+      const label=raw.value.slice(raw.selectionStart,raw.selectionEnd);
+      return insert('['+label+']('+text+')');
+    }
+    if(!sourceMode&&cursor&&!cursor.collapsed){
+      focusCursor();
+      document.execCommand('createLink',false,text);
+      return changed();
+    }
+  }
+  insert(text);
+}
+function formatSource(index){
+  const {before,after,ph}=MD_TOOLBAR_ACTIONS[index];
+  insertMd(raw,before,after,ph);
 }
 function wire(){
+  raw.addEventListener('keydown',e=>formatEditorKey(e,raw));
+  rich.addEventListener('keydown',e=>{
+    const index=markdownShortcut(e);
+    if(index==null||index===16)return;
+    e.preventDefault();
+    const command={0:'bold',1:'italic',9:'insertUnorderedList',10:'insertOrderedList'}[index];
+    if(command)document.execCommand(command);
+    else document.execCommand('formatBlock',false,'h'+(index-2));
+  });
+  $('save').onmousedown=e=>e.preventDefault();
   document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)));
   document.addEventListener('click',e=>{
     if(!e.target.closest('#menu summary'))$('menu').open=false;
@@ -566,12 +612,13 @@ function wire(){
   for(const button of document.querySelectorAll('[data-cmd]')){
     button.onmousedown=e=>e.preventDefault();
     button.onclick=()=>{
+      if(sourceMode)return formatSource({bold:0,italic:1,formatBlock:4,insertUnorderedList:9,insertOrderedList:10}[button.dataset.cmd]);
       focusCursor();
       document.execCommand(button.dataset.cmd,false,button.dataset.cmd==='formatBlock'?'h2':null);
       changed();
     };
   }
-  $('link').onclick=()=>{linkRange=cursor?.cloneRange();$('urlForm').hidden=false;$('url').focus();};
+  $('link').onclick=()=>{if(sourceMode)return formatSource(11);linkRange=cursor?.cloneRange();$('urlForm').hidden=false;$('url').focus();};
   $('cancelLink').onclick=()=>$('urlForm').hidden=true;
   $('urlForm').onsubmit=e=>{
     e.preventDefault();
@@ -596,6 +643,10 @@ function wire(){
   $('image').onclick=()=>{beginWriting();$('file').click();};
   $('file').onchange=()=>{const file=$('file').files[0];$('file').value='';run(imageFile)(file);};
   document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='v'){
+      plainPaste=true;
+      setTimeout(()=>{plainPaste=false;},0);
+    }
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&!$('edit').hidden){
       e.preventDefault();run(()=>save())();
     }

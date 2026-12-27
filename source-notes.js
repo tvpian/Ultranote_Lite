@@ -126,6 +126,7 @@ const SourceNotes=(()=>{
   window.addEventListener('keydown',event=>{
     const panel=document.getElementById('sourceNotes');
     if(!panel?.open || document.querySelector('#insightCapture[open],.app-question[open]')) return;
+    formatEditorKey(event,panel.querySelector('#sourceText'));
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
       event.preventDefault();
       if(!event.repeat) panel.querySelector('[data-save]').click();

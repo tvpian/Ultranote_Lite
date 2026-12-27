@@ -50,8 +50,9 @@ const DeepReader=(()=>{
         <section data-panel="write">
           <div class="dr-bar">
             <select data-outline aria-label="Jump to section" data-no-fancy="1"></select>
-            <button data-cite title="Insert a link to this page">+ Page</button><button data-preview>Preview</button>
+            <button data-formatting aria-expanded="false">Aa</button><button data-cite title="Insert a link to this page">+ Page</button><button data-preview>Preview</button>
           </div>
+          <div data-formatbar hidden>${markdownToolbarHtml('deepText')}</div>
           <textarea id="deepText" aria-label="Paper notes" placeholder="Write your interpretation, questions or next step…"></textarea>
           <div class="markdown-preview" data-rendered hidden></div>
           <div class="dr-bar dr-actions"><button data-action="task">+ Task</button><button data-action="question">+ Question</button><button data-action="experiment">+ Experiment</button></div>
@@ -157,7 +158,18 @@ const DeepReader=(()=>{
       for(const m of editor.value.matchAll(/^#{1,5}\s+(.+)$/gm)) select.add(new Option(m[1].slice(0,80),m.index));
       select.disabled=select.length===1;
     }
+    bindMarkdownToolbar('deepText',false);
+    $('formatting').setAttribute('aria-label','Formatting');
+    $('formatting').onclick=()=>{
+      $('formatbar').hidden=!$('formatbar').hidden;
+      $('formatting').setAttribute('aria-expanded',String(!$('formatbar').hidden));
+    };
     function editMode(edit){
+      $('formatting').hidden=!edit;
+      if(!edit){
+        $('formatbar').hidden=true;
+        $('formatting').setAttribute('aria-expanded','false');
+      }
       editor.hidden=!edit;preview.hidden=edit;
       $('preview').textContent=edit?'Preview':'Edit';
       if(!edit) preview.innerHTML=markdownToHtml(editor.value);
@@ -504,6 +516,7 @@ const DeepReader=(()=>{
     dialog.oncancel=e=>{e.preventDefault();close();};
     function keys(e){
       if(!dialog.open||document.querySelector('.app-question[open]')) return;
+      formatEditorKey(e,editor);
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
         e.preventDefault();$('save').click();
       }

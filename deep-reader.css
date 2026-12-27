@@ -117,3 +117,7 @@ body:has(#deepReader[open]){overflow:hidden}
   #deepReader [data-total]{font-size:12px}
   #deepReader label :is(input,select,textarea){font-size:16px}
 }
+#deepReader [data-formatbar] { max-height:28vh; overflow:auto; padding:0 12px; }
+#deepReader [data-formatbar] button { min-height:32px; }
+#deepReader [data-outline] { flex:1; min-width:0; }
+#deepReader [data-formatting][aria-expanded=true] { background:var(--work-accent); color:var(--acc); }

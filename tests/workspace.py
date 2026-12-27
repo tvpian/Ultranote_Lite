@@ -897,6 +897,57 @@ def check_lab(page,go):
     print('Lab passed')
 
 
+def check_writing(page):
+    original=page.input_value('#contentBox')
+    assert page.locator('#content #save').count()==1
+    page.fill('#contentBox','one\ntwo')
+    page.press('#contentBox','Control+a')
+    page.keyboard.press('Control+Shift+8')
+    assert page.input_value('#contentBox')=='- one\n- two'
+    page.keyboard.press('Control+Shift+8')
+    assert page.input_value('#contentBox')=='one\ntwo'
+    page.eval_on_selector('#contentBox','el=>el.setSelectionRange(0,3)')
+    page.keyboard.press('Control+b')
+    assert page.input_value('#contentBox')=='**one**\ntwo'
+    page.keyboard.press('Control+b')
+    assert page.input_value('#contentBox')=='one\ntwo'
+    page.keyboard.press('Control+z')
+    assert page.input_value('#contentBox')=='**one**\ntwo'
+    page.click('#toggleModeBtn [data-view=split]')
+    assert page.is_visible('#markdownPreview strong')
+    page.click('#toggleModeBtn [data-view=preview]')
+    assert page.is_hidden('#contentBox')
+    page.click('#toggleModeBtn [data-view=edit]')
+    assert page.eval_on_selector('#contentBox', """el=>el.dispatchEvent(new KeyboardEvent('keydown',
+      {key:'V',code:'KeyV',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true}))""")
+    page.press('#contentBox','Control+f')
+    assert page.is_visible('[data-searchbox]')
+    page.keyboard.press('Escape')
+    assert page.is_hidden('[data-searchbox]')
+    # An asynchronous upload should neither steal focus nor undo an explicit removal.
+    page.evaluate("""async()=>{
+        const upload=window.uploadAttachmentFile;
+        const ta=document.querySelector('#contentBox');
+        try{
+          let finish;
+          window.uploadAttachmentFile=()=>new Promise(resolve=>{finish=resolve});
+          const start=()=>_uploadAndInsertImage({type:'image/png',name:'figure.png'},ta);
+          ta.value='End';ta.setSelectionRange(0,0);
+          let done=start();
+          ta.setSelectionRange(ta.value.length,ta.value.length);
+          finish({id:'figure1'});await done;
+          if(!ta.value.includes('figure1')||ta.selectionStart!==ta.value.length)throw Error('caret moved');
+          const before=ta.value;
+          done=start();ta.value=before;
+          const title=document.querySelector('#title');
+          title.focus();
+          finish({id:'figure2'});await done;
+          if(ta.value!==before||document.activeElement!==title)throw Error('removed image reinserted');
+        }finally{window.uploadAttachmentFile=upload;}
+    }""")
+    page.fill('#contentBox',original)
+
+
 def check_upgrades(page,go):
     def shot(name):
         page.evaluate("window.scrollTo(0,0);content.scrollTop=0")
@@ -1011,6 +1062,7 @@ def check_upgrades(page,go):
     go('review')
     page.click('#rvNote')
     page.wait_for_selector('#contentBox')
+    check_writing(page)
     page.click('[data-format]')
     page.click('[data-style]')
     page.select_option('.writing-tools select','serif')
@@ -2948,9 +3000,11 @@ def exercise(browser, url):
     page.click('dialog[open] form button')
     page.wait_for_selector('[data-page]')
     page.click('dialog[open] [data-close]')
+    # Closing the annotation dialog rebuilds the library search index.
+    page.wait_for_selector('dialog .paper-reader',state='detached')
     save()
     page.fill('#libraryQuery', 'observation')
-    assert page.locator('[data-source]').count() == 1
+    assert page.locator('[data-source]').count() == 1, (page.inner_text('#libraryStatus'),errors)
     page.click('[data-source] input')
     page.click('#synthesis')
     assert 'Synthetic observation' in page.input_value('#contentBox')

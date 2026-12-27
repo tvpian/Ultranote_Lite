@@ -11,6 +11,7 @@ const assets = [
   'panel.css',
   'panel.js',
   'note-format.js',
+  'writing.js',
   'options.html',
   'options.js',
   'session.html',

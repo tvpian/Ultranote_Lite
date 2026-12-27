@@ -147,6 +147,22 @@ def exercise(browser, origin):
     for width in [300,360,460]:
         page.set_viewport_size({'width':width,'height':650})
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    page.click('#rich')
+    page.fill('#rich','one\ntwo')
+    page.click('#format')
+    page.click('#mode')
+    page.focus('#raw')
+    page.keyboard.press('Control+a')
+    page.click('[data-cmd=insertUnorderedList]')
+    assert page.input_value('#raw')=='- one\n- two'
+    page.keyboard.press('Control+Shift+8')
+    assert page.input_value('#raw')=='one\ntwo'
+    page.eval_on_selector('#raw','el=>el.setSelectionRange(0,3)')
+    page.keyboard.press('Control+b')
+    assert page.input_value('#raw')=='**one**\ntwo'
+    page.keyboard.press('Control+s')
+    page.wait_for_function("document.querySelector('#state').textContent==='Saved'")
+    assert page.evaluate("document.activeElement.id==='raw' && document.activeElement.selectionStart===2")
     assert not errors,errors
     profile.close()
 

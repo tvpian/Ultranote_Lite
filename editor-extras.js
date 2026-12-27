@@ -415,7 +415,7 @@
   const PAIRS = { '{': '}', '"': '"', '`': '`', '*': '*', '_': '_' };
   function handleAutoPair(ta, e) {
     const ch = e.key;
-    if (!PAIRS[ch]) return false;
+    if (!PAIRS[ch] || e.ctrlKey || e.metaKey || e.altKey) return false;
     const s = ta.selectionStart, eSel = ta.selectionEnd;
     // wrap selection
     if (s !== eSel) {
@@ -426,6 +426,8 @@
       fireInput(ta);
       return true;
     }
+    // Single * bullets and **bold** must stay typable. Only wrap a selection.
+    if(ch==='*'||ch==='_')return false;
     // skip duplicate close if already there (so typing ")" doesn't double up)
     const next = ta.value[s];
     if (ch === PAIRS[ch] && next === ch) {
@@ -433,8 +435,7 @@
       ta.setSelectionRange(s + 1, s + 1);
       return true;
     }
-    // do NOT auto-pair * or _ in the middle of a word (would interfere with normal typing)
-    if ((ch === '*' || ch === '_') && /\w/.test(ta.value[s - 1] || '')) return false;
+
     e.preventDefault();
     undoableSetRangeText(ta, ch + PAIRS[ch], s, eSel);
     ta.setSelectionRange(s + 1, s + 1);
@@ -545,6 +546,12 @@
         <button type="button" class="btn" data-all>Replace all</button>
       </div>`;
     const get=s=>tools.querySelector(s);
+    // Keep the original save action, its listeners and keyboard bindings.
+    const commit=document.getElementById(saveId);
+    if(commit&&['contentBox','pgContent','dailyContent'].includes(id)){
+      commit.dataset.commit='';
+      get('[data-commit]').replaceWith(commit);
+    }else get('[data-commit]').remove();
     const query=get('input[type=search]'),replace=get('input[type=text]');
     let at=-1;
     const prefs=window.writingPrefs??={font:'sans',size:16,space:false};
@@ -564,17 +571,49 @@
     get('[data-smaller]').onclick=()=>{prefs.size=Math.max(14,prefs.size-1);typography();};
     get('[data-larger]').onclick=()=>{prefs.size=Math.min(24,prefs.size+1);typography();};
     get('[data-space]').onclick=()=>{prefs.space=!prefs.space;typography();};
-    const toggle=(selector,pane)=>{
-      const button=get(selector);
-      button.onclick=()=>{pane.hidden=!pane.hidden;button.setAttribute('aria-expanded',String(!pane.hidden));};
+    const panes=new Map([[get('[data-format]'),toolbar],[get('[data-style]'),get('[data-options]')],[get('[data-find]'),get('[data-searchbox]')]]);
+    function reveal(active){
+      for(const [button,pane] of panes){
+        pane.hidden=active!==button;
+        button.setAttribute('aria-expanded',String(!pane.hidden));
+      }
+    }
+    reveal(null);
+    for(const [button,pane] of panes)button.onclick=()=>{
+      if(pane===toolbar)writeMode();
+      reveal(pane.hidden?button:null);
     };
-    toolbar.hidden=true;
-    toggle('[data-format]',toolbar);
-    toggle('[data-style]',get('[data-options]'));
-    toggle('[data-find]',get('[data-searchbox]'));
+    function writeMode(){
+      const wrap=ta.closest('.editor-pane-wrap');
+      if(wrap?.dataset.mode==='preview')document.querySelector((id==='pgContent'?'#pgToggleModeBtn':'#toggleModeBtn')+' [data-view=edit]')?.click();
+    }
+    function escapePane(e){
+      if(e.key==='Escape'&&[...panes.values()].some(p=>!p.hidden)&&!isPopupOpen()){
+        e.preventDefault();e.stopPropagation();reveal(null);ta.focus();
+      }
+    }
+    tools.addEventListener('keydown',escapePane);
+    toolbar.addEventListener('keydown',escapePane);
+    ta.addEventListener('keydown',escapePane);
+    ta.addEventListener('keydown',ev=>{
+      if(ev.defaultPrevented||ev.isComposing||!(ev.ctrlKey||ev.metaKey))return;
+      if(ev.shiftKey&&ev.key.toLowerCase()==='v'){
+        ta._pastePlain=true;
+        setTimeout(()=>{ta._pastePlain=false;},0);
+        return;
+      }
+      const key=ev.code.startsWith('Digit')?ev.code.slice(5):ev.key.toLowerCase();
+      if(key==='f'&&!ev.shiftKey&&!ev.altKey){
+        ev.preventDefault();reveal(get('[data-find]'));
+        const selected=ta.value.slice(ta.selectionStart,ta.selectionEnd);
+        if(selected&&!selected.includes('\n')){query.value=selected;at=-1;stats();}
+        query.focus();query.select();return;
+      }
+      formatEditorKey(ev,ta);
+    });
     get('[data-find]').addEventListener('click',()=>{if(!get('[data-searchbox]').hidden) query.focus();});
     if(hasFocus) get('[data-focus]').onclick=()=>{toggleFocusMode();if(ta.offsetWidth) ta.focus();};
-    get('[data-commit]').onclick=()=>document.getElementById(saveId)?.click();
+
     function stats(){
       const count=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;
       get('[data-stats]').textContent=count+' words · '+Math.ceil(count/220)+' min';
@@ -588,8 +627,7 @@
       if(i<0) i=reverse?ta.value.lastIndexOf(term):ta.value.indexOf(term);
       if(i<0) return;
       at=i;
-      const pane=ta.closest('.editor-pane-wrap');
-      if(pane?.dataset.mode==='preview') document.getElementById(id==='pgContent'?'pgToggleModeBtn':'toggleModeBtn')?.click();
+      writeMode();
       ta.focus();ta.setSelectionRange(i,i+term.length);
       const ratio=ta.value.slice(0,i).split('\n').length/ta.value.split('\n').length;
       ta.scrollTop=Math.max(0,ratio*ta.scrollHeight-ta.clientHeight/2);
@@ -606,6 +644,7 @@
     };
     get('[data-all]').onclick=async ()=>{
       if(!query.value||!ta.value.includes(query.value)) return;
+      writeMode();
       const parts=ta.value.split(query.value);
       if(!await showConfirm('Replace all '+(parts.length-1)+' matches?','Replace all')) return;
       if(!ta.isConnected || ta.value!==parts.join(query.value)) return;
@@ -655,6 +694,7 @@
 
   document.addEventListener('keydown', (e) => {
     const ta = e.target;
+    if(e.isComposing||e.defaultPrevented)return;
     if (!isManagedTextarea(ta)) {
       // Allow Alt+F focus toggling only when an editor textarea is on screen.
       // (F11 was previously used but the browser steals it for fullscreen,
@@ -706,7 +746,7 @@
 
   document.addEventListener('paste', (e) => {
     const ta = e.target;
-    if (!isManagedTextarea(ta)) return;
+    if (!ta?.dataset?.writing || e.clipboardData?.files?.length || ta._pastePlain) return;
     smartPaste(ta, e);
   }, true);
 

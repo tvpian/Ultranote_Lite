@@ -135,7 +135,7 @@ Requirements for this to work from your existing extension:
   already exists (see `server.js`'s `AGENT_TOKEN_PATHS` for the full
   server-side reasoning).
 
-## Chrome side panel · 1.9
+## Chrome side panel · 1.10
 
 Use Chrome 116 or later on desktop. Replace the contents of your existing unpacked extension folder, reload at chrome://extensions and sign in to UltraNote in this Chrome profile. Keeping the folder preserves the extension ID and settings.
 
@@ -149,7 +149,7 @@ Open **UltraNote → Open notes in sidebar** from the toolbar or press **Alt+Shi
 
 Start typing or paste a screenshot. The editor expands and the first line becomes the title if you leave it blank. To continue earlier work, open a recent note or search by title, content or tag. Editing an existing note changes only its title and body.
 
-- **Selection** inserts the highlighted text from the active page. **Aa** reveals formatting and Markdown controls. Complex notes may open in Markdown to preserve syntax.
+- **Selection** inserts the highlighted text from the active page. **Aa** reveals formatting and Markdown controls. Complex notes may open in Markdown to preserve syntax. The same formatting buttons work in Markdown. Select lines and use Ctrl/Cmd+Shift+7 or 8 for a numbered or bulleted list. Use Ctrl/Cmd+B or I for emphasis. Select text and paste a web address to turn the selection into a link. Use Ctrl/Cmd+Shift+V for plain text.
 - Paste, drop or pick one image at a time. Images upload to your server when inserted and remain there if you discard the draft. The panel displays local attachment images only.
 - **Save** or **Ctrl+S / Cmd+S** writes to UltraNote. Back keeps an unfinished draft under **Continue**. Save it before opening another note or choose **⋯ → Discard draft**. Drafts are temporary, per window and server. Closing Chrome or reloading the extension clears them. If another device edited the note, compare the latest version or save a copy.
 
