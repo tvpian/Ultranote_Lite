@@ -612,7 +612,7 @@
       formatEditorKey(ev,ta);
     });
     get('[data-find]').addEventListener('click',()=>{if(!get('[data-searchbox]').hidden) query.focus();});
-    if(hasFocus) get('[data-focus]').onclick=()=>{toggleFocusMode();if(ta.offsetWidth) ta.focus();};
+    if(hasFocus) get('[data-focus]').onclick=()=>{toggleFocusMode();if(ta._visual)ta._visual.focus();else if(ta.offsetWidth)ta.focus();};
 
     function stats(){
       const count=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;

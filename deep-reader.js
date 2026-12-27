@@ -179,6 +179,7 @@ const DeepReader=(()=>{
       if(e.target.value==='') return;
       editMode(true);
       const start=Number(e.target.value);
+      if(editor._visual.active)return editor._visual.goto(start);
       editor.focus();editor.setSelectionRange(start,start);
       const copy=editor.cloneNode(false);
       copy.removeAttribute('id');copy.style.cssText='position:absolute;visibility:hidden;min-height:0;height:0;width:'+editor.offsetWidth+'px';
@@ -353,7 +354,9 @@ const DeepReader=(()=>{
     $('cite').onclick=()=>{
       const pos=view.position()||position;
       if(!pos) return;
-      editMode(true);editor.focus();
+      editMode(true);
+      if(editor._visual.active)return editor._visual.insert(ref(pos)+' ');
+      editor.focus();
       editor.setRangeText(ref(pos)+' ',editor.selectionEnd,editor.selectionEnd,'end');changed();
     };
     preview.onclick=e=>{
@@ -516,6 +519,7 @@ const DeepReader=(()=>{
     dialog.oncancel=e=>{e.preventDefault();close();};
     function keys(e){
       if(!dialog.open||document.querySelector('.app-question[open]')) return;
+      if(e.target.closest?.('.ub-doc')&&e.key!=='Escape'&&!((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'))return;
       formatEditorKey(e,editor);
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
         e.preventDefault();$('save').click();

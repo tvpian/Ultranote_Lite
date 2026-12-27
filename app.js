@@ -2028,6 +2028,11 @@ function logActivity(type, entityType, entityId, detail) {
 // editors for this exact reason). Falls back to setRangeText only if
 // execCommand is unavailable/fails, so behavior never regresses.
 function _undoableReplaceRange(ta, start, end, text){
+  if(!ta.offsetWidth){
+    ta.value=ta.value.slice(0,start)+text+ta.value.slice(end);
+    ta.setSelectionRange(start+text.length,start+text.length);
+    return;
+  }
   ta.focus();
   ta.setSelectionRange(start, end);
   let ok = false;
@@ -2071,7 +2076,7 @@ function bindEditorViews(group, apply, field){
     if(e.key!=='Enter'||e.isComposing)return;
     e.preventDefault();
     if(!field.offsetWidth)apply('edit');
-    field.focus();
+    field._visual.focus();
   });
   title.addEventListener('input',()=>{if(/[\r\n]/.test(title.value))title.value=title.value.replace(/[\r\n]+/g,' ');});
 }
@@ -2145,6 +2150,7 @@ function wireInlineImagePasteDrop(textareaId){
     const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => f.type && f.type.startsWith('image/'));
     if(!files.length) return;
     e.preventDefault();
+    if(ta._visual?.active)return ta._visual.upload(files);
     files.forEach(f => _uploadAndInsertImage(f, ta));
   });
 }
@@ -2157,6 +2163,7 @@ function wireInlineImagePicker(inputId, textareaId){
   input.onchange = (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
+    if(ta._visual?.active)return ta._visual.upload(files);
     files.forEach(f => _uploadAndInsertImage(f, ta));
   };
 }
@@ -2179,6 +2186,7 @@ function bindMarkdownToolbar(textareaId,includeWritingTools=true){
   if(includeWritingTools) window.attachWritingTools?.(textareaId);
   const toolbar=document.querySelector(`.md-tb-btn[data-ta="${textareaId}"]`)?.closest('.md-toolbar');
   if(!toolbar)return;
+  attachVisualEditor(document.getElementById(textareaId),toolbar);
   const more=toolbar.querySelector('.md-expand'),extra=toolbar.querySelector('.md-secondary');
   more.onclick=()=>{
     extra.hidden=!extra.hidden;
@@ -2690,6 +2698,7 @@ function _wireOutlinePanel(panelEl, toggleBtn, getContentEl, getPreviewEl){
         if (btn.dataset.kind === 'heading') {
           const it = _extractOutlineHeadings(curMd)[i];
           if (!it) return;
+          if(contentEl._visual?.active)return contentEl._visual.goto(it.start);
           contentEl.focus();
           contentEl.setSelectionRange(it.start, it.start + it.len);
           const total = curMd.split('\n').length || 1;
@@ -2701,6 +2710,7 @@ function _wireOutlinePanel(panelEl, toggleBtn, getContentEl, getPreviewEl){
         } else {
           const it = _extractOutlineHighlights(curMd)[i];
           if (!it) return;
+          if(contentEl._visual?.active)return contentEl._visual.goto(it.start);
           contentEl.focus();
           contentEl.setSelectionRange(it.start, it.end);
           const total = curMd.split('\n').length || 1;
@@ -4079,7 +4089,7 @@ function renderToday(){
       if(dailyToolbarRowEl) dailyToolbarRowEl.style.display = mode === 'edit' ? 'block' : 'none';
       if(dailyModeToggleBtn) dailyModeToggleBtn.textContent = mode === 'edit' ? 'Preview' : 'Write';
       if(mode === 'preview') renderDailyPreview();
-      else if(dailyContent) dailyContent.focus();
+      else if(dailyContent) dailyContent._visual.focus();
     }
     if(dailyPaneWrap) applyDailyMode('preview');
 
@@ -4161,6 +4171,7 @@ function renderToday(){
     stampBtn.onclick=()=>{
       const now=new Date();
       const ts=`\n\n---\n**${now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}** — `;
+      if(journalEl._visual?.active)return journalEl._visual.insert(ts);
       const pos=journalEl.selectionEnd;
       _undoableReplaceRange(journalEl, pos, pos, ts);
       journalEl.focus(); journalEl.dispatchEvent(new Event('input'));
@@ -7965,7 +7976,7 @@ function openPageInNotebook(pageId, nbId){
     if (mode !== 'edit') renderPgPreview();
     syncPgSplitHeight();
     if (initial) return;
-    if (mode === 'edit') contentEl.focus();
+    if (mode === 'edit') contentEl._visual.focus();
     else if (mode === 'preview') pgPreviewEl.focus();
     if (db && db.settings) {
       db.settings.noteViewMode = mode;
@@ -8980,7 +8991,7 @@ function openNote(id){
     setEditorView(toggleModeBtn,mode);
     if (mode !== 'edit') renderPreview();
     syncSplitHeight();
-    if (mode === 'edit') contentBoxEl.focus();
+    if (mode === 'edit') contentBoxEl._visual.focus();
     else if (mode === 'preview') previewEl.focus();
     // Persist preference (debounced via save()).
     if (db && db.settings) {

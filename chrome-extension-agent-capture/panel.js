@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const draftFields=['title','kind','book'];
 let host, draftKey, current, dirty=false, sourceMode=false, saving=false, loading=false;
-let listSeq=0, offset=0, cursor=null, linkRange=null, importing=false;
+let listSeq=0, offset=0, blocks, importing=false;
 let media=[];
 const rich=$('rich'),raw=$('raw');
 const reqId=()=>crypto.randomUUID().replaceAll('-','');
@@ -200,22 +200,25 @@ function release(){for(const url of media) URL.revokeObjectURL(url);media=[];}
 function figure(path,alt='Image'){
   const img=document.createElement('img');
   img.alt=alt;img.dataset.path=path;
-  if(NoteFormat.local.test(path)) api(path).then(async res=>{
+  if(UltraBlocks.local.test(path)) api(path).then(async res=>{
     if(!/^image\/(png|jpeg|gif|webp|avif)(;|$)/i.test(res.headers.get('Content-Type'))) throw Error();
     const bytes=await res.blob();
     if(img.isConnected){const url=URL.createObjectURL(bytes);media.push(url);img.src=url;}
   }).catch(()=>{img.alt='Image unavailable · '+alt;});
   return img;
 }
-function content(){return sourceMode?raw.value:NoteFormat.read(rich);}
+function content(){return sourceMode?raw.value:blocks.value;}
 function mode(useRaw,value){
-  release();cursor=linkRange=null;
+  release();
   $('urlForm').hidden=true;
   sourceMode=useRaw;
   $('mode').textContent=useRaw?'Rich':'MD';
   $('mode').title=useRaw?'Return to rich editor':'Edit Markdown';
   rich.hidden=useRaw;raw.hidden=!useRaw;
-  if(useRaw) raw.value=value;else NoteFormat.render(rich,value,figure);
+  if(useRaw){
+    raw.value=value;
+    blocks.value='';
+  }else blocks.value=value;
 
 }
 function stats(){
@@ -237,7 +240,7 @@ function display(note={},restore=false,keepBody=false){
   $('conflict').hidden=$('comparison').hidden=true;
   const body=note.content||'';
   if(!keepBody){
-    mode(note.sourceMode??NoteFormat.complex(body),body);
+    mode(note.sourceMode??UltraBlocks.complex(body),body);
     toggleTools(sourceMode);
   }
   $('state').textContent=restore?'Draft restored':note.id?'Saved':'';
@@ -283,7 +286,7 @@ function changed(){
 }
 function freeze(on){
   saving=on;
-  if(rich.isContentEditable===on) rich.contentEditable=String(!on);
+  blocks.freeze(on);
   for(const el of document.querySelectorAll('#edit input,#edit button,#edit select,#edit textarea,header button,#shortcuts button,#capture button,#capture textarea,#capture input')) el.disabled=on;
 
 }
@@ -301,7 +304,7 @@ async function save(asCopy=false){
   const field=sourceMode?raw:rich;
   const editing=document.activeElement===field;
   const scroll=field.scrollTop;
-  const range=sourceMode?[raw.selectionStart,raw.selectionEnd]:cursor?.cloneRange();
+  const range=sourceMode?[raw.selectionStart,raw.selectionEnd]:null;
   let resume=false;
   freeze(true);
   $('state').textContent='Saving…';
@@ -347,7 +350,7 @@ async function save(asCopy=false){
     freeze(false);
     if(resume&&editing){
       if(sourceMode){raw.focus();raw.setSelectionRange(...range);}
-      else{cursor=range;focusCursor();}
+      else blocks.focus();
       field.scrollTop=scroll;
     }
   }
@@ -471,23 +474,12 @@ async function importText(all,expected){
     say(chat.count+' loaded messages · Review before saving.');
   }finally{importing=false;}
 }
-function rememberCursor(){
-  const sel=window.getSelection();
-  if(sel.rangeCount&&rich.contains(sel.anchorNode)&&rich.contains(sel.focusNode)) cursor=sel.getRangeAt(0).cloneRange();
-}
-function focusCursor(){
-  rich.focus();
-  if(!cursor||!rich.contains(cursor.startContainer)||!rich.contains(cursor.endContainer)){
-    cursor=document.createRange();cursor.selectNodeContents(rich);cursor.collapse(false);
-  }
-  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(cursor);
-}
 function insert(text){
   if(sourceMode){
     raw.focus();
     if(!document.execCommand('insertText',false,text))raw.setRangeText(text,raw.selectionStart,raw.selectionEnd,'end');
   }
-  else{focusCursor();document.execCommand('insertText',false,text);}
+  else return blocks.insert(text);
   changed();
 }
 async function imageFile(file){
@@ -503,15 +495,10 @@ async function imageFile(file){
     });
     const uploaded=await (await api('/api/attachments',{name:file.name||'Image',type:file.type,data})).json();
     const path='/api/attachments/'+uploaded.id;
-    if(!uploaded.ok||!NoteFormat.local.test(path)) throw Error('Image upload not confirmed.');
+    if(!uploaded.ok||!UltraBlocks.local.test(path)) throw Error('Image upload not confirmed.');
     freeze(false);
     if(sourceMode) insert('![Image]('+path+')');
-    else{
-      focusCursor();
-      const img=figure(path);
-      cursor.deleteContents();cursor.insertNode(img);cursor.setStartAfter(img);cursor.collapse(true);
-      focusCursor();changed();
-    }
+    else blocks.image(path);
     say('Image inserted. Save the note to keep the link.');
   }finally{freeze(false);}
 }
@@ -529,11 +516,6 @@ function paste(event){
       const label=raw.value.slice(raw.selectionStart,raw.selectionEnd);
       return insert('['+label+']('+text+')');
     }
-    if(!sourceMode&&cursor&&!cursor.collapsed){
-      focusCursor();
-      document.execCommand('createLink',false,text);
-      return changed();
-    }
   }
   insert(text);
 }
@@ -543,13 +525,14 @@ function formatSource(index){
 }
 function wire(){
   raw.addEventListener('keydown',e=>formatEditorKey(e,raw));
-  rich.addEventListener('keydown',e=>{
-    const index=markdownShortcut(e);
-    if(index==null||index===16)return;
-    e.preventDefault();
-    const command={0:'bold',1:'italic',9:'insertUnorderedList',10:'insertOrderedList'}[index];
-    if(command)document.execCommand(command);
-    else document.execCommand('formatBlock',false,'h'+(index-2));
+  const commands={bold:'bold',italic:'italic',formatBlock:'heading',insertUnorderedList:'bullet',insertOrderedList:'number',task:'task',code:'code'};
+  blocks=UltraBlocks.create(rich,{
+    figure,change:()=>{if(current&&!sourceMode)changed();},
+    files:files=>files.length===1?run(imageFile)(files[0]):say('Insert one image at a time.',true),
+    pressed:(name,on)=>{
+      const key=Object.keys(commands).find(k=>commands[k]===name);
+      document.querySelector('[data-cmd="'+key+'"]')?.setAttribute('aria-pressed',String(on));
+    }
   });
   $('save').onmousedown=e=>e.preventDefault();
   document.querySelectorAll('[data-icon]').forEach(el=>el.prepend(icon(el.dataset.icon)));
@@ -601,42 +584,31 @@ function wire(){
     await chrome.storage.session.remove(draftKey);
     dirty=false;current=null;release();await home();
   });
-  for(const el of [rich,raw,$('title'),$('kind'),$('book')]) el.oninput=changed;
+  for(const el of [raw,$('title'),$('kind'),$('book')]) el.oninput=changed;
   $('title').onkeydown=e=>{
     if(e.key==='Enter'&&!e.isComposing){e.preventDefault();(sourceMode?raw:rich).focus();}
   };
   $('kind').onchange=run(()=>books());
   $('mode').onclick=()=>mode(!sourceMode,content());
   $('selection').onclick=run(()=>insertSelection());
-  document.addEventListener('selectionchange',rememberCursor);
+
   for(const button of document.querySelectorAll('[data-cmd]')){
     button.onmousedown=e=>e.preventDefault();
     button.onclick=()=>{
-      if(sourceMode)return formatSource({bold:0,italic:1,formatBlock:4,insertUnorderedList:9,insertOrderedList:10}[button.dataset.cmd]);
-      focusCursor();
-      document.execCommand(button.dataset.cmd,false,button.dataset.cmd==='formatBlock'?'h2':null);
-      changed();
+      if(sourceMode)return formatSource({bold:0,italic:1,formatBlock:4,insertUnorderedList:9,insertOrderedList:10,task:16,code:6}[button.dataset.cmd]);
+      blocks.command(commands[button.dataset.cmd]);
     };
   }
-  $('link').onclick=()=>{if(sourceMode)return formatSource(11);linkRange=cursor?.cloneRange();$('urlForm').hidden=false;$('url').focus();};
+  $('link').onclick=()=>{if(sourceMode)return formatSource(11);$('urlForm').hidden=false;$('url').focus();};
   $('cancelLink').onclick=()=>$('urlForm').hidden=true;
   $('urlForm').onsubmit=e=>{
     e.preventDefault();
-    const url=new URL($('url').value);
-    if(!['https:','http:'].includes(url.protocol)||url.username||url.password) return say('Use an HTTP or HTTPS link without credentials.',true);
-    cursor=linkRange;focusCursor();
-    if(cursor.collapsed){
-      const anchor=document.createElement('a');
-      anchor.href=url.href;
-      anchor.textContent=url.hostname;
-      cursor.insertNode(anchor);cursor.setStartAfter(anchor);cursor.collapse(true);
-      focusCursor();
-    }else document.execCommand('createLink',false,url.href);
+    if(!blocks.link($('url').value))return say('Use an HTTP or HTTPS link without credentials.',true);
     $('urlForm').hidden=true;$('url').value='';changed();
   };
   rich.onclick=e=>{if(e.target.closest('a')) e.preventDefault();};
-  rich.onpaste=raw.onpaste=paste;
-  rich.ondrop=raw.ondrop=e=>{
+  raw.onpaste=paste;
+  raw.ondrop=e=>{
     e.preventDefault();if(e.dataTransfer.files.length===1)run(imageFile)(e.dataTransfer.files[0]);
     else say('Drop one image, or paste text.',true);
   };

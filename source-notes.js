@@ -126,6 +126,7 @@ const SourceNotes=(()=>{
   window.addEventListener('keydown',event=>{
     const panel=document.getElementById('sourceNotes');
     if(!panel?.open || document.querySelector('#insightCapture[open],.app-question[open]')) return;
+    if(event.target.closest?.('.ub-doc')&&event.key!=='Escape'&&!((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'))return;
     formatEditorKey(event,panel.querySelector('#sourceText'));
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){
       event.preventDefault();
@@ -230,7 +231,7 @@ const SourceNotes=(()=>{
     const preview=get('[data-rendered]'),follow=get('[data-extra=task]'),time=get('[data-extra=time]');
     const bookmark=get('[data-reading-save]'),showBook=get('[data-notebook]');
     const tell=(text,error=false)=>{status.textContent=text; status.classList.toggle('sn-error',error);};
-    const selected=()=>editor.value.slice(editor.selectionStart,editor.selectionEnd).trim();
+    const selected=()=>(editor._visual?.active?editor._visual.selected():editor.value.slice(editor.selectionStart,editor.selectionEnd)).trim();
     const where=Notebooks.hierarchy(db.notebooks||[]);
     const home=where.list.find(b=>b.title.trim().toLowerCase()==='source notes');
     book.add(new Option('Source notes',home?.id||''));
@@ -476,7 +477,7 @@ const SourceNotes=(()=>{
       get('[data-toggle=format]').hidden=!preview.hidden;
       e.currentTarget.textContent=preview.hidden?'Preview':'Write';
       toggle('');
-      if(preview.hidden) editor.focus();
+      if(preview.hidden) editor._visual.focus();
       else {
         if(typeof DOMPurify!=='undefined' && typeof marked!=='undefined'){
           preview.innerHTML=markdownToHtml(editor.value);
@@ -511,6 +512,7 @@ const SourceNotes=(()=>{
       address.searchParams.delete('start');
       address.searchParams.set('t',seconds+'s');
       toggle('');
+      if(editor._visual.active)return editor._visual.insert('['+stamp+']('+address.href+') ');
       const prefix=/\S$/.test(editor.value.slice(0,editor.selectionStart))?'\n':'';
       _undoableReplaceRange(editor,editor.selectionStart,editor.selectionStart,prefix+'['+stamp+']('+address.href+') ');
       changed();

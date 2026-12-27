@@ -7826,8 +7826,8 @@ body:has(#save.pending-edit) .save-toast { display:none; }
 }
 #content .writing-actions [data-stats] { padding-inline:6px; font-variant-numeric:tabular-nums; }
 #content .writing-actions .btn[data-commit] { padding:7px 16px; border-radius:9px; margin-left:4px; min-height:34px; }
-#content .writing-line,#content .writing-tools + .md-toolbar { margin:0!important; padding:8px!important; background:var(--input-bg); border-inline:1px solid var(--border); }
-#content .writing-tools + .md-toolbar { width:100%; gap:4px!important; }
+#content .writing-line,#content .writing-tools ~ .md-toolbar { margin:0!important; padding:8px!important; background:var(--input-bg); border-inline:1px solid var(--border); }
+#content .writing-tools ~ .md-toolbar { width:100%; gap:4px!important; }
 #content .md-tb-btn { font:500 13px system-ui!important; padding:6px 9px!important; min-height:34px; }
 #content .md-tb-btn[data-idx="0"] { font-weight:800!important; }
 #content .md-tb-btn[data-idx="1"] { font-style:italic!important; }
@@ -7855,7 +7855,7 @@ body:has(#save.pending-edit) .save-toast { display:none; }
   #content .card:has(#contentBox) { padding:12px; }
   #content .writing-actions { gap:1px; padding:5px; }
   #content .md-toolbar .btn { padding:5px!important; min-width:28px; font-size:12px!important; }
-  #content .writing-tools + .md-toolbar { gap:2px!important; padding:5px!important; }
+  #content .writing-tools ~ .md-toolbar { gap:2px!important; padding:5px!important; }
 }
 #content .view-options { display:none; }
 #content .writing-actions .btn.pending-edit::before { content:""; display:inline-block; width:6px; height:6px; margin:0 6px 2px 0; border-radius:50%; background:currentColor; }
@@ -7869,9 +7869,48 @@ body:has(#save.pending-edit) .save-toast { display:none; }
   #content .note-toolbar-view:not(.expanded) > .btn:not(.view-options) { display:none!important; }
   #content .note-toolbar-view.expanded::before { content:""; flex-basis:100%; }
 }
-#content .writing-tools + .md-toolbar { border-radius:0!important; }
+#content .writing-tools ~ .md-toolbar { border-radius:0!important; }
 .editor-pane-wrap .markdown-preview > :first-child { margin-top:0!important; }
 @media(max-width:359px) {
-  #content .writing-tools + .md-toolbar:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #content .writing-tools ~ .md-toolbar:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
   #content .md-secondary { grid-column:1/-1; }
 }
+
+/* The formatted surface occupies the same slot as Markdown. */
+body textarea.ub-source,#content textarea.ub-source,#deepReader textarea.ub-source,#sourceNotes textarea.ub-source,
+body .ub-doc[hidden],body .ub-format[hidden],body .ub-link[hidden],body .ub-toggle[hidden],#content .writing-actions [hidden] { display:none!important; }
+.ub-doc {
+  flex:1 1 0; min-width:0; min-height:260px; height:clamp(340px,52dvh,780px);
+  padding:16px 20px 30px 8px; border:1px solid var(--border); border-radius:0 0 14px 14px;
+  font:var(--writing-size,16px)/var(--writing-height,1.65) var(--writing-font,system-ui);
+  color:var(--fg);background:var(--input-bg);
+}
+.ub-doc:focus { box-shadow:inset 0 2px var(--acc); }
+.ub-format,.ub-link { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:6px; background:var(--input-bg); border:1px solid var(--border); }
+.ub-link { width:100%; }
+.ub-link input { flex:1; min-width:96px; padding:6px; }
+.ub-format button { background:none; border:0; color:var(--fg); cursor:pointer; padding:6px 9px; font:600 13px system-ui; border-radius:7px; min-height:32px; }
+.ub-format button:hover,.ub-format button[aria-pressed=true] { background:var(--work-accent);color:var(--acc); }
+.ub-format [data-ub-action=bold]{font-weight:850}
+.ub-format [data-ub-action=italic]{font-style:italic}
+.ub-format [data-ub-action=strike]{text-decoration:line-through}
+.ub-format span { font-size:12px; }
+#sourceNotes .ub-doc,#deepReader .ub-doc { min-height:100px; height:100%; }
+#deepReader .ub-doc { height:auto; }
+#journalContentVisual { min-height:180px; height:32dvh; }
+body.focus-mode .ub-doc { height:75dvh; }
+@container (max-width:400px) { #content .writing-actions:has(.ub-toggle) { flex-wrap:wrap; } }
+.ub-format { container-type:inline-size; }
+.ub-format .ub-more { display:none; }
+.ub-format [data-ub-action=image],.ub-format [data-ub-action=undo] { margin-left:5px; }
+@container (max-width:550px) {
+  .ub-format button { padding:5px 7px; min-height:36px; }
+  .ub-format button.ub-more { display:block; }
+  .ub-format button:is([data-ub-action=number],[data-ub-action=quote],[data-ub-action=strike],[data-ub-action=code],[data-ub-action=undo],[data-ub-action=redo]) { order:1; }
+  .ub-format:not(.expanded) button:is([data-ub-action=number],[data-ub-action=quote],[data-ub-action=strike],[data-ub-action=code],[data-ub-action=undo],[data-ub-action=redo]) { display:none; }
+  .ub-format .ub-link { order:2; }
+}
+@container (max-width:325px) {
+  .ub-format:not(.expanded) button[data-ub-action=task] { display:none; }
+}
+.ub-doc.ub-empty .ub-body::before { content:'Start writing…'; }

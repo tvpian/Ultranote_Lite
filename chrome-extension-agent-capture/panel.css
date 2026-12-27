@@ -91,3 +91,9 @@ input[type=checkbox]{accent-color:var(--acc)}
 #edit>:not(#rich,#raw,#conflict){flex-shrink:0}
 #edit{overflow:auto}
 @media(max-width:305px){#selection{font-size:0;gap:0}}
+#rich.ub-doc { padding-inline:5px 12px; }
+#rich.ub-doc .ub-block { padding-left:21px; }
+#rich.ub-empty .ub-block .ub-body::before { content:'Write a note or paste a screenshot…'; font-size:14px; color:var(--sub); opacity:1; }
+#rich.ub-empty .ub-grip { visibility:hidden; }
+#tools button[aria-pressed=true] { background:var(--tint);color:var(--acc); }
+#tools [data-cmd=bold] { font-weight:750; }

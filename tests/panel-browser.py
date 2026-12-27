@@ -47,18 +47,18 @@ def exercise(browser, origin):
     assert '**Experiment**' in page.input_value('#raw')
     page.click('#mode')
     page.locator('#file').set_input_files(str(extension/'ultranote-32.png'))
-    page.wait_for_selector('#rich img')
+    page.wait_for_selector('#rich img[data-path]')
     page.click('#save')
     page.wait_for_function("document.getElementById('state').textContent==='Saved'")
     page.click('#back')
     page.get_by_text('Panel exercise',exact=True).click()
-    page.wait_for_function("document.querySelector('#rich img')?.naturalWidth>0")
+    page.wait_for_function("document.querySelector('#rich img[data-path]')?.naturalWidth>0")
     page.fill('#title','Edited title')
     page.reload()
     page.wait_for_function("document.querySelector('#title').value==='Edited title'")
     before=profile.request.get(origin+'/api/db').json()
     note=next(x for x in before['notes'] if x['title']=='Panel exercise')
-    assert '**Experiment**' in note['content'] and '/api/attachments/' in note['content']
+    assert '**Experiment**' in note['content'] and '/api/attachments/' in note['content'],note['content']
     assert 'data:image' not in note['content']
     page.evaluate("""async id=>{
         const latest=await action('record_get',{id,collection:'notes'});
@@ -149,12 +149,16 @@ def exercise(browser, origin):
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.click('#rich')
     page.fill('#rich','one\ntwo')
+    page.locator('#rich .ub-grip').nth(1).drag_to(page.locator('#rich .ub-body').first,target_position={'x':2,'y':1})
+    assert page.locator('#rich .ub-body').first.inner_text()=='two'
+    page.keyboard.press('Control+z')
+    assert page.locator('#rich .ub-body').first.inner_text()=='one'
     page.click('#format')
     page.click('#mode')
     page.focus('#raw')
     page.keyboard.press('Control+a')
     page.click('[data-cmd=insertUnorderedList]')
-    assert page.input_value('#raw')=='- one\n- two'
+    assert page.input_value('#raw')=='- one\n- two',repr(page.input_value('#raw'))
     page.keyboard.press('Control+Shift+8')
     assert page.input_value('#raw')=='one\ntwo'
     page.eval_on_selector('#raw','el=>el.setSelectionRange(0,3)')

@@ -945,6 +945,41 @@ def check_writing(page):
           if(ta.value!==before||document.activeElement!==title)throw Error('removed image reinserted');
         }finally{window.uploadAttachmentFile=upload;}
     }""")
+    lines=['## Retry demonstrations','The robot recovered after a failed grasp. Is the new policy learning **recovery steps**?', '', '## Next experiment','- [x] Collect new demonstrations','- [ ] Compare both policies on 100 unseen scenes','See [experiment notes](https://example.org) and [[Lab record]].','```python','x = **raw**','```']
+    text='\n'.join(lines)
+    page.fill('#contentBox',text)
+    page.click('.ub-toggle')
+    page.wait_for_selector('.ub-doc strong')
+    assert page.input_value('#contentBox')==text
+    page.click('.ub-toggle')
+    assert page.input_value('#contentBox')==text
+    page.click('.ub-toggle')
+    page.locator('.ub-body').nth(1).click()
+    page.keyboard.press('Home')
+    page.keyboard.press('Shift+End')
+    page.click('.ub-format [data-ub-action=italic]')
+    assert '*The robot' in page.input_value('#contentBox')
+    page.keyboard.press('Control+z')
+    assert page.input_value('#contentBox')==text
+    page.locator('.ub-body').nth(5).click()
+    page.wait_for_timeout(130)
+    page.keyboard.press('Alt+ArrowUp')
+    assert page.input_value('#contentBox').splitlines()[4]==lines[5]
+    page.keyboard.press('Control+z')
+    assert page.input_value('#contentBox')==text
+    page.locator('.ub-grip').nth(4).drag_to(page.locator('.ub-body').nth(6),target_position={'x':1,'y':1})
+    page.wait_for_timeout(120)
+    assert page.input_value('#contentBox').splitlines()[4]==lines[5]
+    page.keyboard.press('Control+z')
+    page.locator('.ub-body').nth(5).click()
+    page.keyboard.press('End')
+    page.keyboard.type(' today')
+    assert page.input_value('#contentBox')==text.replace('scenes','scenes today')
+    page.locator('.ub-format input[type=file]').set_input_files(str(root/'ultranote-32.png'))
+    page.wait_for_selector('.ub-doc img[src]')
+    assert '/api/attachments/' in page.input_value('#contentBox')
+    page.click('.ub-toggle')
+    assert page.is_visible('#contentBox')
     page.fill('#contentBox',original)
 
 

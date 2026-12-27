@@ -1270,7 +1270,8 @@ migrateAttachmentsToDisk();
 // Storage, backups and server code are outside the browser bundle.
 const browserFiles = new Set([
   '/', '/index.html', '/manifest.json', '/sw.js', '/theme-cache.js', '/dialogs.js', '/landscapes.js', '/themes.js', '/insights.js', '/source-notes.js', '/day-plan.js', '/day-review.js', '/day-review.css', '/deep-reader.js', '/deep-reader.css', '/paper-view.js', '/work-log.js', '/work-history.js', '/compact-lists.js', '/link-labels.js', '/styles.css', '/app.js',
-  '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js', '/chrome-extension-agent-capture/writing.js',
+  '/autosync.js', '/ui-polish.js', '/ui-extras.js', '/editor-extras.js', '/chrome-extension-agent-capture/writing.js', '/visual-editor.js',
+  '/chrome-extension-agent-capture/blocks.js', '/chrome-extension-agent-capture/blocks.css',
   '/power-features.js', '/research-mode.js', '/radar.js', '/planner.js', '/notebooks.js', '/review.js', '/lab-schema.js', '/lab.js', '/library.js', '/sources.js', '/ask.js', '/recovery.js', '/offline.html', '/offline.js', '/openapi-agent-capture.json'
 ]);
 const serveBrowserFile = express.static(__dirname,{

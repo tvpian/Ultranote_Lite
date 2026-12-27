@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UltraNote · Notes</title>
-<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="blocks.css">
 </head>
 <body>
 <header>
@@ -37,6 +37,8 @@
 <button data-cmd="formatBlock" title="Heading" aria-label="Heading">H2</button>
 <button data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list">• List</button>
 <button data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1.</button>
+<button data-cmd="task" title="Checklist" aria-label="Checklist">Task</button>
+<button data-cmd="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
 <button id="link" title="Add link">Link</button>
 
 <button id="mode" title="Edit original Markdown">MD</button>
@@ -80,5 +82,5 @@
 <button data-place="note" data-icon="pen"><span>Study note<small>Group highlights from this source</small></span></button>
 </div>
 </section>
-<script src="writing.js"></script><script src="note-format.js"></script><script src="panel.js"></script>
+<script src="writing.js"></script><script src="blocks.js"></script><script src="panel.js"></script>
 </body></html>

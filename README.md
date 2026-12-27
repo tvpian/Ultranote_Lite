@@ -402,6 +402,17 @@ The model receives only the retrieved title and an excerpt. A **Local AI summary
 
 ### Writing and reading
 
+[Visual editor on desktop](docs/screenshots/visual-editor.png) · [Phone view](docs/screenshots/visual-phone.png)
+
+**New Note** starts with rich text for a blank note unless you chose Markdown. On an existing note or notebook page, choose **Write → Rich text**. In Today, open the daily note for writing first. In Study Notes, choose **Format → Rich text**. Deep Reader has the switch under **Aa**. The browser remembers your choice separately for each editor. The sidebar starts in rich text for ordinary notes.
+
+- Select words and use **B**, **I**, **Link** or inline code. Use **H2**, list or task to change a block. On narrow screens, more controls are under **•••**.
+- Paste, drop or choose a local image. Wait for the image to appear, then save as usual. To move a figure independently, put it on its own line.
+- Drag the six dots at the left of a block. On a keyboard, click in a block and press **Alt+↑** or **Alt+↓**. Press **Ctrl/Cmd+Z** to undo. Each source line, including a blank line, is one block. Moving a heading moves just that line.
+- Choose **Markdown** for source editing, slash commands, wiki-link completion or complex syntax. Split view pairs Markdown with the rendered preview. Tables, code fences, math and other advanced syntax may open as source or appear as literal text in rich text. Remote image references stay as text. Switching modes starts a new undo history.
+
+Notes remain Markdown. No bulk conversion or new database is required. Only uploaded image paths are stored in the note. See [how to rebuild the shared editor](rich-editor/README.md).
+
 In Notes and notebook pages, press Enter in the title to start writing. Pick **Write** for Markdown, **Split** to see a live preview alongside the source on wide screens, or **Preview** to read. On phones, **Tools** holds Outline and the other document actions. Formatting, Find and text appearance open one at a time. In Today, switch back to Preview when you finish editing.
 
 [Desktop split view](docs/screenshots/writing-split.png) · [Phone editor](docs/screenshots/writing-phone.png)
