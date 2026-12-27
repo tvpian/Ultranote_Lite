@@ -1,3 +1,5 @@
+> **1.8 update.** See [sidebar and MCP guide](sidebar.md) for save_chat, the optional exact Claude callback and the separate local save-only client. Approved capture sessions now also support creating chat records. Read-only remains the default.
+
 # Use UltraNote away from home
 
 Choose the connection that matches the device. The Linux host must be awake, online and running UltraNote. Neither option uploads the database to GitHub. GitHub Pages cannot run a Node service or the local model.

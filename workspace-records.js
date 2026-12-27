@@ -58,6 +58,8 @@ function records(name, b, { read, write, jobs, attachmentPath }) {
       check(!(db[k]?.length > 50000), 'Collection size exceeds sync limit.', 413);
     check(write(db), 'Could not persist the change.', 500);
   };
+  if (name === 'save_chat')
+    return require('./chat-capture').capture(b, db, {read,write,jobs,attachmentPath}, records, check);
   if (name === 'tags_list') {
     const tags = new Map();
     for (const k of ['notes', 'tasks', 'links', 'monthly', 'templates', 'projects']) {

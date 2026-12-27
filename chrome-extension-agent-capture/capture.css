@@ -16,6 +16,10 @@ body{
   min-height:100svh;display:grid;place-items:center
 }
 body.extension{width:396px;min-height:0}
+body.extension.embedded{width:100%}
+.embedded header{flex-wrap:wrap}
+.embedded main{padding-top:4px}
+.embedded #detach,.embedded #openOptions{display:none}
 main{padding:18px;width:min(100%,440px);min-width:0}
 header,.row{display:flex;align-items:center;gap:10px}
 header{margin-bottom:16px}

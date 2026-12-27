@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UltraNote · Notes</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header><img src="ultranote-32.png" alt="" width="25" height="25"><strong>UltraNote</strong>
+<button id="settings">Settings</button><button class="accent" id="new">＋ New</button></header>
+<nav aria-label="Workspace">
+<button id="library">Notes</button><button id="writing">Editor</button>
+<button id="import">Chats</button><button id="quick">Capture</button>
+</nav>
+<div id="feedback" role="status"></div>
+<a id="login" hidden target="_blank" rel="noopener">Sign in to UltraNote ↗</a>
+<section id="list" hidden>
+<div class="row"><input type="search" id="query" placeholder="Search titles, text and tags" aria-label="Find notes" maxlength="500"><button id="refresh">Refresh</button></div>
+<div class="row"><h2 id="count">Recent notes</h2>
+<select id="filter" aria-label="Filter notes"><option value="">All notes</option><option value="#study">Study</option><option value="#chat">Chats</option><option value="idea">Ideas</option><option value="#paper">Papers</option><option value="page">Notebook pages</option><option value="daily">Daily</option></select></div>
+<div id="results"></div><button id="more" hidden>Show more</button>
+</section>
+<section id="edit" hidden>
+<div class="row"><select id="kind" aria-label="Destination">
+<option value="note">Note</option><option value="study">Study note</option><option value="idea">Idea</option><option value="paper">Paper summary</option><option value="task">Task</option><option value="page">Notebook page</option><option value="person">Person</option><option value="project">Project</option></select>
+<span id="type" hidden></span><span id="state"></span></div>
+<select id="book" hidden aria-label="Notebook"></select>
+<input id="title" placeholder="Untitled note" aria-label="Title" maxlength="500" autocomplete="off">
+<div class="row" id="tools" role="toolbar" aria-label="Formatting">
+<button data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+<button data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+<button data-cmd="formatBlock" title="Heading" aria-label="Heading">H2</button>
+<button data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list">• List</button>
+<button data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1.</button>
+<button id="link" title="Add link">Link</button>
+<button id="image" title="Insert an image at the cursor">Image</button>
+<button id="mode" title="Edit original Markdown">MD</button>
+</div>
+<input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
+<form id="urlForm" class="row" hidden><input type="url" id="url" placeholder="https://" aria-label="Link URL" required><button>Insert</button><button type="button" id="cancelLink">Cancel</button></form>
+<div id="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note body" dir="auto"></div>
+<textarea id="raw" hidden aria-label="Markdown source" spellcheck="false"></textarea>
+<div class="row"><span id="words"></span><button id="selection">Insert selection</button></div>
+<div id="conflict" hidden><strong>Save interrupted</strong><p id="reason"></p><button id="reload">Compare latest</button><button id="copy">Save a copy</button><pre id="comparison" hidden></pre></div>
+<div class="row actions"><button id="discard">Discard draft</button><button class="accent" id="save">Save note</button></div>
+<small>Ctrl / ⌘ + S to save · Images upload on insertion</small>
+</section>
+<section id="chats" hidden>
+<h2>Save a conversation</h2>
+<p>Open ChatGPT, Claude or Gemini in the active tab. Highlight a passage, or import the messages loaded on the page.</p>
+<button id="excerpt" class="wide">Use selected text</button>
+<button id="conversation" class="wide">Read loaded messages</button>
+<label for="transcript">Review and remove anything private</label>
+<textarea id="transcript" placeholder="Or paste a conversation here…" rows="10" maxlength="500000"></textarea>
+<label><input type="checkbox" id="include"> Include conversation link</label>
+<button id="appendChat" class="wide" hidden>Append to open note</button>
+<button id="compose" class="accent wide">Review in editor →</button>
+<small>No automatic collection. Check for missing messages before saving. You choose the destination in the editor.</small>
+</section>
+<section id="capture" hidden><button id="again">Refresh current page</button>
+<iframe id="picker" title="Quick capture"></iframe></section>
+<script src="note-format.js"></script><script src="panel.js"></script>
+</body></html>

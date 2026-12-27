@@ -12,6 +12,11 @@
 
 importScripts('study-clipboard.js');
 
+chrome.commands?.onCommand.addListener((name, tab)=>{
+  if(name==='open-notes' && chrome.sidePanel?.open && tab?.windowId>=0)
+    chrome.sidePanel.open({windowId:tab.windowId}).catch(()=>{});
+});
+
 const MENU_ID = 'send-selection-to-ultranote';
 const STUDY_ID = 'save-highlight-to-study-note';
 

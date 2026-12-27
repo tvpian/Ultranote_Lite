@@ -12,7 +12,7 @@ function privateDir() {
     throw Error('Gateway directory must be owner-only.');
 }
 function issue(client, capture) {
-  if (!['chatgpt', 'chrome'].includes(client)) throw Error('Choose chatgpt or chrome');
+  if (!['chatgpt', 'chrome', 'claude'].includes(client)) throw Error('Choose chatgpt, claude or chrome');
   privateDir();
   const proof = randomBytes(18).toString('base64url');
   const tmp = join(dir, randomBytes(18).toString('hex'));
@@ -46,7 +46,7 @@ function consume(client, capture, proof) {
 if (require.main === module) {
   const [, , client, flag] = process.argv;
   if (!process.stdout.isTTY || process.argv.length > 4 || (flag && flag !== '--capture'))
-    throw Error('Use a private terminal. Run node gateway/approve.js chatgpt|chrome [--capture]');
+    throw Error('Use a private terminal. Run node gateway/approve.js chatgpt|claude|chrome [--capture]');
   console.log('Enter only on your own gateway page within five minutes. Never paste into chat or logs.');
   console.log(issue(client, !!flag));
 }

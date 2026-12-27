@@ -1,0 +1,104 @@
+"""Run with python3 tests/panel-browser.py. Only Chrome-specific APIs are simulated."""
+from pathlib import Path
+import json
+import shutil
+import socket
+import subprocess
+import tempfile
+import os
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+extension = root / 'chrome-extension-agent-capture'
+
+def exercise(browser, origin):
+    profile = browser.new_context(viewport={'width': 360, 'height': 740})
+    assert profile.request.post(origin+'/api/actions/records_list',data={'collection':'notes'},
+        headers={'X-Requested-With':'XMLHttpRequest'}).status == 401
+    profile.request.post(origin+'/login', form={'password':'fixture'})
+    page=profile.new_page()
+    page.set_default_timeout(8000)
+    errors=[]
+    page.on('pageerror',lambda ex: errors.append(str(ex)))
+    page.route(origin+'/fixture/*',lambda r:r.fulfill(path=extension/r.request.url.split('/')[-1]))
+    page.add_init_script("""
+        chrome.windows={getCurrent:async()=>({id:23})};
+        chrome.storage={local:{get:async()=>({un_host:location.origin})},session:{
+          get:async k=>({[k]:JSON.parse(sessionStorage.getItem(k)||'null')}),
+          set:async obj=>Object.entries(obj).forEach(([k,v])=>sessionStorage.setItem(k,JSON.stringify(v))),
+          remove:async k=>sessionStorage.removeItem(k)
+        }};
+        chrome.tabs={query:async()=>[{id:42}]};
+        chrome.scripting={executeScript:async()=>[{result:{title:'Reviewed discussion',
+          text:'## You\\n\\nExample',provider:'Claude',count:1,source:'https://claude.ai/chat/test'}}]};
+    """)
+    page.goto(origin+'/fixture/panel.html')
+    page.click('#new')
+    page.fill('#title','Panel exercise')
+    page.fill('#rich','Experiment')
+    page.focus('#rich')
+    page.keyboard.press('Control+a')
+    page.click('[data-cmd=bold]')
+    page.click('#mode')
+    assert '**Experiment**' in page.input_value('#raw')
+    page.click('#mode')
+    page.locator('#file').set_input_files(str(extension/'ultranote-32.png'))
+    page.wait_for_selector('#rich img')
+    page.click('#save')
+    page.wait_for_function("document.getElementById('state').textContent==='Saved'")
+    page.click('#library')
+    page.get_by_text('Panel exercise',exact=True).click()
+    page.wait_for_function("document.querySelector('#rich img')?.naturalWidth>0")
+    page.fill('#title','Edited title')
+    page.reload()
+    page.wait_for_function("document.querySelector('#title').value==='Edited title'")
+    before=profile.request.get(origin+'/api/db').json()
+    note=next(x for x in before['notes'] if x['title']=='Panel exercise')
+    assert '**Experiment**' in note['content'] and '/api/attachments/' in note['content']
+    assert 'data:image' not in note['content']
+    page.evaluate("""async id=>{
+        const latest=await action('record_get',{id,collection:'notes'});
+        await action('notes_update',{id,version:latest.version,changes:{title:'Changed elsewhere'}});
+    }""",note['id'])
+    page.click('#save')
+    page.wait_for_selector('#conflict')
+    page.click('#reload')
+    page.get_by_text('Changed elsewhere',exact=False).first.wait_for()
+    page.click('#copy')
+    page.wait_for_function("document.querySelector('#title').value==='Edited title (copy)'")
+    page.click('#import')
+    page.click('#conversation')
+    page.wait_for_function("document.querySelector('#transcript').value.includes('Example')")
+    page.click('#compose')
+    page.select_option('#kind','idea')
+    page.click('#save')
+    page.wait_for_function("document.querySelector('#state').textContent==='Saved'")
+    db=profile.request.get(origin+'/api/db').json()
+    row=next(n for n in db['notes'] if n['title']=='Reviewed discussion')
+    assert row['type']=='idea' and 'chat' in row['tags'] and 'claude.ai' not in row['content']
+    assert next(n for n in db['notes'] if n['id']==note['id'])['title']=='Changed elsewhere'
+    assert not errors,errors
+    profile.close()
+
+with tempfile.TemporaryDirectory() as folder:
+    temp=Path(folder)
+    for pat in ['*.js','*.html','*.css','ultranote*.png','ultranote.svg','manifest.json','quotes.json']:
+        for file in root.glob(pat): shutil.copy(file,temp)
+    for name in ['node_modules','fonts','chrome-extension-agent-capture']:
+        (temp/name).symlink_to(root/name)
+    shutil.copy(root/'data.template.json',temp/'data.json')
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0))
+        port=sock.getsockname()[1]
+    env=dict(PATH=os.environ['PATH'],HOST='127.0.0.1',PORT=str(port),APP_PASSWORD='fixture')
+    server=subprocess.Popen(['node','server.js'],cwd=temp,env=env,stdout=subprocess.PIPE)
+    try:
+        assert server.stdout.readline()
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+            exercise(browser,'http://127.0.0.1:'+str(port))
+            browser.close()
+        print('Side panel passed')
+    finally:
+        server.terminate()
+        server.wait()

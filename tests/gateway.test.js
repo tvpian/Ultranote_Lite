@@ -10,6 +10,7 @@ const { project } = require('../gateway-projection');
 const origin = 'https://remote.example.org';
 const redirect = 'https://chatgpt.com/connector/oauth/test_id';
 const chromeId = 'a'.repeat(32);
+const claude='https://claude.ai/api/mcp/auth_callback';
 const env = { ULTRA_CHROME_ID: chromeId, ULTRA_GATEWAY_ORIGIN: origin, ULTRA_CHATGPT_REDIRECT: redirect };
 const db = {
   notes: [
@@ -30,7 +31,7 @@ async function start(t, enable = false, ids = chromeId) {
     grants = ['workspace', 'edit'];
   const calls = [];
   const app = createGateway(
-    { ...env, ULTRA_CHROME_ID: ids, ULTRA_REMOTE_CAPTURE: enable ? '1' : '0' },
+    { ...env, ULTRA_CLAUDE_REDIRECT:claude, ULTRA_CHROME_ID: ids, ULTRA_REMOTE_CAPTURE: enable ? '1' : '0' },
     {
       grants: () => grants,
       clock: () => now,
@@ -63,9 +64,10 @@ async function start(t, enable = false, ids = chromeId) {
     });
   async function login(kind, edit, extension = chromeId) {
     const chrome = kind === 'chrome';
-    const client_id = chrome ? 'ultranote-chrome' : (await (await register(redirect)).json()).client_id;
+    const callback=kind==='claude'?claude:redirect;
+    const client_id = chrome ? 'ultranote-chrome' : (await (await register(callback)).json()).client_id;
     assert(client_id);
-    const redirect_uri = chrome ? 'https://' + extension + '.chromiumapp.org/mcp' : redirect;
+    const redirect_uri = chrome ? 'https://' + extension + '.chromiumapp.org/mcp' : callback;
     const verifier = randomBytes(32).toString('base64url');
     const auth = {
       response_type: 'code',
@@ -172,7 +174,7 @@ test('gateway isolates routes and clients, issues narrow read tokens and denies 
   assert(!JSON.stringify(item).includes('private'));
   assert((await c.callTool({ name: 'fetch', arguments: { id: 'notes:2' } })).isError);
   const count = calls.length;
-  for (const name of ['capture_task', 'record_trash', 'records_list'])
+  for (const name of ['capture_task', 'save_chat', 'record_trash', 'records_list'])
     assert((await c.callTool({ name, arguments: {} })).isError);
   assert.equal(calls.length, count);
   tick();
@@ -185,7 +187,7 @@ test('Chrome capture requires opt-in, grants are live, and refresh rotation dete
   const { login, client, request, form, calls, disable } = await start(t, true);
   const token = await login('chrome', true);
   const c = await client(token.access_token);
-  assert.equal((await c.listTools()).tools.length, 4);
+  assert.equal((await c.listTools()).tools.length, 5);
   const args = {
     day: '2026-12-20',
     text: 'test',
@@ -195,6 +197,10 @@ test('Chrome capture requires opt-in, grants are live, and refresh rotation dete
   const response = await c.callTool({ name: 'save_highlight', arguments: args });
   assert(response.structuredContent.ok);
   assert.deepEqual(calls[0], { action: 'append', ...args });
+  const chat={title:'Workshop',text:'Approved text',requestId:'6'.repeat(32),destination:'study'};
+  assert((await c.callTool({name:'save_chat',arguments:chat})).structuredContent.ok);
+  assert.deepEqual(calls[1],{action:'workspace',name:'save_chat',input:chat});
+  assert((await c.callTool({name:'save_chat',arguments:{...chat,destination:'project'}})).isError);
   assert(
     (await c.callTool({ name: 'save_highlight', arguments: { ...args, url: 'file:///tmp/home' } })).isError,
   );
@@ -268,4 +274,13 @@ test('multiple Chrome installations use independent exact redirects with no wild
     code_challenge: 'a'.repeat(43),
   });
   assert.equal((await request('/authorize?' + params)).status, 400);
+});
+
+test('Claude requires the configured exact callback and capture approval',async t=>{
+  assert.throws(()=>configuration({...env,ULTRA_CLAUDE_REDIRECT:claude+'?redirect=bad'}));
+  const {login,client,register}=await start(t,true);
+  assert.equal((await register(claude+'/extra')).status,400);
+  const token=await login('claude',true);
+  const c=await client(token.access_token);
+  assert((await c.listTools()).tools.some(tool=>tool.name==='save_chat'));
 });

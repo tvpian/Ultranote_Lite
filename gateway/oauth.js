@@ -10,7 +10,7 @@ const {
 const opaque = () => randomBytes(32).toString('base64url');
 const read = 'ultranote.read',
   write = 'ultranote.capture';
-function oauth({ origin, chromeIds, redirect, allowCapture, consume, clock = Date.now }) {
+function oauth({ origin, chromeIds, redirect, claude, allowCapture, consume, clock = Date.now }) {
   const resource = new URL('/mcp', origin);
   const clients = new Map(),
     pending = new Map(),
@@ -62,16 +62,16 @@ function oauth({ origin, chromeIds, redirect, allowCapture, consume, clock = Dat
   const provider = {
     clientsStore: {
       getClient: async (id) => clients.get(id),
-      ...(redirect && {
+      ...((redirect || claude) && {
         registerClient: async (info) => {
           if (
             clients.size >= 128 ||
             info.redirect_uris.length !== 1 ||
-            info.redirect_uris[0] !== redirect ||
+            ![redirect,claude].filter(Boolean).includes(info.redirect_uris[0]) ||
             !['client_secret_post', 'none', undefined].includes(info.token_endpoint_auth_method)
           )
             throw new InvalidClientMetadataError(
-              'Use the configured ChatGPT callback and supported token authentication.',
+              'Use the configured provider callback and supported token authentication.',
             );
           clients.set(info.client_id, info);
           return info;
@@ -80,7 +80,7 @@ function oauth({ origin, chromeIds, redirect, allowCapture, consume, clock = Dat
     },
     async authorize(client, p, res) {
       checkResource(p.resource);
-      const kind = client.client_id === 'ultranote-chrome' ? 'chrome' : 'chatgpt';
+      const kind = client.client_id === 'ultranote-chrome' ? 'chrome' : claude && p.redirectUri===claude ? 'claude' : 'chatgpt';
       if (
         !p.state ||
         p.state.length > 2048 ||
@@ -106,11 +106,11 @@ function oauth({ origin, chromeIds, redirect, allowCapture, consume, clock = Dat
       res.type('html')
         .send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connect UltraNote</title><style>body{color-scheme:dark;background:#10151c;color:#eef4ff;font:16px/1.55 system-ui;margin:9vh auto;max-width:30rem;padding:20px}code,input,button{box-sizing:border-box;display:block;width:100%;padding:12px;margin:12px 0;border-radius:9px;border:1px solid #556477;overflow-wrap:anywhere}button{background:#abe9dc;color:#0d2624;font-weight:bold}small{overflow-wrap:anywhere;color:#b4c7da}</style>
-<h1>Connect ${kind === 'chrome' ? 'Chrome' : 'ChatGPT'}</h1>
+<h1>Connect ${kind === 'chrome' ? 'Chrome' : kind === 'claude' ? 'Claude' : 'ChatGPT'}</h1>
 <p>This client can read live notes (including daily note content), tasks, projects and Reading links. Personal journal fields, Work Log and file downloads are excluded. Shared content may reach a cloud provider.</p>
 <small>Return to ${p.redirectUri}</small>
 <form action="/approve" method="post" autocomplete="off"><input type="hidden" name="ticket" value="${id}">
-${capture ? '<label><input style="width:auto;display:inline" type="checkbox" name="capture" value="yes"> Also allow adding tasks and source highlights for this connection</label>' : ''}
+${capture ? '<label><input style="width:auto;display:inline" type="checkbox" name="capture" value="yes"> Also allow adding tasks, chat notes, study notes, ideas, paper summaries and source highlights for this connection</label>' : ''}
 <p>Only continue if you started this connection. Run on your Linux server in a private terminal.</p><code>node gateway/approve.js ${kind}</code>
 ${capture ? '<p>Add <b>--capture</b> only if you checked the box above.</p>' : ''}
 <label>One-time approval code<input type="password" name="proof" required maxlength="24" autocomplete="off"></label>

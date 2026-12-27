@@ -1,18 +1,45 @@
 {
   "manifest_version": 3,
   "name": "UltraNote Capture",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Save pages, selected text and YouTube moments to your self-hosted UltraNote workspace.",
-  "icons": {"32":"ultranote-32.png", "128":"ultranote-192.png"},
+  "icons": {
+    "32": "ultranote-32.png",
+    "128": "ultranote-192.png"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "Send to UltraNote"
   },
   "options_page": "options.html",
-  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
-  "optional_permissions": ["clipboardRead", "tabs", "identity"],
-  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "activeTab",
+    "scripting",
+    "sidePanel"
+  ],
+  "optional_permissions": [
+    "clipboardRead",
+    "tabs",
+    "identity"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
   "background": {
     "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "commands": {
+    "open-notes": {
+      "suggested_key": {
+        "default": "Alt+Shift+U"
+      },
+      "description": "Open UltraNote notes in the side panel"
+    }
   }
 }

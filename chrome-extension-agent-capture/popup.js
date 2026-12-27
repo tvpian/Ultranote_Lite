@@ -313,6 +313,14 @@ async function finishEntry(result,message){
 
 async function init(){
   document.body.classList.toggle('extension',extension);
+  document.body.classList.toggle('embedded',extension&&window.top!==window);
+  if(extension && chrome.sidePanel?.open && window.top===window){
+    chrome.windows.getCurrent().then(w=>{
+      $('openPanel').hidden=false;
+      $('openPanel').onclick=()=>chrome.sidePanel.open({windowId:w.id}).then(()=>window.close(),
+        ()=>status('Choose UltraNote Capture in Chrome’s side panel menu.',true));
+    });
+  }
   $('openOptions').hidden=!extension;
   $('openOptions').onclick=()=>chrome.runtime.openOptionsPage();
   let page={}, cfg;
@@ -498,7 +506,8 @@ async function save(payload){
     document.body.classList.add('saved');
     const study={created:'Study note created',appended:'Added to Study note',existing:'Already in Study note'};
     status('✓ '+(study[result.study]||'Saved to '+label));
-    setTimeout(()=>window.close(),950);
+    if(extension&&window.top!==window) $('close').onclick=()=>location.reload();
+    else setTimeout(()=>window.close(),950);
   }catch{
     if(payload.kind==='web-clip'){
       pending=payload;

@@ -592,6 +592,7 @@ app.get('/api/db', (req, res) => {
   const data = readData();
   if (!data) return res.status(200).json({});
   delete data.insightReceipts;
+  delete data.chatReceipts;
   delete data.captureReceipts;
   res.json(data);
 });
@@ -784,6 +785,7 @@ app.post('/api/db', (req, res) => {
   if(rebasedPages.length) result.rebasedPages=rebasedPages;
   // Retry receipts belong on disk only. Keep them out of every sync round trip.
   delete merged.insightReceipts;
+  delete merged.chatReceipts;
   delete merged.captureReceipts;
   if(req.query.noEcho!=='1') result.db=merged;
   res.json(result);

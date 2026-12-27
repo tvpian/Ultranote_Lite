@@ -134,3 +134,17 @@ Requirements for this to work from your existing extension:
   leaked, it can add content but can never edit or delete anything that
   already exists (see `server.js`'s `AGENT_TOKEN_PATHS` for the full
   server-side reasoning).
+
+## Chrome side panel · 1.8
+
+Use desktop Chrome 116 or later. If updating an unpacked extension, replace the files in its existing folder, reload it at chrome://extensions and review the new sidePanel permission. Keep the original folder to preserve the ID and settings. Sign in on your UltraNote server in this profile.
+
+Click **Open notes in sidebar** in the toolbar popup, or use **Alt+Shift+U**. If the shortcut is taken, assign it at chrome://extensions/shortcuts.
+
+- **Notes** searches titles, content and tags. Choose a note to read or edit. Only title and body are changed. Daily journals, metadata and attachments remain separate.
+- **Editor** supports bold, italic, headings, lists, links and multiple inline screenshots. Use **MD** for exact Markdown. Complex notes can open in Markdown to preserve syntax. Paste images, use **Image** or drop one file at a time. Images are sent to your own server when inserted, even if the draft is discarded. The panel displays local attachment images only.
+- **Ctrl+S / Cmd+S** saves. A temporary draft is kept per Chrome window and server during the browser session. Closing the entire browser or reloading the extension clears these drafts. Use **Compare latest** or **Save a copy** after a conflict. The app's large deletion safeguards still apply.
+- **Chats** imports selected text or loaded conversation blocks on ChatGPT, Claude or Gemini. The page may load only part of a long conversation. Read the preview and remove sensitive text. The original URL is optional and off by default. Click **Review in editor** and choose a destination. To add to an existing note, open it first, switch to Chats and choose **Append to open note**, then save the draft. Pasting works if the page changes or blocks access. Page access applies to the tab where you invoked the extension. After changing tabs you may need to click the toolbar icon again.
+- **Capture** loads the existing quick picker on demand. Use **Refresh current page** after changing tabs. The original toolbar, Keep open writer, Copy session, right-click, bookmarklet and phone routes remain available.
+
+[Sidebar API, MCP and deployment guide](../docs/sidebar.md)
