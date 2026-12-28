@@ -507,9 +507,10 @@ function paste(event){
   const data=event.clipboardData;
   if(!data) return;
   event.preventDefault();
-  if(data.files.length>1) return say('Insert one image at a time.',true);
-  if(data.files.length) return run(imageFile)(data.files[0]);
-  const text=data.getData('text/plain');
+  const text=StudyClipboard.editor(data,plainPaste);
+  const table=/<table[\s>]/i.test(data.getData('text/html'))&&text;
+  if(!table&&data.files.length>1) return say('Insert one image at a time.',true);
+  if(!table&&data.files.length) return run(imageFile)(data.files[0]);
   if(!text)return;
   if(!plainPaste&&/^https?:\/\/[^\s]+$/i.test(text)){
     if(sourceMode&&raw.selectionStart!==raw.selectionEnd){

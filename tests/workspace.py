@@ -1046,6 +1046,27 @@ def check_writing(page):
         assert page.input_value('#contentBox')==before
     page.evaluate("db.templates=db.templates.filter(t=>t.id!=='test-append')")
     page.click('.ub-toggle')
+    fixtures=root/'tests'/'fixtures'
+    sample=(fixtures/'chat-equations.txt').read_text().strip()
+    page.fill('#contentBox','')
+    page.click('.ub-toggle')
+    page.eval_on_selector('#contentBoxVisual',(fixtures/'chat-paste.js').read_text(),sample)
+    page.keyboard.press('Control+z')
+    assert editor.locator('math').count()==9 and editor.locator('table').count()==0
+    page.keyboard.press('Control+Shift+z')
+    page.click('#contentBoxVisual td')
+    assert page.is_hidden('#contentBoxVisual table')
+    page.click('#contentBoxVisual h2')
+    assert page.is_visible('#contentBoxVisual table')
+    page.click('.ub-toggle')
+    page.fill('#contentBox',sample)
+    page.click('.ub-toggle')
+    assert editor.locator('math').count()==9
+    assert page.input_value('#contentBox')==sample
+    page.click('#toggleModeBtn [data-view=preview]')
+    assert page.locator('#markdownPreview .katex-display').count()==9
+    page.click('#toggleModeBtn [data-view=edit]')
+    page.click('.ub-toggle')
     page.fill('#contentBox',original)
 
 

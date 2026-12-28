@@ -409,7 +409,9 @@ The model receives only the retrieved title and an excerpt. A **Local AI summary
 - Select words and use **B**, **I**, **Link** or inline code. Use **H2**, list or task to change a block. On narrow screens, more controls are under **•••**.
 - Paste, drop or choose a local image. Wait for the image to appear, then save as usual. To move a figure independently, put it on its own line.
 - Drag the six dots at the left of a block. On a keyboard, click in a block and press **Alt+↑** or **Alt+↓**. Press **Ctrl/Cmd+Z** to undo. Each source line, including a blank line, is one block. Drag a heading to move its entire section, including nested headings, up to the next heading of the same or higher level. Alt+↑ and Alt+↓ swap sibling sections. Undo restores the whole move.
-- Choose **Markdown** for source editing, slash commands, wiki-link completion or complex syntax. Split view pairs Markdown with the rendered preview. Tables, code fences, math and other advanced syntax may open as source or appear as literal text in rich text. Remote image references stay as text. Switching modes starts a new undo history.
+- Choose **Markdown** for source editing, slash commands, wiki-link completion or complex syntax. Split view pairs Markdown with the rendered preview. Rich text renders Markdown tables, code fences, dividers and supported TeX equations. Click a rendered block to edit its source, then click another paragraph to render it again. Remote image references stay as text. Switching modes starts a new undo history.
+
+Paste with **Ctrl/Cmd+V** to keep supported webpage formatting or import a chat's Markdown. The editor recognizes KaTeX annotations and bracketed calculations, including common escaped Markdown artifacts. Use **Ctrl/Cmd+Shift+V** to bypass clipboard conversion. Markdown mode shows the source. Unsupported equations remain editable text. The importer skips page controls, scripts and remote images. Paste a screenshot separately to keep a figure.
 
 Notes remain Markdown. No bulk conversion or new database is required. Only uploaded image paths are stored in the note. See [how to rebuild the shared editor](rich-editor/README.md).
 

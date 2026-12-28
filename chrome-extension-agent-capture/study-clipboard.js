@@ -33,20 +33,83 @@ function studyClipboard(inPage=false){
       .replace(/\|/g,'\\|').replace(/\n+/g,'<br>')).join(' | ')+' |';
     return [line(rows[0]),line(Array(size).fill('---')),...rows.slice(1).map(line)].join('\n');
   }
+  // Chat copy buttons often supply only Markdown. Normalize TeX delimiters
+  // outside code without wrapping a whole answer as its embedded language.
+  // Some chat clients strip the backslashes from display delimiters or
+  // escape Markdown again on export. Require positive evidence of math
+  // before treating a bare bracket pair as a display, never just an array.
+  function displayLines(lines){
+    const result=new Map();
+    let fence='',open=-1,explicit=false;
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i].trim(),marker=line.match(/^(`{3,}|~{3,})/)?.[1];
+      if(fence){
+        if(marker?.startsWith(fence)&&line===marker)fence='';
+        continue;
+      }
+      if(marker){fence=marker;open=-1;continue;}
+      if(/^\\?\[\\?$/.test(line)){
+        open=i;explicit=line.startsWith('\\');continue;
+      }
+      if(open<0||!/^\\?\]\\?$/.test(line))continue;
+      const start=open;open=-1;
+      const body=lines.slice(start+1,i).join('\n').trim();
+      if(!body||(!explicit&&!/\\(?:[a-zA-Z]{2,})\b|^\\?=\s*[-+(.\d]|^[\w^{}]+\s*=\s*[\w(]/m.test(body)))continue;
+      if(!explicit){
+        try{JSON.parse('[\n'+body+'\n]');continue;}catch{}
+      }
+      const damaged=/(?<!\\)\\$|^\s*\\=|^\s*={3,}\s*$/m.test(body)||lines[start].trim().endsWith('\\');
+      const tex=body.split('\n').map(row=>{
+        if(!damaged)return row;
+        return row.replace(/(?<!\\)\\\s*$/,'').replace(/^\s*={3,}\s*$/,'=')
+          .replace(/\\([=_])/g,'$1');
+      }).filter(row=>row.trim()).join('\n');
+      result.set(start,{end:i,tex});
+    }
+    return result;
+  }
+  function normalize(value){
+    const lines=value.replace(/\r\n?/g,'\n').split('\n');
+    const displays=displayLines(lines);
+    const normalized=[];
+    for(let i=0;i<lines.length;i++){
+      const group=displays.get(i);
+      if(!group){normalized.push(lines[i]);continue;}
+      while(normalized.length&&!normalized.at(-1).trim())normalized.pop();
+      if(normalized.length&&normalized.at(-1)!=='$$'&&i>0&&!lines[i-1].trim())normalized.push('');
+      normalized.push('$$',group.tex,'$$');
+      i=group.end;
+      while(i+2<lines.length&&!lines[i+1].trim()&&!lines[i+2].trim())i++;
+    }
+    let fence='';
+    return normalized.map(line=>{
+      const marker=line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+      if(fence){
+        if(marker?.startsWith(fence)&&line.trim()===marker)fence='';
+        return line;
+      }
+      if(marker){fence=marker;return line;}
+      const display=line.match(/^\s*(?:\\\[(.+?)\\\]|\$\$(.+?)\$\$)\s*$/);
+      if(display)return '$$\n'+(display[1]||display[2]).trim()+'\n$$';
+      return line.replace(/(`+)(.*?)\1|\\\((.+?)\\\)/g,(all,_,code,expr)=>expr?'$'+expr.trim()+'$':all);
+    }).join('\n');
+  }
   function plain(value){
     const text=value.trim();
-    if(!text||/^(```|~~~)/.test(text)) return text;
+    if(!text)return text;
+    if(/^\s*\\?\[\\?\s*$/m.test(text)||/^(```|~~~)/.test(text))return normalize(text);
     const display=/^(?:\$\$([\s\S]+)\$\$|\\\[([\s\S]+)\\\])$/.exec(text);
     if(display&&!text.slice(2,-2).includes('$$')) return '$$\n'+(display[1]||display[2]).trim()+'\n$$';
     if(/^(?:[a-zA-Z][\w^_{}()+\- ]{0,40}=\s*)?\\(?:frac|sqrt|sum|int|prod|lim|begin|partial|nabla|left|math\w+)\b/.test(text))
       return '$$\n'+text+'\n$$';
+    if(/^\s*(?:#{1,6} |```|~~~|\|.+\||\\\[|\$\$)/m.test(text))return normalize(value);
     const language=codeType(text);
     if(language) return fence(value.replace(/\r\n?/g,'\n'),language);
     if(text.includes('\t')&&text.includes('\n')){
       const rows=value.replace(/\r/g,'').replace(/\n+$/,'').split('\n').map(line=>line.split('\t'));
       if(rows.every(r=>r.length===rows[0].length&&r.length>1)) return table(rows);
     }
-    return text.replace(/\\\((.+?)\\\)/g,(_,expr)=>'$'+expr+'$');
+    return normalize(text);
   }
 
   function rich(html,fallback,base){
@@ -54,22 +117,30 @@ function studyClipboard(inPage=false){
     const template=document.createElement('template');
     template.innerHTML=html;
     const root=template.content;
-    const selector='h1,h2,h3,h4,h5,h6,strong,b,em,i,del,s,a[href],ul,ol,li,table,pre,code,blockquote,math,[data-latex],.katex,[style*="font-weight"],[style*="font-style"]';
+    root.querySelectorAll('script,style,button,[role="button"],[hidden],.katex-html,.copy-button,textarea,iframe,object,embed,noscript').forEach(n=>n.remove());
+    const selector='hr,h1,h2,h3,h4,h5,h6,strong,b,em,i,del,s,a[href],ul,ol,li,table,pre,code,blockquote,math,[data-latex],.katex,[style*="font-weight"],[style*="font-style"]';
     if(!root.querySelector(selector)&&fallback.trim()) return plain(fallback);
     // Some code editors export only styled spans. Preserve indentation from
     // their plain-text representation when no semantic block is available.
     if(!root.querySelector('table,pre,ul,ol,h1,h2,h3,math')&&codeType(fallback.trim())) return plain(fallback);
     const children=el=>Array.from(el.childNodes,visit).join('');
+    function childrenCode(el){
+      const copy=el.cloneNode(true);
+      copy.querySelectorAll('br').forEach(br=>br.replaceWith('\n'));
+      return copy.textContent;
+    }
     function visit(el){
       if(el.nodeType===3) return el.data.replace(/\s+/g,' ').replace(/</g,'&lt;').replace(/!\[/g,'!\\[');
       if(el.nodeType!==1||el.hidden||el.style?.display==='none'||el.style?.visibility==='hidden') return '';
       const tag=el.localName;
       if(/^(script|style|svg|form|iframe|noscript|object|embed|template|link|img|video|audio|button|input|textarea|meta)$/.test(tag)) return '';
+      if(tag==='hr')return block('---');
       if(tag==='br') return '\n';
       if(tag==='pre'){
         const code=el.querySelector('code')||el;
-        const lang=/\blang(?:uage)?-([\w+-]+)/.exec(code.className)?.[1]||codeType(el.textContent.trim());
-        return block(fence(el.textContent,lang));
+        const lang=/\blang(?:uage)?-([\w+-]+)/.exec(code.className)?.[1]||codeType(code.textContent.trim());
+        const value=code.innerHTML.includes('<br')?childrenCode(code):code.textContent;
+        return block(fence(value,lang));
       }
       if(tag==='table'){
         const rows=Array.from(el.rows,row=>Array.from(row.cells,children));
@@ -86,8 +157,11 @@ function studyClipboard(inPage=false){
         return text.includes('\n')?block(fence(text,codeType(text))):'`'+text.replace(/`/g,'\\`')+'`';
       }
       if(tag==='ul'||tag==='ol'){
-        const lines=Array.from(el.children).filter(n=>n.localName==='li').map((li,i)=>
-          (tag==='ol'?(i+el.start)+'. ':'- ')+children(li).trim().replace(/\n+/g,'\n  '));
+        const lines=Array.from(el.children).filter(n=>n.localName==='li').map((li,i)=>{
+          const check=li.querySelector(':scope > input[type=checkbox], :scope > p > input[type=checkbox]');
+          const marker=check?(check.checked?'- [x] ':'- [ ] '):tag==='ol'?(i+el.start)+'. ':'- ';
+          return marker+children(li).trim().replace(/\n+/g,'\n'+' '.repeat(tag==='ol'?marker.length:2));
+        });
         return block(lines.join('\n'));
       }
       let body=children(el);
@@ -110,7 +184,14 @@ function studyClipboard(inPage=false){
       if(wrap) body=body.replace(value,()=>wrap+value+wrap);
       return /^(p|div|section|article|li|header|footer)$/.test(tag)?block(body.trim()):body;
     }
-    const result=children(root).trim();
+    // Adjacent wrappers each add spacing. Collapse only outside fenced code.
+    let marker='';
+    const result=children(root).trim().split('\n').filter((line,i,lines)=>{
+      const f=line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+      if(marker){if(line.trim()===marker)marker='';return true;}
+      if(f)marker=f;
+      return line.trim()||!i||lines[i-1].trim();
+    }).join('\n');
     return result||plain(fallback);
   }
 
@@ -162,6 +243,24 @@ function studyClipboard(inPage=false){
     }
     return page;
   }
-  return {read,fromPaste,rich,plain,result};
+  function editor(data,literal=false){
+    const raw=data.getData('text/plain');
+    if(literal)return raw;
+    const html=data.getData('text/html');
+    try{
+      if(/^\s*\\?\[\\?\s*$/m.test(raw)&&displayLines(raw.split(/\r?\n/)).size&&!/<(?:table|pre|math)\b|data-latex/i.test(html))return normalize(raw);
+      if(html&&html.length<=1500000){
+        const formatted=rich(html,raw);
+        if(formatted&&formatted!==raw.trim())return normalize(formatted);
+        if(!raw)return formatted;
+      }
+      if(raw.includes('\t')&&raw.includes('\n')&&!/^\s*(?:```|~~~)/m.test(raw)){
+        const rows=raw.trimEnd().split(/\r?\n/).map(row=>row.split('\t'));
+        if(rows.length>1&&rows[0].length>1&&rows.every(row=>row.length===rows[0].length))return table(rows);
+      }
+      return normalize(raw);
+    }catch{return raw;}
+  }
+  return {read,fromPaste,rich,plain,result,editor,normalize,displayLines};
 }
 const StudyClipboard=studyClipboard();

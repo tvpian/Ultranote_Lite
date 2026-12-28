@@ -1,3 +1,4 @@
+import {reading,groupAt} from './reading.js';
 import {Schema, Slice} from 'prosemirror-model';
 import {EditorState,TextSelection} from 'prosemirror-state';
 import {EditorView} from 'prosemirror-view';
@@ -53,7 +54,7 @@ function read(doc){
   doc.forEach(block=>lines.push(original.get(block)??lineText(block)));
   return lines.join('\n');
 }
-export function complex(s){return /^(?:\s*(?:```|~~~|\|.*\||\$\$|<\w+|---$))/m.test(s)||s.length>150000;}
+export function complex(s){return /^\s*<\w+/m.test(s)||s.length>150000;}
 function parseLine(raw,literal){
   const prefix=literal?'':raw.match(/^(?:#{1,6} |>|\s*(?:[-+*] (?:\[[ xX]\] )?|\d+\. ))/)?.[0]||'';
   const value=raw.slice(prefix.length),parts=[];
@@ -83,7 +84,7 @@ function parse(value){
   return nodes.doc.create(null,value.split('\n').map(line=>{
     const start=line.trimStart().match(/^(`{3,}|~{3,}|\$\$)/)?.[0];
     const literal=!!(fence||start);
-    if(start&&!fence)fence=start;
+    if(start&&!fence&&!(start==='$$'&&line.trim().length>2))fence=start;
     else if(fence&&line.trim()===fence)fence='';
     return parseLine(line,literal);
   }));
@@ -112,6 +113,8 @@ function levelOf(node){
   return /^#{1,6}$/.test(tag)?tag.length:0;
 }
 function movingRange(doc,from){
+  const group=groupAt(doc,from);
+  if(group)return {from:group.start,end:group.end,level:0};
   const level=levelOf(doc.child(from));
   let end=from+1;
   if(level)while(end<doc.childCount){
@@ -136,7 +139,10 @@ function step(view,dir){
   const {doc,selection}=view.state;
   const range=movingRange(doc,selection.$from.index(0));
   const {from,end,level}=range;
-  if(!level)return move(view,range,dir<0?from-1:end+1);
+  if(!level){
+    const neighbor=groupAt(doc,dir<0?from-1:end);
+    return move(view,range,dir<0?(neighbor?.start??from-1):(neighbor?.end??end+1));
+  }
   // Keyboard moves swap siblings without crossing the parent heading.
   if(dir>0){
     if(end<doc.childCount&&levelOf(doc.child(end))===level)
@@ -158,6 +164,7 @@ function blockView(node,view,pos){
   grip.type='button';grip.contentEditable='false';grip.title=heading?'Move entire section · Alt + ↑ or ↓':'Drag to move · Alt + ↑ or ↓';
   grip.setAttribute('aria-label',heading?'Move section':'Move block');grip.tabIndex=-1;
   dom.append(grip);
+  if(prefix)dom.style.marginInlineStart=Math.min(8,node.attrs.prefix.search(/\S/))+'ch';
   if(prefix&&!heading){
     const task=/\[[ xX]\]/.test(prefix);
     const bullet=el(task?'button':'span','ub-bullet');
@@ -179,12 +186,14 @@ function blockView(node,view,pos){
     const doc=view.state.doc,from=doc.resolve(pos()).index(0);
     const range=movingRange(doc,from);
     const blocks=Array.from(view.dom.children);
-    const moving=blocks.slice(from,range.end);
+    const moving=blocks.slice(range.from,range.end);
     // Show only valid drop boundaries. Dropping on a peer heading swaps
     // past its whole section, rather than splitting its body in two.
     const stops=[];
     doc.forEach((child,_,i)=>{
       const depth=levelOf(child);
+      const group=groupAt(doc,i);
+      if(group&&i!==group.start)return;
       if(!heading||(depth&&depth<=heading))stops.push(i);
     });
     let target,slot=from,frame,y=e.clientY;
@@ -257,7 +266,7 @@ export function create(root,options){
   for(const [k,p] of Object.entries({'Mod-Shift-7':'1. ','Mod-Shift-8':'- ','Mod-Shift-9':'- [ ] ','Mod-Alt-1':'# ','Mod-Alt-2':'## ','Mod-Alt-3':'### '})){
     keys[k]=()=>{prefixChange(view,p);return true;};
   }
-  function state(value){return EditorState.create({doc:parse(value),plugins:[history(),keymap(keys),keymap(baseKeymap)]});}
+  function state(value){return EditorState.create({doc:parse(value),plugins:[reading(n=>original.get(n)??lineText(n)),history(),keymap(keys),keymap(baseKeymap)]});}
   const view=new EditorView({mount:root},{
     state:state(options.value||''),editable:()=>!busy,
     attributes:{class:'ub-doc',role:'textbox','aria-multiline':'true','aria-label':options.label||'Note body'},
@@ -290,11 +299,23 @@ export function create(root,options){
       },
       paste(_,e){
         e.preventDefault();
-        if(e.clipboardData.files.length)options.files([...e.clipboardData.files]);
+        const data=e.clipboardData;
+        const text=typeof StudyClipboard==='undefined'?data.getData('text/plain'):StudyClipboard.editor(data,plain);
+        if(data.files.length&&!(text&&/<table[\s>]/i.test(data.getData('text/html'))))options.files([...data.files]);
         else{
-          const text=e.clipboardData.getData('text/plain');
           if(text&&safe(text)&&!view.state.selection.empty&&!/\s/.test(text)&&!plain)link(text);
-          else if(text)insert(text);
+          else if(text){
+            const {$from,$to}=view.state.selection;
+            const structured=/^(?:#{1,6} |\$\$|```|~~~|\|.+\||[-*] |\d+\. )/.test(text)&&text.includes('\n');
+            const before=structured&&$from.parentOffset?'\n':'';
+            // Give the caret a visible paragraph after a rendered final block.
+            const atEnd=$to.pos===view.state.doc.content.size-1;
+            const endsBlock=!plain&&/(?:^|\n)(?:\$\$|`{3,}|~{3,}|---|\|[^\n]+\|)[ \t]*$/.test(text);
+            const after=(structured&&$to.parentOffset<$to.parent.content.size)||(endsBlock&&atEnd)?'\n':'';
+            view.dispatch(closeHistory(view.state.tr));
+            insert(before+text+after);
+            view.dispatch(closeHistory(view.state.tr));
+          }
         }
         return true;
       },

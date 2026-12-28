@@ -36,3 +36,20 @@
 .ub-doc button.ub-bullet[aria-checked=true]::before { content:'✓'; font:700 13px system-ui; }
 .ub-doc button.ub-bullet[aria-checked=true]+.ub-body { opacity:.68; text-decoration:line-through; }
 .ub-doc.ub-empty .ub-body::before { content:attr(data-placeholder); pointer-events:none; opacity:.58; position:absolute; }
+
+/* Readable previews, with the original editable source retained in the document. */
+.ub-doc .ub-covered,.ub-doc .ub-presented > .ub-bullet { display:none!important; }
+.ub-doc .ub-render { cursor:text; font:inherit; white-space:normal; color:inherit; }
+.ub-doc div.ub-render { overflow:auto; max-width:100%; margin:4px 0; border-radius:8px; }
+.ub-doc .ub-render table { width:100%; border-collapse:collapse; font-size:.94em; text-align:left; }
+.ub-doc .ub-render :is(th,td) { border:1px solid color-mix(in srgb,currentColor 20%,transparent); padding:6px 10px; min-width:7ch; vertical-align:top; }
+.ub-doc .ub-render th { background:color-mix(in srgb,var(--acc) 12%,transparent); font-weight:650; }
+.ub-doc .ub-render pre { white-space:pre; font: .9em/1.6 ui-monospace,monospace; background:color-mix(in srgb,currentColor 7%,transparent); color:inherit; padding:12px; margin:0; overflow:auto; }
+.ub-doc .ub-render hr { border:none; border-top:1px solid color-mix(in srgb,currentColor 28%,transparent); }
+.ub-doc .ub-render math { font-family:math; font-size:1.1em; }
+.ub-doc .ub-render-equation { padding:10px; }
+.ub-doc .ub-render .ub-boxed { display:inline-block; border:1px solid currentColor; border-radius:4px; padding:.3em .55em; }
+.ub-doc .ub-render-equation:has(.ub-boxed) { text-align:center; }
+.ub-doc .ub-render-equation .ub-boxed { min-width:max-content; }
+.ub-doc .ub-render-equation .ub-boxed math { margin:0; }
+.ub-doc .ub-block:has(> .ub-body > br:only-child):not(:focus-within) { line-height:.75; padding-block:1px; }

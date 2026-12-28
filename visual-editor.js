@@ -147,6 +147,16 @@ function attachVisualEditor(ta,toolbar){
   root.addEventListener('blur',()=>{
     if(ta.isConnected&&enabled)ta.dispatchEvent(new Event('blur'));
   });
+  ta.addEventListener('paste',e=>{
+    const data=e.clipboardData;
+    if(!data||ta.disabled||ta.readOnly||ta._pastePlain||e.defaultPrevented||typeof StudyClipboard==='undefined')return;
+    if(data.files.length&&!/<table[\s>]/i.test(data.getData('text/html')))return;
+    const text=StudyClipboard.editor(data);
+    if(!text||(!data.files.length&&text===data.getData('text/plain')))return;
+    e.preventDefault();
+    _undoableReplaceRange(ta,ta.selectionStart,ta.selectionEnd,text);
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+  },true);
   ta.addEventListener('input',sync);
   ta.addEventListener('change',sync);
   toggle.onclick=()=>switchTo(!enabled,true);

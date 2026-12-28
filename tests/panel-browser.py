@@ -207,6 +207,18 @@ def exercise(browser, origin):
     page.click('[data-cmd=insertOrderedList]')
     page.click('#mode')
     assert page.input_value('#raw')=='Paper\nNotes'
+    fixtures=root/'tests'/'fixtures'
+    sample=(fixtures/'chat-equations.txt').read_text().strip()
+    page.fill('#raw','')
+    page.click('#mode')
+    page.eval_on_selector('#rich',(fixtures/'chat-paste.js').read_text(),sample)
+    page.click('#mode')
+    assert 'x_{' in page.input_value('#raw') and '===' not in page.input_value('#raw')
+    page.fill('#raw',sample)
+    page.click('#mode')
+    assert section.locator('math').count()==9
+    page.click('#mode')
+    assert page.input_value('#raw')==sample
     assert not errors,errors
     profile.close()
 

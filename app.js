@@ -2136,6 +2136,7 @@ function wireInlineImagePasteDrop(textareaId){
   if(!ta || ta._inlineImageWired) return;
   ta._inlineImageWired = true;
   ta.addEventListener('paste', (e) => {
+    if(e.defaultPrevented)return;
     const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
     const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
     if(!imgItem) return;
@@ -3217,6 +3218,8 @@ function _renderBlockMath(html, blocks){
 
 function markdownToHtml(md){
   if(!md) return '';
+  // Normalize pasted chat delimiters for display only, including older notes.
+  if(typeof StudyClipboard!=='undefined'&&typeof md==='string'&&/[\\$\[]/.test(md))md=StudyClipboard.normalize(md);
   const { out: mathStripped, blocks: mathBlocks } = _extractBlockMath(md);
   const { out: wikiStripped, tokens } = _extractWikiLinks(mathStripped);
   const { out: stripped, tokens: hlTokens } = _extractHighlights(wikiStripped);
