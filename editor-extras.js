@@ -564,6 +564,8 @@
       css.setProperty('--writing-height',prefs.space?'2':'1.65');
       document.querySelectorAll('.writing-tools select').forEach(s=>s.value=prefs.font);
       document.querySelectorAll('.writing-tools [data-space]').forEach(s=>s.setAttribute('aria-pressed',String(!!prefs.space)));
+      document.querySelectorAll('.writing-tools [data-smaller]').forEach(b=>b.disabled=prefs.size<=14);
+      document.querySelectorAll('.writing-tools [data-larger]').forEach(b=>b.disabled=prefs.size>=24);
       try{localStorage.setItem('ultraWriting',JSON.stringify(prefs));}catch{}
     }
     typography();
@@ -580,7 +582,7 @@
     }
     reveal(null);
     for(const [button,pane] of panes)button.onclick=()=>{
-      if(pane===toolbar)writeMode();
+      if(pane===toolbar||button===get('[data-find]'))writeMode();
       reveal(pane.hidden?button:null);
     };
     function writeMode(){
@@ -589,7 +591,7 @@
     }
     function escapePane(e){
       if(e.key==='Escape'&&[...panes.values()].some(p=>!p.hidden)&&!isPopupOpen()){
-        e.preventDefault();e.stopPropagation();reveal(null);ta.focus();
+        e.preventDefault();e.stopPropagation();reveal(null);if(ta._visual)ta._visual.focus();else ta.focus();
       }
     }
     tools.addEventListener('keydown',escapePane);
@@ -611,18 +613,29 @@
       }
       formatEditorKey(ev,ta);
     });
-    get('[data-find]').addEventListener('click',()=>{if(!get('[data-searchbox]').hidden) query.focus();});
+    get('[data-find]').addEventListener('click',()=>{if(!get('[data-searchbox]').hidden){at=-1;stats();query.focus();}});
     if(hasFocus) get('[data-focus]').onclick=()=>{toggleFocusMode();if(ta._visual)ta._visual.focus();else if(ta.offsetWidth)ta.focus();};
 
     function stats(){
       const count=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;
       get('[data-stats]').textContent=count+' words · '+Math.ceil(count/220)+' min';
-      if(query.value) get('[data-matches]').textContent=(ta.value.split(query.value).length-1)+' matches';
-      else get('[data-matches]').textContent='';
+      const countMatches=query.value?(visual()?.matches(query.value).length??ta.value.split(query.value).length-1):0;
+      get('[data-matches]').textContent=query.value?countMatches+(countMatches===1?' match':' matches'):'';
+      for(const name of ['prev','next','replace','all'])get('[data-'+name+']').disabled=!countMatches||(['replace','all'].includes(name)&&(ta.disabled||ta.readOnly));
     }
+    function visual(){return ta._visual?.active?ta._visual.engine:null;}
     function find(reverse=false){
       if(!query.value) return;
+      writeMode();
       const term=query.value;
+      const editor=visual();
+      if(editor){
+        const matches=editor.matches(term);
+        if(!matches.length)return;
+        at=(at<0?(reverse?matches.length-1:0):(at+(reverse?-1:1)+matches.length)%matches.length);
+        editor.selectMatch(matches[at]);
+        return;
+      }
       let i=reverse?(at<=0?-1:ta.value.lastIndexOf(term,at-1)):ta.value.indexOf(term,at<0?0:at+term.length);
       if(i<0) i=reverse?ta.value.lastIndexOf(term):ta.value.indexOf(term);
       if(i<0) return;
@@ -638,13 +651,27 @@
     get('[data-prev]').onclick=()=>find(true);
     get('[data-replace]').onclick=()=>{
       if(!query.value) return;
+      writeMode();
+      const editor=visual();
+      if(editor){
+        const match=editor.matches(query.value)[at];
+        if(!match)return find();
+        return editor.replaceMatches([match],replace.value);
+      }
       if(at<0||ta.value.slice(at,at+query.value.length)!==query.value) return find();
       _undoableReplaceRange(ta,at,at+query.value.length,replace.value);
       ta.dispatchEvent(new Event('input',{bubbles:true}));
     };
     get('[data-all]').onclick=async ()=>{
-      if(!query.value||!ta.value.includes(query.value)) return;
+      if(!query.value)return;
       writeMode();
+      const editor=visual();
+      if(editor){
+        const matches=editor.matches(query.value),text=replace.value;
+        if(matches.length&&await showConfirm('Replace all '+matches.length+' matches?','Replace all')&&ta.isConnected&&editor===visual())editor.replaceMatches(matches,text);
+        return;
+      }
+      if(!ta.value.includes(query.value))return;
       const parts=ta.value.split(query.value);
       if(!await showConfirm('Replace all '+(parts.length-1)+' matches?','Replace all')) return;
       if(!ta.isConnected || ta.value!==parts.join(query.value)) return;

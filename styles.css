@@ -7914,3 +7914,23 @@ body.focus-mode .ub-doc { height:75dvh; }
   .ub-format:not(.expanded) button[data-ub-action=task] { display:none; }
 }
 .ub-doc.ub-empty .ub-body::before { content:'Start writing…'; }
+
+/* Keep file attachments distinct from the rich editor's inline image action. */
+.card:has(#contentBoxVisual:not([hidden])) label[for=noteInlineImageFile],
+body.focus-mode .writing-tools [data-focus] { display:none!important; }
+.ub-format button { min-width:34px; min-height:36px; }
+.ub-format button[aria-pressed=true] { box-shadow:inset 0 -2px currentColor; }
+.ub-format button:focus-visible,.writing-tools button:focus-visible { outline:2px solid var(--acc);outline-offset:1px; }
+.ub-format button:disabled,.writing-tools button:disabled { opacity:.45;cursor:default; }
+.ub-format button:disabled:hover { background:none;color:var(--fg); }
+.ub-format [data-ub-action=undo],.ub-format [data-ub-action=redo] { font-size:18px; }
+@container (max-width:305px) {
+  .ub-format:not(.expanded) button[data-ub-action=bullet] { display:none; }
+  .ub-format button[data-ub-action=bullet] { order:1; }
+  .ub-format [data-ub-action=image] { margin-left:0; }
+  .ub-format button { padding-inline:5px; }
+}
+@media (max-width:365px) {
+  #content .writing-actions .btn:not([data-commit]) { padding-inline:3px; }
+  #content .writing-actions .btn[data-commit] { padding-inline:7px; }
+}

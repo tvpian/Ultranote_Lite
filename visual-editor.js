@@ -9,6 +9,7 @@ function attachVisualEditor(ta,toolbar){
   root.id=ta.id+'Visual';
   ta.after(root);
   const bar=document.createElement('div');
+  bar.setAttribute('role','group');bar.setAttribute('aria-label','Rich text formatting');
   bar.className='ub-format';
   bar.hidden=true;
   toolbar.before(bar);
@@ -31,7 +32,11 @@ function attachVisualEditor(ta,toolbar){
     button.onmousedown=e=>e.preventDefault();
     button.onclick=()=>{
       if(name==='image')return file.click();
-      if(name==='link'){link.hidden=!link.hidden;if(!link.hidden)url.focus();return;}
+      if(name==='link'){link.hidden=!link.hidden;if(!link.hidden){
+        url.setCustomValidity('');url.value=engine.linkHref;
+        link.children[2].hidden=buttons.link.getAttribute('aria-pressed')!=='true';
+        url.focus();url.select();
+      }else engine.focus();return;}
       engine.command(name);
     };
     buttons[name]=button;bar.append(button);
@@ -42,20 +47,23 @@ function attachVisualEditor(ta,toolbar){
   extra.onclick=()=>extra.setAttribute('aria-expanded',String(bar.classList.toggle('expanded')));
   bar.append(extra);
   const file=document.createElement('input');
-  file.type='file';file.accept='image/png,image/jpeg,image/webp,image/gif';file.hidden=true;
+  file.type='file';file.multiple=true;file.accept='image/png,image/jpeg,image/webp,image/gif';file.hidden=true;
   file.onchange=()=>{upload([...file.files]);file.value='';};
   const link=document.createElement('div');
   link.className='ub-link';link.hidden=true;
-  link.innerHTML='<input type="url" placeholder="https://" aria-label="Link address"><button type="button">Apply</button><button type="button">Remove link</button>';
+  link.innerHTML='<input type="url" placeholder="https://" aria-label="Link address"><button type="button">Apply</button><button type="button">Remove link</button><button type="button">Cancel</button>';
   const url=link.querySelector('input');
   function applyLink(href){
+    if(!href.trim()){url.setCustomValidity("Enter a link address");url.reportValidity();return;}
     if(!engine.link(href)){url.setCustomValidity('Use an HTTP or HTTPS address');url.reportValidity();return;}
     link.hidden=true;url.value='';
   }
   url.oninput=()=>url.setCustomValidity('');
   link.children[1].onclick=()=>applyLink(url.value);
-  link.children[2].onclick=()=>applyLink('');
-  url.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyLink(url.value);}if(e.key==='Escape'){link.hidden=true;engine.focus();}};
+  link.children[2].onclick=()=>{if(engine.link(''))link.hidden=true;};
+  link.children[3].onclick=()=>{link.hidden=true;engine.focus();};
+  link.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();link.children[3].click();}};
+  url.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyLink(url.value);}};
   bar.append(file,link);
   const status=document.createElement('span');
   status.setAttribute('aria-live','polite');bar.append(status);
@@ -100,7 +108,9 @@ function attachVisualEditor(ta,toolbar){
     toggle.hidden=!!wrap&&wrap.dataset.mode!=='edit';
     toggle.textContent=enabled?'Markdown':'Rich text';
     toggle.title=enabled?'Switch to Markdown source':'Edit formatted text and move blocks';
-    if(format)format.hidden=active;
+    if(!active)link.hidden=true;
+    if(format)format.hidden=active||wrap?.dataset.mode==='preview';
+    for(const control of bar.querySelectorAll('input,button'))control.disabled=ta.disabled||ta.readOnly||uploading;
     if(active)toolbar.hidden=true;
     if(!tools)toolbar.hidden=active;
     if(engine)engine.freeze(ta.disabled||ta.readOnly||uploading);
@@ -109,6 +119,10 @@ function attachVisualEditor(ta,toolbar){
     if(uploading)return;
     if(on&&!engine){
       engine=UltraBlocks.create(root,{value:ta.value,change,files:upload,label:ta.getAttribute('aria-label')||'Note body',
+        history:(undo,redo)=>{
+          const locked=ta.disabled||ta.readOnly||uploading;
+          buttons.undo.disabled=locked||!undo;buttons.redo.disabled=locked||!redo;
+        },
         pressed:(key,value)=>buttons[key].setAttribute('aria-pressed',String(value))});
       Object.defineProperty(ta,'value',{configurable:true,get(){return native.get.call(this);},set(v){native.set.call(this,v);sync();}});
     }
@@ -122,6 +136,7 @@ function attachVisualEditor(ta,toolbar){
     }
   }
   ta._visual={
+    get engine(){return engine;},
     get active(){return enabled&&!ta.hidden&&(!wrap||wrap.dataset.mode==='edit');},
     focus(){visibility();if(this.active)engine.focus();else ta.focus();},
     selected(){return engine.selected();},
@@ -135,7 +150,19 @@ function attachVisualEditor(ta,toolbar){
   ta.addEventListener('input',sync);
   ta.addEventListener('change',sync);
   toggle.onclick=()=>switchTo(!enabled,true);
-  tools?.querySelector('[data-find]')?.addEventListener('click',()=>{if(enabled)switchTo(false);},true);
+  if(tools)root.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&!e.altKey&&!e.shiftKey){
+      e.preventDefault();e.stopPropagation();
+      const find=tools.querySelector('[data-find]');
+      if(find.getAttribute('aria-expanded')!=='true')find.click();
+      const input=tools.querySelector('input[type=search]'),selected=engine.selected();
+      if(selected&&!selected.includes('\n')){input.value=selected;input.dispatchEvent(new Event('input'));}
+      input.focus();input.select();
+    }
+    if(e.key==='Escape'&&tools.querySelector('[aria-expanded=true]')){
+      e.stopPropagation();tools.querySelector('[aria-expanded=true]').click();engine.focus();
+    }
+  });
   const observer=new MutationObserver(visibility);
   observer.observe(ta,{attributes:true,attributeFilter:['hidden','disabled','readonly']});
   if(wrap)observer.observe(wrap,{attributes:true,attributeFilter:['data-mode']});

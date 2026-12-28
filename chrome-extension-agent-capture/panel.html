@@ -39,12 +39,14 @@
 <button data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">1.</button>
 <button data-cmd="task" title="Checklist" aria-label="Checklist">Task</button>
 <button data-cmd="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
-<button id="link" title="Add link">Link</button>
+<button id="link" title="Add or edit link">Link</button>
+<button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+<button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
 
 <button id="mode" title="Edit original Markdown">MD</button>
 </div>
 <input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
-<form id="urlForm" class="row" hidden><input type="url" id="url" placeholder="https://" aria-label="Link URL" required><button>Insert</button><button type="button" id="cancelLink">Cancel</button></form>
+<form id="urlForm" class="row" hidden><input type="url" id="url" placeholder="https://" aria-label="Link URL" required><button>Apply</button><button type="button" id="removeLink" hidden>Remove</button><button type="button" id="cancelLink">Cancel</button></form>
 <div id="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note body" dir="auto"></div>
 <textarea id="raw" hidden aria-label="Markdown source" spellcheck="false"></textarea>
 <div class="row actions">

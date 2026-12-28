@@ -1,8 +1,8 @@
-import {Schema, Fragment, Slice} from 'prosemirror-model';
+import {Schema, Slice} from 'prosemirror-model';
 import {EditorState,TextSelection} from 'prosemirror-state';
 import {EditorView} from 'prosemirror-view';
 import {keymap} from 'prosemirror-keymap';
-import {history,undo,redo,closeHistory} from 'prosemirror-history';
+import {history,undo,redo,undoDepth,redoDepth,closeHistory} from 'prosemirror-history';
 import {baseKeymap,toggleMark} from 'prosemirror-commands';
 import MarkdownIt from 'markdown-it';
 
@@ -89,33 +89,74 @@ function parse(value){
   }));
 }
 function el(tag,cls){const e=document.createElement(tag);e.className=cls;return e;}
+function kind(prefix){
+  return prefix.trim().replace(/^\d+\.$/,'1.').replace(/^[-+*] \[[ xX]\]$/,'- [ ]').replace(/^[-+*]$/,'-');
+}
 function prefixChange(view,tag){
   const {doc,selection,tr}=view.state;
-  const first=selection.$from.index(0),last=selection.$to.index(0);
-  const remove=doc.child(first).attrs.prefix.trim()===tag.trim();
+  const first=selection.$from.index(0),last=Math.min(doc.childCount-1,selection.$to.index(0));
+  let remove=true;
+  for(let i=first;i<=last;i++)if(kind(doc.child(i).attrs.prefix)!==kind(tag))remove=false;
   doc.forEach((node,pos,i)=>{
     if(i<first||i>last)return;
+    if(!remove&&tag==='- [ ] '&&kind(node.attrs.prefix)===kind(tag))return;
     const prefix=remove?'':tag==='1. '?(i-first+1)+'. ':tag;
     tr.setNodeMarkup(pos,null,{prefix});
   });
   view.dispatch(tr);view.focus();
 }
-function move(view,from,to){
+// Positions and slots refer to the original document, before any deletion.
+// Only parsed heading blocks count. A "# heading" inside a fence is literal.
+function levelOf(node){
+  const tag=node.attrs.prefix.trim();
+  return /^#{1,6}$/.test(tag)?tag.length:0;
+}
+function movingRange(doc,from){
+  const level=levelOf(doc.child(from));
+  let end=from+1;
+  if(level)while(end<doc.childCount){
+    const next=levelOf(doc.child(end));
+    if(next&&next<=level)break;
+    end++;
+  }
+  return {from,end,level};
+}
+function move(view,{from,end},slot){
   const {doc,tr}=view.state;
-  if(from===to||to<0||to>=doc.childCount||from<0||from>=doc.childCount)return false;
-  const items=Array.from({length:doc.childCount},(_,i)=>doc.child(i));
-  items.splice(to,0,...items.splice(from,1));
-  const start=items.slice(0,to).reduce((sum,n)=>sum+n.nodeSize,0);
-  closeHistory(tr).replaceWith(0,doc.content.size,Fragment.fromArray(items));
-  view.dispatch(tr.setSelection(TextSelection.create(tr.doc,start+1)).scrollIntoView());
-  view.focus();return true;
+  if(!view.editable||slot<0||slot>doc.childCount||(slot>=from&&slot<=end))return false;
+  const start=doc.content.cutByIndex(0,from).size;
+  const content=doc.content.cutByIndex(from,end);
+  const dest=doc.content.cutByIndex(0,slot).size-(slot>end?content.size:0);
+  closeHistory(tr).delete(start,start+content.size).insert(dest,content);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc,dest+1)).scrollIntoView());
+  view.focus();
+  return true;
+}
+function step(view,dir){
+  const {doc,selection}=view.state;
+  const range=movingRange(doc,selection.$from.index(0));
+  const {from,end,level}=range;
+  if(!level)return move(view,range,dir<0?from-1:end+1);
+  // Keyboard moves swap siblings without crossing the parent heading.
+  if(dir>0){
+    if(end<doc.childCount&&levelOf(doc.child(end))===level)
+      move(view,range,movingRange(doc,end).end);
+  }else{
+    for(let i=from-1;i>=0;i--){
+      const prev=levelOf(doc.child(i));
+      if(!prev||prev>level)continue;
+      if(prev===level)move(view,range,i);
+      break;
+    }
+  }
+  return true;
 }
 function blockView(node,view,pos){
-  const prefix=node.attrs.prefix.trim(),heading=/^#{1,6}$/.test(prefix);
+  const prefix=node.attrs.prefix.trim(),heading=levelOf(node);
   const dom=el('div','ub-block'),contentDOM=el(heading?'h'+prefix.length:'div','ub-body');
   const grip=el('button','ub-grip');
-  grip.type='button';grip.contentEditable='false';grip.title='Drag to move · Alt + ↑ or ↓';
-  grip.setAttribute('aria-label','Move block');grip.tabIndex=-1;
+  grip.type='button';grip.contentEditable='false';grip.title=heading?'Move entire section · Alt + ↑ or ↓':'Drag to move · Alt + ↑ or ↓';
+  grip.setAttribute('aria-label',heading?'Move section':'Move block');grip.tabIndex=-1;
   dom.append(grip);
   if(prefix&&!heading){
     const task=/\[[ xX]\]/.test(prefix);
@@ -136,24 +177,56 @@ function blockView(node,view,pos){
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     const doc=view.state.doc,from=doc.resolve(pos()).index(0);
-    let target,to=from;
-    const reset=()=>{target?.classList.remove('ub-above','ub-below');dom.classList.remove('ub-moving');};
-    grip.onpointermove=ev=>{
-      reset();
+    const range=movingRange(doc,from);
+    const blocks=Array.from(view.dom.children);
+    const moving=blocks.slice(from,range.end);
+    // Show only valid drop boundaries. Dropping on a peer heading swaps
+    // past its whole section, rather than splitting its body in two.
+    const stops=[];
+    doc.forEach((child,_,i)=>{
+      const depth=levelOf(child);
+      if(!heading||(depth&&depth<=heading))stops.push(i);
+    });
+    let target,slot=from,frame,y=e.clientY;
+    const paint=()=>{
+      if(view.isDestroyed||view.state.doc!==doc||!grip.isConnected)return stop();
       const rect=view.dom.getBoundingClientRect();
-      if(ev.clientY<rect.top+24)view.dom.scrollTop-=14;
-      if(ev.clientY>rect.bottom-24)view.dom.scrollTop+=14;
-      const blocks=Array.from(view.dom.children);
-      let slot=blocks.findIndex(b=>{const r=b.getBoundingClientRect();return ev.clientY<r.top+r.height/2;});
-      if(slot<0)slot=blocks.length;
-      to=slot>from?slot-1:slot;
+      const before=view.dom.scrollTop;
+      if(y<rect.top+24)view.dom.scrollTop-=12;
+      else if(y>rect.bottom-24)view.dom.scrollTop+=12;
+      if(before!==view.dom.scrollTop)frame=requestAnimationFrame(paint);
+      // Binary search keeps long notes responsive while scrolling.
+      let lo=0,hi=stops.length;
+      while(lo<hi){
+        const mid=(lo+hi)>>1,i=stops[mid],r=blocks[i].getBoundingClientRect();
+        const edge=heading?(i<from?blocks[stops[mid+1]].getBoundingClientRect().top:r.top):r.top+r.height/2;
+        if(y<edge)hi=mid;else lo=mid+1;
+      }
+      slot=stops[lo]??blocks.length;
+      target?.classList.remove('ub-above','ub-below');
+      if(slot>=from&&slot<=range.end)return;
       target=blocks[slot]||blocks.at(-1);
       target.classList.add(slot===blocks.length?'ub-below':'ub-above');
-      dom.classList.add('ub-moving');
     };
-    const stop=()=>{reset();grip.onpointermove=grip.onpointerup=grip.onlostpointercapture=null;};
-    grip.onlostpointercapture=stop;
-    grip.onpointerup=()=>{stop();if(view.state.doc===doc)move(view,from,to);};
+    const stop=()=>{
+      cancelAnimationFrame(frame);
+      target?.classList.remove('ub-above','ub-below');
+      for(const line of moving)line.classList.remove('ub-moving');
+      grip.onpointermove=grip.onpointerup=grip.onlostpointercapture=grip.onpointercancel=null;
+    };
+    grip.onpointermove=ev=>{
+      if(!frame)for(const line of moving)line.classList.add('ub-moving');
+      y=ev.clientY;
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(paint);
+    };
+    grip.onlostpointercapture=grip.onpointercancel=stop;
+    grip.onpointerup=ev=>{
+      cancelAnimationFrame(frame);
+      if(frame){y=ev.clientY;paint();}
+      stop();
+      if(!view.isDestroyed&&view.state.doc===doc)move(view,range,slot);
+    };
   };
   return {dom,contentDOM,stopEvent:e=>!contentDOM.contains(e.target),ignoreMutation:m=>m.type!=='selection'&&!contentDOM.contains(m.target)};
 }
@@ -168,8 +241,8 @@ export function create(root,options){
   const keys={
     'Mod-z':undo,'Mod-y':redo,'Shift-Mod-z':redo,
     'Mod-b':toggleMark(marks.strong),'Mod-i':toggleMark(marks.em),
-    'Alt-ArrowUp':s=>move(view,s.selection.$from.index(0),s.selection.$from.index(0)-1),
-    'Alt-ArrowDown':s=>move(view,s.selection.$from.index(0),s.selection.$from.index(0)+1),
+    'Alt-ArrowUp':()=>step(view,-1),
+    'Alt-ArrowDown':()=>step(view,1),
     Enter:(state,dispatch)=>{
       const {$from,empty}=state.selection,p=$from.parent.attrs.prefix;
       if(!empty||!p)return false;
@@ -195,6 +268,7 @@ export function create(root,options){
       return {dom:img};
     }},
     dispatchTransaction(tr){
+      if(busy&&tr.docChanged)return;
       view.updateState(view.state.apply(tr));
       if(tr.docChanged)options.change(read(view.state.doc));
       refresh();
@@ -245,6 +319,11 @@ export function create(root,options){
       const m=marks[type];
       options.pressed?.(name,selection.empty?!!m.isInSet(active):doc.rangeHasMark(selection.from,selection.to,m));
     }
+    for(const [name,tag] of Object.entries(prefixes)){
+      options.pressed?.(name,kind(doc.child(selection.$from.index(0)).attrs.prefix)===kind(tag));
+    }
+    options.pressed?.('link',selection.empty?!!linkRange().href:doc.rangeHasMark(selection.from,selection.to,marks.link));
+    options.history?.(undoDepth(view.state)>0,redoDepth(view.state)>0);
     root.classList.toggle('ub-empty',doc.childCount===1&&!doc.firstChild.content.size&&!doc.firstChild.attrs.prefix);
   }
   function insert(text){
@@ -253,8 +332,22 @@ export function create(root,options){
     view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content,depth,depth)).scrollIntoView());
     view.focus();
   }
+  function linkRange(){
+    const {from,to,$from}=view.state.selection;
+    if(!$from.parent.inlineContent)return {from,to};
+    const ranges=[];
+    $from.parent.forEach((node,offset)=>{
+      const href=marks.link.isInSet(node.marks)?.attrs.href;
+      if(!href)return;
+      const start=$from.start()+offset,last=ranges.at(-1);
+      if(last?.to===start&&last.href===href)last.to+=node.nodeSize;
+      else ranges.push({from:start,to:start+node.nodeSize,href});
+    });
+    return ranges.find(r=>r.from<=from&&to<=r.to)||{from,to};
+  }
   function link(url){
-    const {selection:{from,to},tr}=view.state;
+    if(busy)return false;
+    const {from,to}=linkRange(),{tr}=view.state;
     if(!url){view.dispatch(tr.removeMark(from,to,marks.link));}
     else{
       if(!safe(url))return false;
@@ -288,7 +381,40 @@ export function create(root,options){
     },
     set value(v){view.updateState(state(v));refresh();},
     focus:()=>view.focus(),destroy:()=>{observer.disconnect();view.destroy();},
-    freeze(on){busy=on;view.setProps({editable:()=>!busy});},
+    freeze(on){busy=on;view.setProps({editable:()=>!busy});refresh();},
+    applyTemplate(text,append){
+      if(busy)return;
+      const {doc,tr}=view.state;
+      const fragment=parse((append?'\n':'')+text).content;
+      closeHistory(tr).replaceWith(append?doc.content.size:0,doc.content.size,fragment);
+      view.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView());
+      view.dispatch(closeHistory(view.state.tr));
+      view.focus();
+    },
+    get linkHref(){return linkRange().href||'';},
+    matches(term){
+      const matches=[],{doc}=view.state;
+      if(term&&!term.includes('\ufffc'))doc.forEach((block,pos)=>{
+        const text=block.textBetween(0,block.content.size,'','\ufffc');
+        for(let i=text.indexOf(term);i>=0;i=text.indexOf(term,i+term.length)){
+          matches.push({doc,from:pos+1+i,to:pos+1+i+term.length});
+        }
+      });
+      return matches;
+    },
+    selectMatch({doc,from,to}){
+      if(doc!==view.state.doc)return;
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(doc,from,to)).scrollIntoView());
+      view.focus();
+    },
+    replaceMatches(matches,text){
+      if(busy||!matches.length||matches.some(m=>m.doc!==view.state.doc))return;
+      const tr=closeHistory(view.state.tr);
+      for(const {from,to} of [...matches].reverse())tr.insertText(text,from,to);
+      view.dispatch(tr.scrollIntoView());
+      view.dispatch(closeHistory(view.state.tr));
+      view.focus();
+    },
     insert,link,
     image(src,alt='Image'){
       if(!local.test(src))throw Error('Invalid image reference');

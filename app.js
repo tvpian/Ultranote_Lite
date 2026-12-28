@@ -8581,7 +8581,7 @@ function openNote(id){
       <div id="linkedNotesSection" style="margin-top:8px;">
         <div class="row" style="justify-content:space-between; align-items:center;">
           <h3 style="margin:0;font-size:16px;">Linked Notes</h3>
-          <button id="addLinkBtn" class="btn" style="font-size:12px;">Add Link</button>
+          <button id="addLinkBtn" class="btn" style="font-size:12px;">Link note</button>
         </div>
         <div id="linkedNotesList" class="list" style="margin-top:6px;"></div>
       </div>
@@ -8693,7 +8693,14 @@ function openNote(id){
     doSaveNote();
     if(await persistDB()) Ask.start(['notes:'+n.id]);
   };
-  document.getElementById('back').onclick = ()=> _navPop();
+  document.getElementById('back').onclick = async ()=>{
+    if(window._editorDirty){
+      const choice=await showEditorChoice('Save your changes before leaving?', 'Save and leave', 'Stay', 'Discard edits');
+      if(!saveBtn.isConnected||!['ok','other'].includes(choice))return;
+      if(choice==='ok')doSaveNote();
+    }
+    _navPop();
+  };
   // Apply Template dropdown — replaces or appends template content into this note.
   const applyTplSel = document.getElementById('noteApplyTemplate');
   if(applyTplSel){
@@ -8709,31 +8716,33 @@ function openNote(id){
         .replace(/\[Title\]/g, document.getElementById('title').value || '')
         .replace(/\[Date\]/g, new Date().toLocaleDateString())
         .replace(/\[Project Name\]/g, n.projectId ? (db.projects.find(p=>p.id===n.projectId)?.name || '') : '');
-      let mode = 'replace';
-      if(current){
-        const replace = await showConfirm(
-          `Apply "${tpl.name}" template?\n\nOK = REPLACE current content.\nCancel = APPEND below current content.`,
-          'Replace', 'Append'
-        );
-        mode = replace ? 'replace' : 'append';
-      }
-      box.value = mode === 'append' ? (current + '\n\n' + prepared) : prepared;
+      const before=box.value;
+      const choice=current?await showEditorChoice('Apply “'+tpl.name+'” to this note?', 'Append', 'Cancel', 'Replace'):'other';
+      if(!['ok','other'].includes(choice)||!box.isConnected||box.value!==before||box.readOnly||box.disabled)return;
+      if(box._visual?.active)return box._visual.engine.applyTemplate(prepared,choice==='ok');
+      box.value=choice==='ok'?before+'\n\n'+prepared:prepared;
+      box.dispatchEvent(new Event('input',{bubbles:true}));
       window._editorDirty = true;
     };
   }
-  document.getElementById('duplicate').onclick = ()=>{
+  document.getElementById('duplicate').onclick = async ()=>{
+    if(window._editorDirty){
+      const choice=await showEditorChoice('The copy will include your edits. Save them in the original too?', 'Save both', 'Cancel', 'Copy only');
+      if(!saveBtn.isConnected||!['ok','other'].includes(choice))return;
+      if(choice==='ok')doSaveNote();
+    }
     const copy = createNote({
       title: document.getElementById('title').value + ' (Copy)',
       content: document.getElementById('contentBox').value,
       tags: (document.getElementById('tags').value||'').split(/\s+/).map(t=>t.startsWith('#')?t.slice(1):t).filter(Boolean),
-      projectId: n.projectId,
+      projectId: document.getElementById('noteProject')?.value || null,
       type: n.type
     });
     openNote(copy.id);
   };
   document.getElementById('export').onclick = ()=>{
     const blob = new Blob([document.getElementById('contentBox').value], {type:'text/plain'});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${n.title.replace(/[^a-z0-9]/gi,'_')}.txt`; a.click(); URL.revokeObjectURL(a.href);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${(document.getElementById('title').value.trim()||'Note').replace(/[^a-z0-9]/gi,'_')}.txt`; a.click(); URL.revokeObjectURL(a.href);
   };
   document.getElementById('delete').onclick = async ()=>{
     const linkedTaskCount = db.tasks.filter(t=> t.noteId === n.id && !t.deletedAt).length;

@@ -167,6 +167,46 @@ def exercise(browser, origin):
     page.keyboard.press('Control+s')
     page.wait_for_function("document.querySelector('#state').textContent==='Saved'")
     assert page.evaluate("document.activeElement.id==='raw' && document.activeElement.selectionStart===2")
+    # A nested heading travels with its parent. A code example containing
+    # a literal heading must not break up a section.
+    image=next(line for line in note['content'].split('!') if '/api/attachments/' in line)
+    first=['## Experiment','### Setup','- [x] Done','!'+image,'```','# literal','```','']
+    last=['## Result','**Success**']
+    page.fill('#raw','\n'.join(first+last))
+    page.click('#mode')
+    section=page.locator('#rich')
+    grips=section.get_by_role('button',name='Move section')
+    assert grips.count()==3
+    assert page.is_disabled('#undo')
+    section.locator('h2').first.click()
+    assert page.get_attribute('[data-cmd=formatBlock]','aria-pressed')=='true'
+    grips.nth(2).drag_to(section.locator('h2').first)
+    page.click('#undo')
+    assert section.locator('h2').first.inner_text()=='Experiment'
+    page.click('#redo')
+    page.click('#mode')
+    assert page.input_value('#raw')=='\n'.join(last+first),page.input_value('#raw')
+    page.click('#mode')
+    assert section.locator('img[data-path]').count()==1
+    section.locator('h3').click()
+    page.keyboard.press('Alt+ArrowUp')
+    assert section.locator('h2').first.inner_text()=='Result'
+    page.click('#mode')
+    page.fill('#raw','[Paper](https://example.org)\n2. Notes')
+    page.click('#mode')
+    section.locator('a').click()
+    page.click('#link')
+    assert page.input_value('#url').startswith('https://example.org')
+    page.fill('#url','https://example.net/test')
+    page.press('#url','Enter')
+    assert section.locator('a').inner_text()=='Paper'
+    assert section.locator('a').get_attribute('href')=='https://example.net/test'
+    page.click('#link')
+    page.click('#removeLink')
+    section.locator('.ub-body').last.click()
+    page.click('[data-cmd=insertOrderedList]')
+    page.click('#mode')
+    assert page.input_value('#raw')=='Paper\nNotes'
     assert not errors,errors
     profile.close()
 

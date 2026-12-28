@@ -97,3 +97,9 @@ input[type=checkbox]{accent-color:var(--acc)}
 #rich.ub-empty .ub-grip { visibility:hidden; }
 #tools button[aria-pressed=true] { background:var(--tint);color:var(--acc); }
 #tools [data-cmd=bold] { font-weight:750; }
+#tools button { min-height:34px; min-width:32px; }
+#tools button[aria-pressed=true] { box-shadow:inset 0 -2px currentColor; }
+#tools button:focus-visible,#urlForm button:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+#tools :is(#undo,#redo) { font-size:18px; }
+#urlForm { flex-wrap:wrap; }
+#urlForm input { min-width:100px;flex:1 1 100%; }

@@ -980,6 +980,72 @@ def check_writing(page):
     assert '/api/attachments/' in page.input_value('#contentBox')
     page.click('.ub-toggle')
     assert page.is_visible('#contentBox')
+    first=['## Setup','**Read** this','### Details','- [x] Done','#### Notes','Keep me']
+    second=['## Results','Summary']
+    third=['# References','[link](https://example.org)']
+    text='\n'.join(first+second+third)
+    reordered='\n'.join(second+first+third)
+    page.fill('#contentBox',text)
+    page.click('.ub-toggle')
+    editor=page.locator('#contentBoxVisual')
+    grips=editor.get_by_role('button',name='Move section')
+    assert grips.count()==5
+    assert page.is_disabled('[data-ub-action=undo]')
+    assert page.is_hidden('label[for=noteInlineImageFile]')
+    grips.first.drag_to(editor.locator('h2').nth(1))
+    assert page.input_value('#contentBox')==reordered,page.input_value('#contentBox')
+    page.click('[data-ub-action=undo]')
+    assert page.input_value('#contentBox')==text
+    page.click('[data-ub-action=redo]')
+    assert page.input_value('#contentBox')==reordered
+    editor.locator('h2').nth(1).click()
+    page.keyboard.press('Alt+ArrowUp')
+    assert page.input_value('#contentBox')==text
+    grips.first.drag_to(editor.locator('h3'))
+    assert page.input_value('#contentBox')==text
+    editor.locator('h2').first.click()
+    page.keyboard.press('Alt+ArrowDown')
+    assert page.input_value('#contentBox')==reordered
+    assert page.get_attribute('[data-ub-action=heading]','aria-pressed')=='true'
+    editor.locator('a').click()
+    page.click('[data-ub-action=link]')
+    assert page.input_value('.ub-link input').startswith('https://example.org')
+    page.fill('.ub-link input','https://example.net/new')
+    page.press('.ub-link input','Enter')
+    assert '[link](https://example.net/new)' in page.input_value('#contentBox')
+    page.click('[data-ub-action=link]')
+    page.click('.ub-link button:text("Remove link")')
+    assert page.input_value('#contentBox').endswith('link')
+    page.keyboard.press('Control+f')
+    page.fill('[data-searchbox] input[type=search]','Read')
+    page.click('.writing-tools [data-next]')
+    page.fill('[data-searchbox] input[type=text]','Study')
+    page.click('[data-replace]')
+    assert editor.is_visible() and '**Study** this' in page.input_value('#contentBox')
+    page.click('[data-find]')
+    before=page.input_value('#contentBox')
+    for action in ('#back','#duplicate'):
+        page.click(action)
+        page.wait_for_selector('.app-question')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('.app-question',state='detached')
+        assert page.input_value('#contentBox')==before
+    page.evaluate('''()=>{
+        (db.templates??=[]).push({id:'test-append',name:'Trial',content:'## Follow up'});
+        document.querySelector('#noteApplyTemplate').add(new Option('Trial','test-append'));
+    }''')
+    for key in ('Escape','Append'):
+        page.eval_on_selector('#noteApplyTemplate',"el=>{el.value='test-append';el.dispatchEvent(new Event('change'))}")
+        page.wait_for_selector('.app-question')
+        if key=='Escape':page.keyboard.press(key)
+        else:page.click('#modalOk')
+        page.wait_for_selector('.app-question',state='detached')
+        if key=='Append':
+            assert page.input_value('#contentBox')==before+'\n\n## Follow up'
+            page.click('[data-ub-action=undo]')
+        assert page.input_value('#contentBox')==before
+    page.evaluate("db.templates=db.templates.filter(t=>t.id!=='test-append')")
+    page.click('.ub-toggle')
     page.fill('#contentBox',original)
 
 

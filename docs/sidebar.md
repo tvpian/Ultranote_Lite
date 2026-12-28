@@ -8,7 +8,7 @@ Press **Alt+Shift+U** and start writing or open a recent note. **Selection** ins
 
 For new content, choose Note, Study note, Idea, Paper summary, Task, Project, Person or Notebook page in the editor. **Save page** files the active URL in Today, Reading, Research or a source-linked study note without replacing your draft.
 
-[See the sidebar with example notes](../chrome-extension-agent-capture/README.md#chrome-side-panel--111)
+[See the sidebar with example notes](../chrome-extension-agent-capture/README.md#chrome-side-panel--112)
 
 ## Private HTTP API
 

@@ -212,6 +212,7 @@ function mode(useRaw,value){
   release();
   $('urlForm').hidden=true;
   sourceMode=useRaw;
+  $('undo').hidden=$('redo').hidden=useRaw;
   $('mode').textContent=useRaw?'Rich':'MD';
   $('mode').title=useRaw?'Return to rich editor':'Edit Markdown';
   rich.hidden=useRaw;raw.hidden=!useRaw;
@@ -286,9 +287,8 @@ function changed(){
 }
 function freeze(on){
   saving=on;
-  blocks.freeze(on);
   for(const el of document.querySelectorAll('#edit input,#edit button,#edit select,#edit textarea,header button,#shortcuts button,#capture button,#capture textarea,#capture input')) el.disabled=on;
-
+  blocks.freeze(on);
 }
 async function save(asCopy=false){
   if(!current||saving||loading||importing) return;
@@ -529,9 +529,15 @@ function wire(){
   blocks=UltraBlocks.create(rich,{
     figure,change:()=>{if(current&&!sourceMode)changed();},
     files:files=>files.length===1?run(imageFile)(files[0]):say('Insert one image at a time.',true),
+    history:(undo,redo)=>{
+      $('undo').disabled=saving||!undo;
+      $('redo').disabled=saving||!redo;
+    },
     pressed:(name,on)=>{
       const key=Object.keys(commands).find(k=>commands[k]===name);
-      document.querySelector('[data-cmd="'+key+'"]')?.setAttribute('aria-pressed',String(on));
+      const button=name==='link'?$('link'):document.querySelector('[data-cmd="'+key+'"]');
+      if(sourceMode)button?.removeAttribute('aria-pressed');
+      else button?.setAttribute('aria-pressed',String(on));
     }
   });
   $('save').onmousedown=e=>e.preventDefault();
@@ -599,12 +605,24 @@ function wire(){
       blocks.command(commands[button.dataset.cmd]);
     };
   }
-  $('link').onclick=()=>{if(sourceMode)return formatSource(11);$('urlForm').hidden=false;$('url').focus();};
-  $('cancelLink').onclick=()=>$('urlForm').hidden=true;
+  for(const action of ['undo','redo'])$(action).onclick=()=>blocks.command(action);
+  function closeLink(){
+    $('urlForm').hidden=true;$('url').value='';blocks.focus();
+  }
+  $('link').onclick=()=>{
+    if(sourceMode)return formatSource(11);
+    if(!$('urlForm').hidden)return closeLink();
+    $('url').value=blocks.linkHref;
+    $('removeLink').hidden=$('link').getAttribute('aria-pressed')!=='true';
+    $('urlForm').hidden=false;$('url').focus();$('url').select();
+  };
+  $('cancelLink').onclick=closeLink;
+  $('urlForm').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeLink();}};
+  $('removeLink').onclick=()=>{if(blocks.link(''))closeLink();};
   $('urlForm').onsubmit=e=>{
     e.preventDefault();
     if(!blocks.link($('url').value))return say('Use an HTTP or HTTPS link without credentials.',true);
-    $('urlForm').hidden=true;$('url').value='';changed();
+    closeLink();
   };
   rich.onclick=e=>{if(e.target.closest('a')) e.preventDefault();};
   raw.onpaste=paste;
