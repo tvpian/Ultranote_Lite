@@ -36,6 +36,70 @@ def exercise(browser, origin):
     page.wait_for_selector('#edit')
     assert not page.locator('iframe,nav').count()
     assert not page.is_visible('#tools')
+    lecture=r"""# Lecture 4: Transfer Learning & Fine-Tuning
+
+
+
+**Course:** Self-Supervised Learning A-Z: Theory & Hands-On Python
+
+**GitHub Repo:** [https://example.org/course_self_supervised_learning](https://example.org/course_self_supervised_learning)
+
+\---
+
+## Comparison
+
+\| Aspect | Transfer Learning | Fine-Tuning |
+
+\| --- | --- | --- |
+
+\| **Base Model Weights** | Frozen (not updated) | Unfrozen (updated slowly) |
+
+\| **When to Use** | Very small dataset | Enough labeled data |
+
+\| **Pros** | Fast | Often boosts accuracy |
+
+\| **Cons** | Lower accuracy ceiling | Higher risk of overfitting |
+
+\---
+
+## Why Fine-Tuning Overfits More Easily (Degrees of Freedom)
+
+**Transfer Learning:** Locks millions of parameters in place."""
+    page.click('#rich')
+    page.evaluate("action('notebooks_create',{title:'Lecture notebook'})")
+    page.select_option('#kind','page')
+    page.select_option('#book',label='Lecture notebook')
+    page.fill('#title','Lecture four')
+    page.focus('#rich')
+    profile.grant_permissions(['clipboard-write','clipboard-read'])
+    page.evaluate('text=>navigator.clipboard.writeText(text)',lecture)
+    page.keyboard.press('Control+v')
+    page.wait_for_selector('#rich h1')
+    page.click('#save')
+    page.wait_for_function("document.getElementById('state').textContent==='Saved'")
+    record=next(n for n in profile.request.get(origin+'/api/db').json()['notes'] if n['title']=='Lecture four')
+    page.click('#back')
+    page.get_by_text('Lecture four',exact=True).click()
+    page.wait_for_selector('#rich h1')
+    assert page.locator('#rich tbody tr').count()==4
+    assert page.locator('#rich tbody strong').count()==4
+    assert page.locator('#rich hr').count()==2
+    assert page.locator('#rich h2').count()==2 and page.locator('#rich a').count()==1
+    assert '\\|' not in record['content'] and '\\---' not in record['content']
+    assert '| Aspect | Transfer Learning | Fine-Tuning |\n| --- | --- | --- |\n| **Base Model Weights**' in record['content']
+    assert page.eval_on_selector('#rich tbody tr','el=>getComputedStyle(el).display')=='block'
+    page.set_viewport_size({'width':800,'height':740})
+    assert page.eval_on_selector('#rich tbody tr','el=>getComputedStyle(el).display')=='table-row'
+    page.set_viewport_size({'width':360,'height':740})
+    assert page.evaluate(r'''()=>{
+      const html='<p>| A | B |</p><p>| --- | --- |</p><p>| <strong>Cell</strong> | B |</p>';
+      const body=StudyClipboard.rich(html,'');
+      const code='```text\n\\| A | B |\n\n\\| --- | --- |\n\\---\n```';
+      return body==='| A | B |\n| --- | --- |\n| **Cell** | B |' &&
+        StudyClipboard.normalize(code)===code &&
+        StudyClipboard.normalize('\\| Ordinary prose |')==='\\| Ordinary prose |';
+    }''')
+    page.click('#back')
     page.click('#rich')
     page.fill('#title','Panel exercise')
     page.fill('#rich','Experiment')

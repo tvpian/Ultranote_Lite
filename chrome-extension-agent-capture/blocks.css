@@ -53,3 +53,18 @@
 .ub-doc .ub-render-equation .ub-boxed { min-width:max-content; }
 .ub-doc .ub-render-equation .ub-boxed math { margin:0; }
 .ub-doc .ub-block:has(> .ub-body > br:only-child):not(:focus-within) { line-height:.75; padding-block:1px; }
+
+/* Wide comparison tables keep their real table structure and source.
+   Stack verbose rows when the editor is narrower than a typical phone. */
+.ub-doc .ub-render-table { container-type:inline-size; }
+.ub-doc .ub-render table { overflow-wrap:normal; }
+@container (max-width:440px) {
+  .ub-doc .ub-comparison, .ub-doc .ub-comparison :is(tbody,tr,td) { display:block; }
+  .ub-doc .ub-comparison thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .ub-doc .ub-comparison tr { border:1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius:9px; overflow:hidden; }
+  .ub-doc .ub-comparison tr+tr { margin-top:10px; }
+  .ub-doc .ub-comparison td { border:0; padding:9px 12px; line-height:1.5; text-align:start!important; overflow-wrap:anywhere; }
+  .ub-doc .ub-comparison td:first-child { font-weight:700; background:color-mix(in srgb,var(--acc) 11%,transparent); }
+  .ub-doc .ub-comparison td+td::before { content:attr(data-column); display:block; color:var(--acc); font-weight:650; font-size:.92em; margin-bottom:2px; }
+  .ub-doc .ub-comparison td+td+td { border-top:1px solid color-mix(in srgb,currentColor 12%,transparent); }
+}

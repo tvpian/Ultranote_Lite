@@ -68,11 +68,58 @@ function studyClipboard(inPage=false){
     }
     return result;
   }
+  // Chat exports can escape the first pipe and wrap each row in its own
+  // paragraph. Only join rows after confirming a matching delimiter row.
+  function chatBlocks(lines){
+    const blocks=new Map();
+    const next=i=>{do{i++;}while(i<lines.length&&!lines[i].trim());return i;};
+    function row(i){
+      const value=lines[i];
+      if(!value||!/^ {0,3}\\?\|.*\|\s*$/.test(value))return;
+      const source=value.trim().replace(/^\\\|/,'|');
+      const cells=source.slice(1,-1).split(/(?<!\\)\|/);
+      return {source,cells};
+    }
+    let fence='';
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i].trim(),marker=line.match(/^(`{3,}|~{3,})/)?.[1];
+      if(fence){
+        if(marker?.startsWith(fence)&&line===marker)fence='';
+        continue;
+      }
+      if(marker){fence=marker;continue;}
+      if(/^ {0,3}\\-{3,}\s*$/.test(lines[i])){
+        blocks.set(i,{kind:'divider',source:line.slice(1),end:i});
+        continue;
+      }
+      const head=row(i);
+      if(!head)continue;
+      const sep=next(i),rule=row(sep);
+      if(!rule||rule.cells.length!==head.cells.length||
+          !rule.cells.every(c=>/^\s*:?-+:?\s*$/.test(c)))continue;
+      const parts=[head.source,rule.source];
+      let end=sep;
+      while(end<lines.length){
+        const j=next(end),body=row(j);
+        if(!body||body.cells.length!==head.cells.length)break;
+        if(j>end+1&&row(next(j))?.cells.every(c=>/^\s*:?-+:?\s*$/.test(c)))break;
+        parts.push(body.source);
+        end=j;
+      }
+      const source=parts.join('\n');
+      if(parts.length!==end-i+1||lines.slice(i,end+1).some(l=>/^ *\\\|/.test(l)))
+        blocks.set(i,{kind:'table',source,end});
+      i=end;
+    }
+    return blocks;
+  }
   function normalize(value){
     const lines=value.replace(/\r\n?/g,'\n').split('\n');
-    const displays=displayLines(lines);
+    const displays=displayLines(lines),blocks=chatBlocks(lines);
     const normalized=[];
     for(let i=0;i<lines.length;i++){
+      const block=blocks.get(i);
+      if(block){normalized.push(block.source);i=block.end;continue;}
       const group=displays.get(i);
       if(!group){normalized.push(lines[i]);continue;}
       while(normalized.length&&!normalized.at(-1).trim())normalized.pop();
@@ -82,7 +129,8 @@ function studyClipboard(inPage=false){
       while(i+2<lines.length&&!lines[i+1].trim()&&!lines[i+2].trim())i++;
     }
     let fence='';
-    return normalized.map(line=>{
+    return normalized.map((line,i)=>{
+      if(!fence&&blocks.size&&!line.trim()&&i>0&&!normalized[i-1].trim())return null;
       const marker=line.match(/^\s*(`{3,}|~{3,})/)?.[1];
       if(fence){
         if(marker?.startsWith(fence)&&line.trim()===marker)fence='';
@@ -92,7 +140,7 @@ function studyClipboard(inPage=false){
       const display=line.match(/^\s*(?:\\\[(.+?)\\\]|\$\$(.+?)\$\$)\s*$/);
       if(display)return '$$\n'+(display[1]||display[2]).trim()+'\n$$';
       return line.replace(/(`+)(.*?)\1|\\\((.+?)\\\)/g,(all,_,code,expr)=>expr?'$'+expr.trim()+'$':all);
-    }).join('\n');
+    }).filter(line=>line!==null).join('\n');
   }
   function plain(value){
     const text=value.trim();
@@ -192,7 +240,7 @@ function studyClipboard(inPage=false){
       if(f)marker=f;
       return line.trim()||!i||lines[i-1].trim();
     }).join('\n');
-    return result||plain(fallback);
+    return result?normalize(result):plain(fallback);
   }
 
   async function convert(raw,html,file){
@@ -261,6 +309,6 @@ function studyClipboard(inPage=false){
       return normalize(raw);
     }catch{return raw;}
   }
-  return {read,fromPaste,rich,plain,result,editor,normalize,displayLines};
+  return {read,fromPaste,rich,plain,result,editor,normalize,displayLines,chatBlocks};
 }
 const StudyClipboard=studyClipboard();

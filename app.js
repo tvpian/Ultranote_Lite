@@ -3219,7 +3219,7 @@ function _renderBlockMath(html, blocks){
 function markdownToHtml(md){
   if(!md) return '';
   // Normalize pasted chat delimiters for display only, including older notes.
-  if(typeof StudyClipboard!=='undefined'&&typeof md==='string'&&/[\\$\[]/.test(md))md=StudyClipboard.normalize(md);
+  if(typeof StudyClipboard!=='undefined'&&typeof md==='string'&&/[\\$\[|]/.test(md))md=StudyClipboard.normalize(md);
   const { out: mathStripped, blocks: mathBlocks } = _extractBlockMath(md);
   const { out: wikiStripped, tokens } = _extractWikiLinks(mathStripped);
   const { out: stripped, tokens: hlTokens } = _extractHighlights(wikiStripped);

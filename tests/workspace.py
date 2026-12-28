@@ -1067,6 +1067,17 @@ def check_writing(page):
     assert page.locator('#markdownPreview .katex-display').count()==9
     page.click('#toggleModeBtn [data-view=edit]')
     page.click('.ub-toggle')
+    legacy='\\---\n\n\\| A | B |\n\n\\| --- | --- |\n\n\\| a \\| b | **value** |'
+    page.fill('#contentBox',legacy)
+    page.click('.ub-toggle')
+    assert editor.locator('td strong').inner_text()=='value'
+    assert editor.locator('td').first.inner_text()=='a | b'
+    assert editor.locator('hr').count()==1
+    page.click('#toggleModeBtn [data-view=preview]')
+    assert page.locator('#markdownPreview td strong').inner_text()=='value'
+    page.click('#toggleModeBtn [data-view=edit]')
+    page.click('.ub-toggle')
+    assert page.input_value('#contentBox')==legacy
     page.fill('#contentBox',original)
 
 

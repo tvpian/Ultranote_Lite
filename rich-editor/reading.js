@@ -34,12 +34,20 @@ function table(source){
     if(parts.length>1)text.replaceWith(...parts.map((part,i)=>i%2===0?part:
       part.startsWith('<')?document.createElement('br'):math(part.slice(1,-1),false)||part));
   }
+  const labels=Array.from(node.querySelectorAll('thead th'),cell=>cell.textContent.trim());
+  const cells=Array.from(node.querySelectorAll('tbody td'));
+  if(labels.length>=3&&labels.every(Boolean)&&cells.some(cell=>cell.textContent.length>24)){
+    node.classList.add('ub-comparison');
+    for(const cell of cells)cell.dataset.column=labels[cell.cellIndex];
+  }
   return node;
 }
 function scan(doc,sourceOf){
   const rows=[],groups=[];
   doc.forEach((node,pos)=>rows.push({node,pos,text:sourceOf(node)}));
-  const displays=typeof StudyClipboard==='undefined'?new Map():StudyClipboard.displayLines(rows.map(row=>row.text));
+  const lines=rows.map(row=>row.text);
+  const displays=typeof StudyClipboard==='undefined'?new Map():StudyClipboard.displayLines(lines);
+  const repaired=typeof StudyClipboard==='undefined'?new Map():StudyClipboard.chatBlocks(lines);
   const divider=/^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
   for(let i=0;i<rows.length;i++){
     const {node,text,pos}=rows[i],line=text.trim();
@@ -55,6 +63,10 @@ function scan(doc,sourceOf){
         pre.textContent=source;
         return pre;
       };
+    }else if(repaired.has(i)){
+      const block=repaired.get(i);
+      end=block.end;kind=block.kind;
+      render=()=>kind==='table'?table(block.source):document.createElement('hr');
     }else if(displays.has(i)){
       const group=displays.get(i);
       end=group.end;kind='equation';render=()=>math(group.tex,true);
