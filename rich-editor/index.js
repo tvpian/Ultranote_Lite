@@ -1,3 +1,4 @@
+export {prepareTable,previewMarkdown} from './reading.js';
 import {reading,groupAt} from './reading.js';
 import {Schema, Slice} from 'prosemirror-model';
 import {EditorState,TextSelection} from 'prosemirror-state';

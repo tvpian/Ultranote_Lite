@@ -7934,3 +7934,7 @@ body.focus-mode .writing-tools [data-focus] { display:none!important; }
   #content .writing-actions .btn:not([data-commit]) { padding-inline:3px; }
   #content .writing-actions .btn[data-commit] { padding-inline:7px; }
 }
+
+/* Long repository URLs must not widen a notebook or split preview. */
+.markdown-preview :is(a,p,li,h1,h2,h3,h4,h5,h6,td,th) { overflow-wrap:anywhere; }
+.markdown-preview table :is(td,th) { vertical-align:top; }

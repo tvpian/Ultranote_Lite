@@ -3219,7 +3219,7 @@ function _renderBlockMath(html, blocks){
 function markdownToHtml(md){
   if(!md) return '';
   // Normalize pasted chat delimiters for display only, including older notes.
-  if(typeof StudyClipboard!=='undefined'&&typeof md==='string'&&/[\\$\[|]/.test(md))md=StudyClipboard.normalize(md);
+  if(typeof StudyClipboard!=='undefined'&&typeof md==='string'&&/[\\$\[|\t]/.test(md))md=StudyClipboard.normalize(md);
   const { out: mathStripped, blocks: mathBlocks } = _extractBlockMath(md);
   const { out: wikiStripped, tokens } = _extractWikiLinks(mathStripped);
   const { out: stripped, tokens: hlTokens } = _extractHighlights(wikiStripped);
@@ -3299,6 +3299,10 @@ function markdownToHtml(md){
     } catch(error) {
       console.warn('marked.js failed, falling back to basic renderer:', error);
     }
+  }
+  if(typeof UltraBlocks!=='undefined'&&UltraBlocks.previewMarkdown&&stripped.includes('|')){
+    const html=UltraBlocks.previewMarkdown(stripped);
+    return _renderBlockMath(_injectWikiLinks(_injectHighlights(html,hlTokens),tokens),mathBlocks);
   }
   // Fallback path uses the stripped source too so wiki tokens survive escaping
   md = stripped;
@@ -7959,6 +7963,7 @@ function openPageInNotebook(pageId, nbId){
     const sH = pgPreviewEl.scrollHeight || 1;
     const ratio = pgPreviewEl.scrollTop / sH;
     pgPreviewEl.innerHTML = markdownToHtml(contentEl.value);
+    if(window.UltraBlocks?.prepareTable)pgPreviewEl.querySelectorAll('table').forEach(UltraBlocks.prepareTable);
     if (typeof _processMermaid === 'function') _processMermaid(pgPreviewEl);
     const newH = pgPreviewEl.scrollHeight || 1;
     pgPreviewEl.scrollTop = ratio * newH;
@@ -8978,6 +8983,7 @@ function openNote(id){
     const sH = previewEl.scrollHeight || 1;
     const ratio = previewEl.scrollTop / sH;
     previewEl.innerHTML = markdownToHtml(contentBoxEl.value);
+    if(window.UltraBlocks?.prepareTable)previewEl.querySelectorAll('table').forEach(UltraBlocks.prepareTable);
     // Render any ```mermaid blocks (lazy-loads mermaid.js on first sight).
     if (typeof _processMermaid === 'function') _processMermaid(previewEl);
     const newH = previewEl.scrollHeight || 1;

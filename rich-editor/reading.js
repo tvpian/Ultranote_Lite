@@ -6,6 +6,13 @@ import MarkdownIt from 'markdown-it';
 import katex from 'katex';
 
 const tables=new MarkdownIt('zero',{html:false}).enable(['table','emphasis','strikethrough','backticks','link','balance_pairs','escape']);
+// If the app's primary preview libraries aren't available, use the bundled
+// parser with HTML and remote images disabled instead of losing table structure.
+const backup=new MarkdownIt('zero',{html:false,breaks:true}).enable([
+  'table','emphasis','strikethrough','backticks','link','balance_pairs','escape',
+  'fence','heading','blockquote','list','newline','hr'
+]);
+export function previewMarkdown(source){return backup.render(source);}
 const formulas=/(?<![\\$])\$(?![\s$])([^$\n]+?)(?<![\\\s])\$(?![\d$])|\\\((.+?)\\\)/g;
 function math(tex,displayMode){
   const span=document.createElement('span');
@@ -34,13 +41,18 @@ function table(source){
     if(parts.length>1)text.replaceWith(...parts.map((part,i)=>i%2===0?part:
       part.startsWith('<')?document.createElement('br'):math(part.slice(1,-1),false)||part));
   }
-  const labels=Array.from(node.querySelectorAll('thead th'),cell=>cell.textContent.trim());
-  const cells=Array.from(node.querySelectorAll('tbody td'));
-  if(labels.length>=3&&labels.every(Boolean)&&cells.some(cell=>cell.textContent.length>24)){
+  prepareTable(node);
+  return node;
+}
+// Share column labels and narrow layouts with both main app previews.
+export function prepareTable(node){
+  const labels=Array.from(node.querySelectorAll(':scope > thead > tr > th'),cell=>cell.textContent.trim());
+  const cells=Array.from(node.querySelectorAll(':scope > tbody > tr > td'));
+  if(labels.length>=3&&labels.every(Boolean)&&cells.every(c=>c.cellIndex<labels.length)&&
+    (labels.join(' ').length>30||cells.some(cell=>cell.textContent.length>24))){
     node.classList.add('ub-comparison');
     for(const cell of cells)cell.dataset.column=labels[cell.cellIndex];
   }
-  return node;
 }
 function scan(doc,sourceOf){
   const rows=[],groups=[];

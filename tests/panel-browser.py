@@ -87,6 +87,52 @@ def exercise(browser, origin):
     assert page.locator('#rich h2').count()==2 and page.locator('#rich a').count()==1
     assert '\\|' not in record['content'] and '\\---' not in record['content']
     assert '| Aspect | Transfer Learning | Fine-Tuning |\n| --- | --- | --- |\n| **Base Model Weights**' in record['content']
+    # Open the same server record through the app's actual notebook preview.
+    app=profile.new_page()
+    app.set_viewport_size({'width':1380,'height':910})
+    app.goto(origin+'/')
+    app.wait_for_selector('#workspaceTools summary',state='attached',timeout=10000)
+    app.evaluate("r=>{route='notebooks';currentNotebookId=r.notebookId;currentPageId=r.id;render()}",record)
+    app.click('#pgToggleModeBtn [data-view=preview]')
+    preview=app.locator('#pgPreview')
+    assert app.input_value('#pgContent')==record['content']
+    assert preview.locator('tbody tr').count()==4
+    assert preview.locator('td strong').count()==4
+    assert preview.locator('h1').count()==1 and preview.locator('h2').count()==2
+    assert preview.locator('a').count()==1 and preview.locator('hr').count()==2
+    assert preview.locator('tbody tr').first.evaluate("el=>getComputedStyle(el).display")=='table-row'
+    app.set_viewport_size({'width':375,'height':812})
+    assert preview.locator('tbody tr').first.evaluate("el=>getComputedStyle(el).display")=='block'
+    assert preview.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    assert preview.locator('tbody td').nth(2).get_attribute('data-column')=='Fine-Tuning'
+    # Plain-text chat copies may have no blank lines on either side of a table.
+    compact='\n'.join(line.replace('**','').lstrip('# ') for line in record['content'].splitlines()
+                      if line.strip() and line!='---')
+    app.click('#pgToggleModeBtn [data-view=edit]')
+    app.eval_on_selector('#pgContent','(el,v)=>el.value=v',compact)
+    app.click('#pgToggleModeBtn [data-view=preview]')
+    assert preview.locator('tbody tr').count()==4
+    assert 'Why Fine-Tuning' not in preview.locator('table').inner_text()
+    assert 'Why Fine-Tuning' in preview.inner_text()
+    assert app.input_value('#pgContent')==compact
+    assert app.evaluate(r"""text=>{
+      const parsed=source=>{
+        const t=document.createElement('template');
+        t.innerHTML=markdownToHtml(source);
+        return t.content;
+      };
+      const tsv='Comparison\nA\tB\tC\n1\t2\t3\nNext section';
+      if(parsed(tsv).querySelectorAll('tbody tr').length!==1)return false;
+      const html='<div role="heading" aria-level="2">Topic</div><p><strong>Details</strong></p>';
+      if(!StudyClipboard.rich(html,'Topic Details').startsWith('## Topic'))return false;
+      const previous=window.marked;
+      try{
+        window.marked=undefined;
+        const result=parsed(text+'\n<script>alert(1)</script>');
+        return result.querySelectorAll('tbody tr').length===4&&!result.querySelector('script');
+      }finally{window.marked=previous;}
+    }""",compact)
+    app.close()
     assert page.eval_on_selector('#rich tbody tr','el=>getComputedStyle(el).display')=='block'
     page.set_viewport_size({'width':800,'height':740})
     assert page.eval_on_selector('#rich tbody tr','el=>getComputedStyle(el).display')=='table-row'

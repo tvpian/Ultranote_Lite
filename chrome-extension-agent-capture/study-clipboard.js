@@ -75,8 +75,8 @@ function studyClipboard(inPage=false){
     const next=i=>{do{i++;}while(i<lines.length&&!lines[i].trim());return i;};
     function row(i){
       const value=lines[i];
-      if(!value||!/^ {0,3}\\?\|.*\|\s*$/.test(value))return;
-      const source=value.trim().replace(/^\\\|/,'|');
+      if(!value||!/^ {0,3}\\?\|.*\|\s*\\?\s*$/.test(value))return;
+      const source=value.trim().replace(/^\\\|/,'|').replace(/\|\s*\\$/,'|');
       const cells=source.slice(1,-1).split(/(?<!\\)\|/);
       return {source,cells};
     }
@@ -91,6 +91,21 @@ function studyClipboard(inPage=false){
       if(/^ {0,3}\\-{3,}\s*$/.test(lines[i])){
         blocks.set(i,{kind:'divider',source:line.slice(1),end:i});
         continue;
+      }
+      // Browser text-only copies of rendered tables use tabs. A table
+      // can be just one part of a longer answer. Avoid tab-indented code.
+      if(/^[^\s].*\t/.test(lines[i])){
+        const data=[lines[i].split('\t')];
+        let end=i;
+        while(end+1<lines.length&&/^[^\s].*\t/.test(lines[end+1])){
+          const cells=lines[end+1].split('\t');
+          if(cells.length!==data[0].length)break;
+          data.push(cells);end++;
+        }
+        if(data.length>=2&&data[0].every(c=>c.trim())&&data.length*data[0].length<=10000){
+          blocks.set(i,{kind:'table',source:table(data),end});
+          i=end;continue;
+        }
       }
       const head=row(i);
       if(!head)continue;
@@ -107,7 +122,9 @@ function studyClipboard(inPage=false){
         end=j;
       }
       const source=parts.join('\n');
-      if(parts.length!==end-i+1||lines.slice(i,end+1).some(l=>/^ *\\\|/.test(l)))
+      // Isolate the table from adjacent prose. GFM can otherwise consume
+      // every following sentence as a one-cell row until the next blank line.
+      if(lines[i-1]?.trim()||lines[end+1]?.trim()||source!==lines.slice(i,end+1).join('\n'))
         blocks.set(i,{kind:'table',source,end});
       i=end;
     }
@@ -119,7 +136,13 @@ function studyClipboard(inPage=false){
     const normalized=[];
     for(let i=0;i<lines.length;i++){
       const block=blocks.get(i);
-      if(block){normalized.push(block.source);i=block.end;continue;}
+      if(block){
+        if(normalized.at(-1)?.trim())normalized.push('');
+        normalized.push(block.source);
+        i=block.end;
+        if(lines[i+1]?.trim())normalized.push('');
+        continue;
+      }
       const group=displays.get(i);
       if(!group){normalized.push(lines[i]);continue;}
       while(normalized.length&&!normalized.at(-1).trim())normalized.pop();
@@ -166,7 +189,7 @@ function studyClipboard(inPage=false){
     template.innerHTML=html;
     const root=template.content;
     root.querySelectorAll('script,style,button,[role="button"],[hidden],.katex-html,.copy-button,textarea,iframe,object,embed,noscript').forEach(n=>n.remove());
-    const selector='hr,h1,h2,h3,h4,h5,h6,strong,b,em,i,del,s,a[href],ul,ol,li,table,pre,code,blockquote,math,[data-latex],.katex,[style*="font-weight"],[style*="font-style"]';
+    const selector='[role="heading"],hr,h1,h2,h3,h4,h5,h6,strong,b,em,i,del,s,a[href],ul,ol,li,table,pre,code,blockquote,math,[data-latex],.katex,[style*="font-weight"],[style*="font-style"]';
     if(!root.querySelector(selector)&&fallback.trim()) return plain(fallback);
     // Some code editors export only styled spans. Preserve indentation from
     // their plain-text representation when no semantic block is available.
@@ -215,6 +238,10 @@ function studyClipboard(inPage=false){
       let body=children(el);
       const value=body.trim();
       if(!value) return body;
+      if(el.getAttribute('role')==='heading'){
+        const level=el.getAttribute('aria-level');
+        return block('#'.repeat(/^[1-6]$/.test(level)?Number(level):2)+' '+value);
+      }
       if(/^h[1-6]$/.test(tag)) return block('#'.repeat(+tag[1])+' '+value);
       if(tag==='blockquote') return block(value.replace(/^/gm,'> '));
       if(tag==='a'){
@@ -240,6 +267,13 @@ function studyClipboard(inPage=false){
       if(f)marker=f;
       return line.trim()||!i||lines[i-1].trim();
     }).join('\n');
+    // A browser may offer a flattened HTML wrapper alongside structured
+    // plain text. Keep the table when the HTML lost the row boundaries.
+    if(!root.querySelector('table,pre')&&/[|\t]/.test(fallback)){
+      const hasTable=text=>[...chatBlocks(text.split(/\r?\n/)).values()].some(b=>b.kind==='table')||
+        /^ *\|.*\|\s*\n *\|\s*:?-+:?\s*\|/m.test(text);
+      if(hasTable(fallback)&&!hasTable(result))return normalize(fallback);
+    }
     return result?normalize(result):plain(fallback);
   }
 
