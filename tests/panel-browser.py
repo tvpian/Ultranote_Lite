@@ -132,7 +132,6 @@ def exercise(browser, origin):
         return result.querySelectorAll('tbody tr').length===4&&!result.querySelector('script');
       }finally{window.marked=previous;}
     }""",compact)
-    app.close()
     assert page.eval_on_selector('#rich tbody tr','el=>getComputedStyle(el).display')=='block'
     page.set_viewport_size({'width':800,'height':740})
     assert page.eval_on_selector('#rich tbody tr','el=>getComputedStyle(el).display')=='table-row'
@@ -145,6 +144,65 @@ def exercise(browser, origin):
         StudyClipboard.normalize(code)===code &&
         StudyClipboard.normalize('\\| Ordinary prose |')==='\\| Ordinary prose |';
     }''')
+    # Clipboard exports can escape every Markdown token and line break.
+    technical=(root/'tests/fixtures/escaped-lecture.txt').read_text().strip()
+    page.click('#format')
+    page.click('#mode')
+    page.focus('#raw')
+    page.keyboard.press('Control+a')
+    page.evaluate('text=>navigator.clipboard.writeText(text)',technical)
+    page.keyboard.press('Control+v')
+    clean=page.input_value('#raw')
+    assert '**Course:**' in clean and '# Lecture 4' in clean,repr(clean[:180])
+    page.click('#save')
+    page.wait_for_function("document.getElementById('state').textContent==='Saved'")
+    page.click('#back')
+    page.get_by_text('Lecture four',exact=True).click()
+    page.wait_for_selector('#rich h1')
+    assert page.locator('#rich strong code').count()==2
+    assert page.locator('#rich tbody tr').count()==5
+    assert 'verbose=1' in page.locator('#rich pre').inner_text()
+    app.reload()
+    app.wait_for_selector('#workspaceTools summary',state='attached')
+    app.evaluate("r=>{route='notebooks';currentNotebookId=r.notebookId;currentPageId=r.id;render()}",record)
+    app.click('#pgToggleModeBtn [data-view=preview]')
+    def check_technical():
+        assert preview.locator('h1').count()==1 and preview.locator('h2').count()==3
+        assert preview.locator('strong').first.inner_text()=='Course:'
+        assert preview.locator('strong code').count()==2
+        assert preview.locator('a').get_attribute('href')=='https://example.org/course_self_supervised_learning'
+        assert preview.locator('th strong').count()==3 and preview.locator('tbody tr').count()==5
+        assert preview.locator('li').count()==4
+        assert '                    verbose=1' in preview.locator('pre code.language-python').inner_text()
+        assert 'Fine-tuning' not in preview.locator('pre').inner_text()
+        assert 'Fine-tuning' in preview.locator('li').last.inner_text()
+    check_technical()
+    app.click('#pgToggleModeBtn [data-view=edit]')
+    app.eval_on_selector('#pgContent','(el,v)=>el.value=v',technical)
+    app.click('#pgToggleModeBtn [data-view=preview]')
+    check_technical()
+    assert app.input_value('#pgContent')==technical
+    app.click('#pgToggleModeBtn [data-view=edit]')
+    if not app.is_visible('#pgContent'):
+        app.click('#nbPageEditor .ub-toggle')
+    app.focus('#pgContent')
+    app.keyboard.press('Control+a')
+    app.evaluate("""text=>navigator.clipboard.write([new ClipboardItem({
+      'text/plain':new Blob([text],{type:'text/plain'}),
+      'text/html':new Blob(['<pre><code>'+text+'</code></pre>'],{type:'text/html'})
+    })])""",technical)
+    app.keyboard.press('Control+v')
+    assert app.input_value('#pgContent')==clean
+    app.click('#pgToggleModeBtn [data-view=preview]')
+    check_technical()
+    assert app.evaluate(r"""()=>{
+      const literal='\\*\\*literal\\*\\*';
+      const code='```python\nprint(r"\\*\\*example\\*\\*")\n```';
+      const text='\\# Heading\n\\*\\*Bold\\*\\*\n'+code+'\nC:\\Users\\notes\n$\\frac{a}{b}$';
+      return StudyClipboard.decodeExport(literal)===literal &&
+        StudyClipboard.decodeExport(text)==='# Heading\n**Bold**\n'+code+'\nC:\\Users\\notes\n$\\frac{a}{b}$';
+    }""")
+    app.close()
     page.click('#back')
     page.click('#rich')
     page.fill('#title','Panel exercise')

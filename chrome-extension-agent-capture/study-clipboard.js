@@ -130,8 +130,50 @@ function studyClipboard(inPage=false){
     }
     return blocks;
   }
+  // Recognize a double-escaped Markdown export by independent signals.
+  // Keep one output line per input line so older notes can be displayed
+  // without changing the source used for saving, sync and revision checks.
+  function decodeExport(value){
+    if(!value.includes('\\'))return value;
+    const lines=value.split('\n');
+    const strong=/\\\*\\\*.+?\\\*\\\*/;
+    const structural=/^(?:[ \t]|&#(?:x20|32);)*\\(?:#{1,6}\s|[-+]\s|\||\x60\\\x60\\\x60)/i;
+    let emphasis=0,blocks=0,breaks=0,fence='';
+    const protectedLines=new Set();
+    for(const [i,line] of lines.entries()){
+      const marker=line.trimStart().match(/^(\x60{3,}|~{3,})/)?.[1];
+      if(marker||fence){
+        protectedLines.add(i);
+        if(!fence)fence=marker;
+        else if(marker?.startsWith(fence)&&line.trim()===marker)fence='';
+        continue;
+      }
+      if(strong.test(line))emphasis++;
+      if(structural.test(line))blocks++;
+      if(/(?<!\\)\\$/.test(line))breaks++;
+    }
+    const wrapped=breaks>=2;
+    if(!(emphasis>=2||emphasis&&(blocks||wrapped)||blocks>=2&&wrapped))return value;
+    let escapedFence=false;
+    return lines.map((line,i)=>{
+      if(protectedLines.has(i))return line;
+      if(wrapped)line=line.replace(/(?<!\\)\\$/,'');
+      line=line.replace(/^(?:&#(?:x20|32);)+/i,spaces=>spaces.replace(/&#(?:x20|32);/gi,' '));
+      if(/^\s*(?:\\\x60){3,}[\w+.-]*\s*$/.test(line)){
+        escapedFence=!escapedFence;
+        return line.replace(/\\\x60/g,'\x60');
+      }
+      if(escapedFence)return line;
+      const text=line.replace(/^(\s*)\\(?=#{1,6}\s|[-+]\s)/,'$1')
+        .replace(/\[([^\]\n]+)\]\\\((https?\\?:\/\/[^\s()]+)\\\)/gi,(_,label,url)=>
+          '['+label.replace(/^https?\\:/i,s=>s.replace('\\',''))+']('+url.replace('\\:',':')+')');
+      // Protect literal inline code while repairing paired formatting.
+      return text.replace(/(\x60+).*?\1|\\\x60([^\x60]+?)\\\x60|\\\*\\\*/g,(token,code,body)=>
+        code?token:body?'\x60'+body+'\x60':'**');
+    }).join('\n');
+  }
   function normalize(value){
-    const lines=value.replace(/\r\n?/g,'\n').split('\n');
+    const lines=decodeExport(value.replace(/\r\n?/g,'\n')).split('\n');
     const displays=displayLines(lines),blocks=chatBlocks(lines);
     const normalized=[];
     for(let i=0;i<lines.length;i++){
@@ -184,6 +226,9 @@ function studyClipboard(inPage=false){
   }
 
   function rich(html,fallback,base){
+    const raw=fallback.replace(/\r\n?/g,'\n');
+    const decoded=decodeExport(raw);
+    if(decoded!==raw)return normalize(decoded);
     if(!html||html.length>1500000) return plain(fallback);
     const template=document.createElement('template');
     template.innerHTML=html;
@@ -343,6 +388,6 @@ function studyClipboard(inPage=false){
       return normalize(raw);
     }catch{return raw;}
   }
-  return {read,fromPaste,rich,plain,result,editor,normalize,displayLines,chatBlocks};
+  return {read,fromPaste,rich,plain,result,editor,normalize,displayLines,chatBlocks,decodeExport};
 }
 const StudyClipboard=studyClipboard();

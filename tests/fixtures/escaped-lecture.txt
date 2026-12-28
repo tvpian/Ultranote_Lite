@@ -1,0 +1,32 @@
+Technical lecture notes:\
+\
+\# Lecture 4: Transfer Learning & Fine-Tuning\
+\
+\*\*Course:\*\* Self-Supervised Learning\
+\
+\*\*GitHub Repo:\*\* [https\://example.org/course_self_supervised_learning]\(https\://example.org/course_self_supervised_learning\)\
+\
+\## Core Distinction\
+\
+\- \*\*Transfer Learning:\*\* The \*\*base model (\`model_base\`, e.g., \`DenseNet121\`)\*\* stays \*\*frozen\*\* (\`trainable = False\`).\
+\- \*\*Fine-Tuning:\*\* Set \`trainable = True\`.\
+\
+\## Comparison\
+\
+\| \*\*Aspect\*\* | \*\*Transfer Learning\*\* | \*\*Fine-Tuning\*\* |\
+\| --- | --- | --- |\
+\| \*\*Weights\*\* | Frozen | Unfrozen |\
+\| \*\*Parameters\*\* | Top layers | More layers |\
+\| \*\*Use Case\*\* | Small dataset | Larger dataset |\
+\| \*\*Pros\*\* | Fast | Flexible |\
+\| \*\*Cons\*\* | Lower ceiling | Higher risk of overfitting |\
+\
+\## Training Setup\
+\
+\- \*\*Transfer learning fit:\*\*\
+&#x20; Python\
+&#x20; \`\`\`python\
+&#x20; history = model.fit(x, y, epochs=3, batch_size=128,\
+&#x20;                     verbose=1, shuffle=True, validation_split=0.05)\
+&#x20; \`\`\`\
+\- Followed by the \*\*Fine-tuning\*\* phase.

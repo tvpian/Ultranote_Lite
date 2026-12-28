@@ -24,12 +24,12 @@ const schema=new Schema({
   },
   marks:{
     link:{attrs:{href:{}},inclusive:false,toDOM:m=>['a',{href:m.attrs.href,rel:'noopener noreferrer'},0]},
-    strong:mark('strong'),em:mark('em'),s:mark('s'),code:{...mark('code'),excludes:'_'}
+    strong:mark('strong'),em:mark('em'),s:mark('s'),code:mark('code')
   }
 });
 const {nodes,marks}=schema;
 const limits={strong:'**',em:'*',s:'~~',code:'`',link:'['};
-const original=new WeakMap();
+const original=new WeakMap(),displaySource=new WeakMap();
 function lineText(block){
   let out=block.attrs.prefix,open=[];
   function sync(next){
@@ -66,7 +66,7 @@ function parseLine(raw,literal){
     const kind=token.type.replace(/_(open|close)$/,'');
     const href=token.attrGet('href');
     if(token.type==='text')text(token.content);
-    else if(token.type==='code_inline')text(token.content,[marks.code.create()]);
+    else if(token.type==='code_inline')text(token.content,marks.code.create().addToSet(stack));
     else if(token.type==='image'&&local.test(token.attrGet('src'))){
       parts.push(nodes.image.create({src:token.attrGet('src'),alt:token.content}));
     }else if(token.nesting===1&&marks[kind]&&(kind!=='link'||safe(href))){
@@ -82,12 +82,19 @@ function parseLine(raw,literal){
 }
 function parse(value){
   let fence='';
-  return nodes.doc.create(null,value.split('\n').map(line=>{
+  const decoded=typeof StudyClipboard==='undefined'?value:StudyClipboard.decodeExport(value);
+  const source=decoded===value?null:value.split('\n');
+  return nodes.doc.create(null,decoded.split('\n').map((line,i)=>{
     const start=line.trimStart().match(/^(`{3,}|~{3,}|\$\$)/)?.[0];
     const literal=!!(fence||start);
     if(start&&!fence&&!(start==='$$'&&line.trim().length>2))fence=start;
     else if(fence&&line.trim()===fence)fence='';
-    return parseLine(line,literal);
+    const block=parseLine(line,literal);
+    if(source&&source[i]!==line){
+      displaySource.set(block,line);
+      original.set(block,source[i]);
+    }
+    return block;
   }));
 }
 function el(tag,cls){const e=document.createElement(tag);e.className=cls;return e;}
@@ -267,7 +274,7 @@ export function create(root,options){
   for(const [k,p] of Object.entries({'Mod-Shift-7':'1. ','Mod-Shift-8':'- ','Mod-Shift-9':'- [ ] ','Mod-Alt-1':'# ','Mod-Alt-2':'## ','Mod-Alt-3':'### '})){
     keys[k]=()=>{prefixChange(view,p);return true;};
   }
-  function state(value){return EditorState.create({doc:parse(value),plugins:[reading(n=>original.get(n)??lineText(n)),history(),keymap(keys),keymap(baseKeymap)]});}
+  function state(value){return EditorState.create({doc:parse(value),plugins:[reading(n=>displaySource.get(n)??original.get(n)??lineText(n)),history(),keymap(keys),keymap(baseKeymap)]});}
   const view=new EditorView({mount:root},{
     state:state(options.value||''),editable:()=>!busy,
     attributes:{class:'ub-doc',role:'textbox','aria-multiline':'true','aria-label':options.label||'Note body'},
